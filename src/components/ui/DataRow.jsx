@@ -1,0 +1,13 @@
+export function DataRow({ label, value, compact = false, icon = null }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-1">
+      <span className={compact ? "flex min-w-0 items-center gap-1.5 text-xs leading-5 text-slate-600 dark:text-slate-400" : "flex min-w-0 items-center gap-2 text-sm leading-6 text-slate-600 dark:text-slate-400"}>
+        {icon}
+        <span className="min-w-0">{label}</span>
+      </span>
+      <span className={compact ? "text-left text-xs font-black leading-5 text-slate-900 dark:text-slate-100" : "text-left text-sm font-black leading-6 text-slate-900 dark:text-slate-100"}>
+        {value}
+      </span>
+    </div>
+  );
+}

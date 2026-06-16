@@ -1,0 +1,14 @@
+node_modules/
+dist/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Private dashboard data
+src/data/dashboard.private.json
+
+# OS / editor
+.DS_Store
+Thumbs.db

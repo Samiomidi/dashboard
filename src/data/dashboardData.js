@@ -1,0 +1,113 @@
+import publicDashboardData from "./dashboard.public.json";
+import {
+  DocumentIcon,
+  FolderIcon,
+  ScaleIcon,
+  SettingsIcon,
+  TrendIcon,
+  UserIcon,
+  UsersIcon,
+  WalletIcon,
+} from "../components/icons";
+
+const privateDashboardModules = import.meta.glob("./dashboard.private.json", {
+  eager: true,
+});
+
+const dashboardData =
+  privateDashboardModules["./dashboard.private.json"]?.default ??
+  publicDashboardData;
+
+const fallbackProject = {
+  id: "PRJ-DEMO-001",
+  name: "پروژه نمونه",
+  status: "در حال اجرا",
+  clientType: "نامشخص",
+  client: "نامشخص",
+  manager: "نامشخص",
+  costCenterCode: "نامشخص",
+  dashboard: {
+    budgetRows: [["بودجه ریالی", "0 ریال"], ["بودجه ارزی", "0"], ["نرخ تبدیل", "0"]],
+    budgetEquivalent: ["معادل ریالی کل بودجه", "0 ریال"],
+    definedCosts: [["نفرساعت", "0"], ["پیمانکاری", "0"], ["متریال، تست و سایر هزینه", "0"]],
+    actualCosts: [["نفرساعت", "0"], ["پیمانکاری", "0"], ["متریال، تست و سایر هزینه‌ها", "0"]],
+    budgetRemaining: ["باقی‌مانده بودجه", "0 ریال"],
+    costRows: [["هزینه انجام شده کل", "0 ریال"], ["صورت وضعیت‌های تایید شده", "0 ریال"], ["صورت وضعیت‌های پرداخت شده", "0 ریال"], ["مانده پرداخت", "0 ریال"]],
+    contractRows: [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "0 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "0 ریال"], ["مبلغ کل دریافتی تا کنون", "0 ریال"], ["مبلغ باقی‌مانده قرارداد", "0 ریال"]],
+    projectInfo: [["کارفرما", "نامشخص"], ["کد پروژه", "PRJ-DEMO-001"], ["مدیر پروژه", "نامشخص"], ["تاریخ پایان برنامه‌ای", ""], ["تاریخ شروع", ""]],
+    projectStatus: "در حال اجرا",
+    kpis: [
+      { title: "CPI", value: "0.00", percent: 0, color: "#059669" },
+      { title: "SPI", value: "0.00", percent: 0, color: "#3b82f6" },
+      { title: "مالی", value: "0.00", percent: 0, color: "#16a34a" },
+    ],
+    progress: {
+      percent: 0,
+      subtitle: "پیشرفت کل فیزیکی پروژه",
+      stats: [
+        { label: "مدارک", value: "0٪", highlight: true },
+        { label: "صرف شده", value: "0٪" },
+        { label: "برنامه", value: "0٪" },
+      ],
+    },
+    costToBudgetChart: { labels: ["هزینه شده", "باقی‌مانده"], data: [0, 100], colors: ["#ef4444", "#e5e7eb"] },
+    budgetUsageChart: { labels: ["مصرف شده", "باقی‌مانده"], data: [0, 100], colors: ["#3b82f6", "#e5e7eb"] },
+    sCurveChart: {
+      labels: ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"],
+      datasets: [
+        { label: "برنامه‌ای", data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], color: "#3b82f6" },
+        { label: "پیشرفت واقعی", data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null], color: "#059669" },
+        { label: "پیشرفت مدارک", data: [0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], color: "#16a34a" },
+        { label: "صرف شده", data: [0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], color: "#f59e0b" },
+      ],
+    },
+  },
+};
+
+const safeDashboardData = {
+  ...dashboardData,
+  filters: {
+    filterGroups: dashboardData.filters?.filterGroups ?? [],
+    projectManagers: dashboardData.filters?.projectManagers ?? [],
+    costCenterCodes: dashboardData.filters?.costCenterCodes ?? [],
+    monthOptions: dashboardData.filters?.monthOptions ?? [],
+    clientTypesByClient: dashboardData.filters?.clientTypesByClient ?? {},
+  },
+  projects: dashboardData.projects?.length ? dashboardData.projects : [fallbackProject],
+  sidebarItems: dashboardData.sidebarItems ?? [],
+};
+
+const sidebarIconMap = {
+  document: DocumentIcon,
+  folder: FolderIcon,
+  scale: ScaleIcon,
+  settings: SettingsIcon,
+  trend: TrendIcon,
+  user: UserIcon,
+  users: UsersIcon,
+  wallet: WalletIcon,
+};
+
+export const initialDashboardData = safeDashboardData;
+export const sidebarItems = safeDashboardData.sidebarItems.map((item) => ({
+  ...item,
+  icon: sidebarIconMap[item.icon] ?? FolderIcon,
+}));
+
+export const filterGroups = safeDashboardData.filters.filterGroups;
+export const projectManagers = safeDashboardData.filters.projectManagers;
+export const costCenterCodes = safeDashboardData.filters.costCenterCodes;
+export const monthOptions = safeDashboardData.filters.monthOptions;
+
+export const initialProject = safeDashboardData.projects[0];
+export const budgetRows = initialProject.dashboard.budgetRows;
+export const definedCosts = initialProject.dashboard.definedCosts;
+export const actualCosts = initialProject.dashboard.actualCosts;
+export const costRows = initialProject.dashboard.costRows;
+export const contractRows = initialProject.dashboard.contractRows;
+export const projectInfo = initialProject.dashboard.projectInfo;
+export const kpis = initialProject.dashboard.kpis;
+export const progressStats = initialProject.dashboard.progress.stats;
+export const costToBudgetChart = initialProject.dashboard.costToBudgetChart;
+export const budgetUsageChart = initialProject.dashboard.budgetUsageChart;
+export const sCurveChart = initialProject.dashboard.sCurveChart;
