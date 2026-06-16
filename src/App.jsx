@@ -1261,33 +1261,6 @@ function AdminPanel({ data, isDark, onBackHome, onDataChange, onToggleTheme }) {
     setMessage("");
   }
 
-  function resetDraftToSavedProject() {
-    const savedProject =
-      data.projects.find((project) => project.id === draft.id) ??
-      data.projects[0];
-    setDraft(clone(savedProject));
-    setIsGeneralEditing(false);
-    setMessage("");
-  }
-
-  function resetDraftToSavedProject() {
-    const savedProject =
-      data.projects.find((project) => project.id === draft.id) ??
-      data.projects[0];
-    setDraft(clone(savedProject));
-    setIsGeneralEditing(false);
-    setMessage("");
-  }
-
-  function resetDraftToSavedProject() {
-    const savedProject =
-      data.projects.find((project) => project.id === draft.id) ??
-      data.projects[0];
-    setDraft(clone(savedProject));
-    setIsGeneralEditing(false);
-    setMessage("");
-  }
-
   async function handleImport(event) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -2102,6 +2075,15 @@ function ReportingPanel({
     setDraft(clone(savedProject));
     setIsGeneralEditing(false);
     setMessage("اطلاعات کلی پروژه ذخیره شد.");
+  }
+
+  function resetDraftToSavedProject() {
+    const savedProject =
+      data.projects.find((project) => project.id === draft.id) ??
+      data.projects[0];
+    setDraft(clone(savedProject));
+    setIsGeneralEditing(false);
+    setMessage("");
   }
 
   async function handleImport(event) {
