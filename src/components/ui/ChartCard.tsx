@@ -1,6 +1,19 @@
+import type { ReactNode } from "react";
 import { Card } from "./Card";
 
-export function ChartCard({ title, children, titleAlign = "center", className = "" }) {
+interface ChartCardProps {
+  title: string;
+  children: ReactNode;
+  titleAlign?: "center" | "left";
+  className?: string;
+}
+
+export function ChartCard({
+  title,
+  children,
+  titleAlign = "center",
+  className = "",
+}: ChartCardProps) {
   const alignClass = titleAlign === "left" ? "text-left" : "text-center";
 
   return (

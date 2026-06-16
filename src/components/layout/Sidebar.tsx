@@ -1,7 +1,30 @@
-import { BuildingIcon, PanelIcon, UserIcon } from "../icons";
+import type { ComponentType } from "react";
 import { sidebarItems } from "../../data/dashboardData";
+import { BuildingIcon, PanelIcon, UserIcon } from "../icons";
 
-export function Sidebar({ activeKey, isCollapsed, onSelect, onToggle, title = "داشبورد مدیریتی" }) {
+interface SidebarProps {
+  activeKey?: string;
+  isCollapsed: boolean;
+  onSelect?: (key: string, item?: (typeof sidebarItems)[number]) => void;
+  onToggle?: () => void;
+  title?: string;
+}
+
+interface SidebarItemProps {
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  active?: boolean;
+  isCollapsed: boolean;
+  onClick?: () => void;
+}
+
+export function Sidebar({
+  activeKey,
+  isCollapsed,
+  onSelect,
+  onToggle,
+  title = "داشبورد مدیریتی",
+}: SidebarProps) {
   return (
     <aside
       className={[
@@ -13,7 +36,9 @@ export function Sidebar({ activeKey, isCollapsed, onSelect, onToggle, title = "�
       <nav
         className={[
           "no-scrollbar flex flex-1 items-stretch gap-1 overflow-x-auto overflow-y-hidden px-1.5 py-2 md:flex-col md:px-0",
-          isCollapsed ? "md:overflow-visible" : "md:overflow-x-hidden md:overflow-y-auto",
+          isCollapsed
+            ? "md:overflow-visible"
+            : "md:overflow-x-hidden md:overflow-y-auto",
         ].join(" ")}
       >
         {sidebarItems.map((item) => {
@@ -21,10 +46,11 @@ export function Sidebar({ activeKey, isCollapsed, onSelect, onToggle, title = "�
           return (
             <SidebarItem
               active={activeKey ? activeKey === key : item.active}
+              icon={item.icon as ComponentType<{ className?: string }>}
               isCollapsed={isCollapsed}
               key={item.label}
+              label={item.label}
               onClick={() => onSelect?.(key, item)}
-              {...item}
             />
           );
         })}
@@ -34,7 +60,15 @@ export function Sidebar({ activeKey, isCollapsed, onSelect, onToggle, title = "�
   );
 }
 
-function BrandBlock({ isCollapsed, onToggle, title }) {
+function BrandBlock({
+  isCollapsed,
+  onToggle,
+  title,
+}: {
+  isCollapsed: boolean;
+  onToggle?: () => void;
+  title: string;
+}) {
   return (
     <div className="hidden border-b border-white/10 p-3 md:block">
       <button
@@ -43,28 +77,48 @@ function BrandBlock({ isCollapsed, onToggle, title }) {
         onClick={onToggle}
         type="button"
       >
-        <PanelIcon className={`h-4 w-4 transition-transform duration-300 ${isCollapsed ? "rotate-180" : ""}`} />
+        <PanelIcon
+          className={`h-4 w-4 transition-transform duration-300 ${
+            isCollapsed ? "rotate-180" : ""
+          }`}
+        />
       </button>
 
-      <div className={`flex items-center gap-2 ${isCollapsed ? "justify-center" : ""}`}>
+      <div
+        className={`flex items-center gap-2 ${
+          isCollapsed ? "justify-center" : ""
+        }`}
+      >
         <div className="rounded-lg bg-white/10 p-2 dark:bg-emerald-400/10">
           <BuildingIcon className="h-7 w-7 text-emerald-300" />
         </div>
-        {!isCollapsed && <span className="text-xs font-bold leading-5 text-slate-200">{title}</span>}
+        {!isCollapsed && (
+          <span className="text-xs font-bold leading-5 text-slate-200">
+            {title}
+          </span>
+        )}
       </div>
     </div>
   );
 }
 
-function UserBlock({ isCollapsed }) {
+function UserBlock({ isCollapsed }: { isCollapsed: boolean }) {
   return (
-    <div className={`hidden border-t border-white/10 px-2 py-3 md:flex ${isCollapsed ? "flex-col items-center gap-1" : "items-center gap-2"}`}>
+    <div
+      className={`hidden border-t border-white/10 px-2 py-3 md:flex ${
+        isCollapsed
+          ? "flex-col items-center gap-1"
+          : "items-center gap-2"
+      }`}
+    >
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 dark:bg-slate-800">
         <UserIcon className="h-5 w-5 text-slate-400 dark:text-slate-300" />
       </div>
       {!isCollapsed && (
         <div className="min-w-0">
-          <div className="truncate text-xs font-bold text-slate-200">مدیرعامل</div>
+          <div className="truncate text-xs font-bold text-slate-200">
+            مدیرعامل
+          </div>
           <div className="truncate text-[10px] text-slate-500">مدیریت کل</div>
         </div>
       )}
@@ -72,19 +126,35 @@ function UserBlock({ isCollapsed }) {
   );
 }
 
-function SidebarItem({ label, icon: Icon, active, isCollapsed, onClick }) {
+function SidebarItem({
+  label,
+  icon: Icon,
+  active,
+  isCollapsed,
+  onClick,
+}: SidebarItemProps) {
   return (
     <button
       className={[
         "group relative flex min-w-[4.25rem] flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[10px] leading-4 transition hover:text-white min-[390px]:min-w-[4.75rem] min-[390px]:text-[11px] sm:min-w-20 sm:text-xs md:min-w-0 md:flex-row md:border-r-4 md:px-3 md:py-3 md:text-xs md:leading-5",
-        isCollapsed ? "md:justify-center md:rounded-none" : "md:justify-start md:rounded-none",
-        active ? "bg-emerald-500/15 text-white md:border-emerald-400" : "border-transparent text-slate-400 dark:text-slate-500",
+        isCollapsed
+          ? "md:justify-center md:rounded-none"
+          : "md:justify-start md:rounded-none",
+        active
+          ? "bg-emerald-500/15 text-white md:border-emerald-400"
+          : "border-transparent text-slate-400 dark:text-slate-500",
       ].join(" ")}
       onClick={onClick}
       type="button"
     >
       <Icon className="h-4 w-4 min-[390px]:h-5 min-[390px]:w-5" />
-      <span className={`${isCollapsed ? "md:hidden" : ""} max-w-16 whitespace-normal text-center leading-4 md:max-w-36 md:truncate md:text-right md:leading-5`}>{label}</span>
+      <span
+        className={`${
+          isCollapsed ? "md:hidden" : ""
+        } max-w-16 whitespace-normal text-center leading-4 md:max-w-36 md:truncate md:text-right md:leading-5`}
+      >
+        {label}
+      </span>
       {isCollapsed && (
         <span className="pointer-events-none invisible absolute right-[calc(100%+0.5rem)] top-1/2 z-[999] -translate-y-1/2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 opacity-0 shadow-lg shadow-slate-900/10 transition group-hover:visible group-hover:opacity-100 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-100">
           {label}

@@ -1,0 +1,227 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import DatePicker from "react-multi-date-picker";
+import persian from "react-date-object/calendars/persian";
+import persianFa from "react-date-object/locales/persian_fa";
+import { isValidPersianDateInput, toEnglishDigits } from "../../utils/persianDate";
+
+interface FormGridProps {
+  children: ReactNode;
+}
+
+interface TextFieldProps {
+  label: string;
+  onChange: (value: string) => void;
+  value: string | number | null | undefined;
+}
+
+interface SelectFieldProps {
+  label: string;
+  onChange: (value: string) => void;
+  options: Array<string | number | null | undefined>;
+  value: string | null | undefined;
+}
+
+interface ReadOnlyFieldProps {
+  label: string;
+  value: string | number | null | undefined;
+}
+
+interface ValidatedPersianDateFieldProps {
+  error?: string;
+  label: string;
+  onChange: (value: string) => void;
+  value: string | null | undefined;
+}
+
+function normalizeOption(option: string | number | null | undefined) {
+  return String(option ?? "").trim();
+}
+
+function uniqueValues(values: Array<string | number | null | undefined> = []) {
+  return [...new Set(values.map(normalizeOption).filter(Boolean))];
+}
+
+export function FormGrid({ children }: FormGridProps) {
+  return (
+    <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {children}
+    </div>
+  );
+}
+
+export function TextField({ label, onChange, value }: TextFieldProps) {
+  const isProjectNameField = label === "نام پروژه";
+  return (
+    <label
+      className={`grid min-w-0 flex-1 gap-1 text-right ${
+        isProjectNameField ? "md:col-span-2 xl:col-span-3" : ""
+      }`}
+    >
+      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        {label}
+      </span>
+      <input
+        className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100"
+        onChange={(event) => onChange(event.target.value)}
+        value={value ?? ""}
+      />
+    </label>
+  );
+}
+
+export function SelectField({
+  label,
+  onChange,
+  options,
+  value,
+}: SelectFieldProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const safeOptions = uniqueValues(value ? [...options, value] : options);
+  const visibleOptions = safeOptions.filter((option) =>
+    option.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+
+  useEffect(() => {
+    function handlePointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, []);
+
+  return (
+    <div
+      className="relative z-20 grid min-w-0 flex-1 gap-1 text-right"
+      ref={rootRef}
+    >
+      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        {label}
+      </span>
+      <button
+        className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 text-right text-sm font-bold text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100"
+        onClick={() => setIsOpen((current) => !current)}
+        type="button"
+      >
+        <span className="truncate">{value || "انتخاب کنید"}</span>
+        <span
+          className={`text-xs text-slate-400 transition ${
+            isOpen ? "rotate-180" : ""
+          }`}
+        >
+          ⌄
+        </span>
+      </button>
+      {isOpen && (
+        <div className="absolute inset-x-0 top-full z-[120] mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
+          <div className="border-b border-slate-100 p-2 dark:border-slate-800">
+            <input
+              autoFocus
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-100"
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="جستجو..."
+              value={query}
+            />
+          </div>
+          <div className="max-h-56 overflow-y-auto">
+            {visibleOptions.length ? (
+              visibleOptions.map((option) => (
+                <button
+                  className={`w-full px-3 py-2 text-right text-sm font-bold transition hover:bg-emerald-50 dark:hover:bg-emerald-500/10 ${
+                    option === value
+                      ? "text-emerald-600 dark:text-emerald-300"
+                      : "text-slate-700 dark:text-slate-200"
+                  }`}
+                  key={option}
+                  onClick={() => {
+                    onChange(option);
+                    setIsOpen(false);
+                    setQuery("");
+                  }}
+                  type="button"
+                >
+                  {option}
+                </button>
+              ))
+            ) : (
+              <div className="px-3 py-4 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
+                نتیجه‌ای پیدا نشد
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ReadOnlyField({ label, value }: ReadOnlyFieldProps) {
+  return (
+    <label className="grid min-w-0 flex-1 gap-1 text-right">
+      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        {label}
+      </span>
+      <div className="flex h-10 min-w-0 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-black text-slate-600 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-300">
+        {value || "-"}
+      </div>
+    </label>
+  );
+}
+
+export function NumberField(props: TextFieldProps) {
+  return <TextField {...props} />;
+}
+
+export function ValidatedPersianDateField({
+  error,
+  label,
+  onChange,
+  value,
+}: ValidatedPersianDateFieldProps) {
+  const inputValue = value ?? "";
+
+  return (
+    <div className="relative z-20 grid min-w-0 flex-1 gap-1 text-right">
+      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        {label}
+      </span>
+      {error ? (
+        <span className="text-xs font-bold text-rose-500">{error}</span>
+      ) : null}
+      <DatePicker
+        calendar={persian}
+        calendarPosition="bottom-right"
+        containerClassName="w-full"
+        format="YYYY/MM/DD"
+        locale={persianFa}
+        zIndex={120}
+        onChange={(date) => {
+          const nextValue = date ? date.format("YYYY/MM/DD") : "";
+          onChange(nextValue);
+        }}
+        render={(_, openCalendar) => (
+          <input
+            className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:bg-[#132136] dark:text-slate-100 ${
+              error
+                ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
+                : "border-slate-200 dark:border-slate-700"
+            }`}
+            onChange={(event) => {
+              const nextValue = toEnglishDigits(event.target.value);
+              onChange(nextValue);
+            }}
+            onClick={openCalendar}
+            onFocus={openCalendar}
+            placeholder="1404/03/26"
+            value={inputValue}
+          />
+        )}
+        value={isValidPersianDateInput(inputValue).isValid ? inputValue : null}
+      />
+    </div>
+  );
+}

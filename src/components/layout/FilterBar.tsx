@@ -1,35 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDownIcon, FilterIcon, XIcon } from "../icons";
-import {
-  costCenterCodes as defaultCostCenterCodes,
-  filterGroups as defaultFilterGroups,
-  monthOptions as defaultMonthOptions,
-  projectManagers as defaultProjectManagers,
-} from "../../data/dashboardData";
+import type {
+  DateRangeState,
+  FilterOptionGroup,
+  FilterSelections,
+} from "../../services/dashboardFilterService";
 
 const MIN_YEAR = 1402;
 const MAX_YEAR = 1408;
-
-const modalDropdowns = [
-  ...defaultFilterGroups,
-  { id: "manager", label: "مدیر پروژه", options: defaultProjectManagers },
-  { id: "costCenter", label: "کد مرکز هزینه", options: defaultCostCenterCodes },
-];
-
-const defaultFilters = {
-  costCenterCodes: defaultCostCenterCodes,
-  filterGroups: defaultFilterGroups,
-  monthOptions: defaultMonthOptions,
-  projectManagers: defaultProjectManagers,
-};
-
-function buildModalDropdowns(filters) {
-  return [
-    ...(filters.filterGroups ?? []),
-    { id: "manager", label: "مدیر پروژه", options: filters.projectManagers ?? [] },
-    { id: "costCenter", label: "کد مرکز هزینه", options: filters.costCenterCodes ?? [] },
-  ];
-}
 
 const digitMap = {
   "۰": "0",
@@ -75,8 +53,12 @@ function getCurrentPersianDate() {
       month: "numeric",
       year: "numeric",
     }).formatToParts(new Date());
-    const year = toLatinNumber(parts.find((part) => part.type === "year")?.value);
-    const month = toLatinNumber(parts.find((part) => part.type === "month")?.value);
+    const year = toLatinNumber(
+      parts.find((part) => part.type === "year")?.value,
+    );
+    const month = toLatinNumber(
+      parts.find((part) => part.type === "month")?.value,
+    );
 
     if (Number.isFinite(year) && Number.isFinite(month)) {
       return {
@@ -98,25 +80,64 @@ function formatYear(value) {
 function formatDateRange(yearRange, monthRange) {
   const [startYear, endYear] = yearRange;
   const [startMonth, endMonth] = monthRange;
-  return `${defaultMonthOptions[startMonth - 1]} ${formatYear(startYear)} تا ${defaultMonthOptions[endMonth - 1]} ${formatYear(endYear)}`;
+  return `${PERSIAN_MONTHS[startMonth - 1]} ${formatYear(startYear)} تا ${PERSIAN_MONTHS[endMonth - 1]} ${formatYear(endYear)}`;
 }
 
-export function FilterBar({ filters = defaultFilters }) {
-  const filterGroups = filters.filterGroups ?? defaultFilterGroups;
-  const dropdowns = useMemo(() => buildModalDropdowns(filters), [filters]);
+const PERSIAN_MONTHS = [
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
+];
+
+interface FilterBarProps {
+  dropdowns: FilterOptionGroup[];
+  monthOptions?: string[];
+  onSelectionsChange: (selections: FilterSelections) => void;
+  onDateRangeChange: (dateRange: DateRangeState) => void;
+  optionUniverse: FilterOptionGroup[];
+  selections: FilterSelections;
+  dateRange: DateRangeState;
+}
+
+export function FilterBar({
+  dropdowns,
+  monthOptions = PERSIAN_MONTHS,
+  onSelectionsChange,
+  onDateRangeChange,
+  optionUniverse,
+  selections,
+  dateRange,
+}: FilterBarProps) {
+  const filterGroups = dropdowns.slice(0, 4);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
-  const [selections, setSelections] = useState(() => createInitialSelections(dropdowns));
-  const [yearRange, setYearRange] = useState([MIN_YEAR, MAX_YEAR]);
-  const [monthRange, setMonthRange] = useState([1, 12]);
   const currentPersianDate = useMemo(() => getCurrentPersianDate(), []);
 
-  useEffect(() => {
-    setSelections(createInitialSelections(dropdowns));
-  }, [dropdowns]);
-
   function updateSelection(id, nextSelection) {
-    setSelections((current) => ({ ...current, [id]: nextSelection }));
+    onSelectionsChange({ ...selections, [id]: nextSelection });
+  }
+
+  function resetFilter(id) {
+    const filter = optionUniverse.find((item) => item.id === id);
+    if (!filter) return;
+    updateSelection(id, [...filter.options]);
+  }
+
+  function clearAllFilters() {
+    onSelectionsChange(createInitialSelections(optionUniverse));
+    onDateRangeChange({
+      monthRange: [1, 12],
+      yearRange: [MIN_YEAR, MAX_YEAR],
+    });
   }
 
   return (
@@ -160,23 +181,37 @@ export function FilterBar({ filters = defaultFilters }) {
         <FilterModal
           currentPersianDate={currentPersianDate}
           dropdowns={dropdowns}
-          monthRange={monthRange}
+          monthOptions={monthOptions}
+          monthRange={dateRange.monthRange}
           onClose={() => setIsModalOpen(false)}
-          onMonthRangeChange={setMonthRange}
+          onMonthRangeChange={(monthRange) =>
+            onDateRangeChange({ ...dateRange, monthRange })
+          }
           onSelectionChange={updateSelection}
-          onYearRangeChange={setYearRange}
+          onYearRangeChange={(yearRange) =>
+            onDateRangeChange({ ...dateRange, yearRange })
+          }
           selections={selections}
-          yearRange={yearRange}
+          yearRange={dateRange.yearRange}
         />
       )}
 
       {isSummaryOpen && (
         <AppliedFiltersModal
-          dropdowns={dropdowns}
-          monthRange={monthRange}
+          dropdowns={optionUniverse}
+          monthOptions={monthOptions}
+          monthRange={dateRange.monthRange}
+          onClearAll={clearAllFilters}
           onClose={() => setIsSummaryOpen(false)}
+          onResetDate={() =>
+            onDateRangeChange({
+              monthRange: [1, 12],
+              yearRange: [MIN_YEAR, MAX_YEAR],
+            })
+          }
+          onResetFilter={resetFilter}
           selections={selections}
-          yearRange={yearRange}
+          yearRange={dateRange.yearRange}
         />
       )}
     </div>
@@ -186,6 +221,7 @@ export function FilterBar({ filters = defaultFilters }) {
 function FilterModal({
   currentPersianDate,
   dropdowns,
+  monthOptions,
   monthRange,
   onClose,
   onMonthRangeChange,
@@ -207,7 +243,12 @@ function FilterModal({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/35 p-3 backdrop-blur-sm sm:items-center">
-      <button aria-label="بستن فیلترها" className="absolute inset-0 cursor-default" onClick={onClose} type="button" />
+      <button
+        aria-label="بستن فیلترها"
+        className="absolute inset-0 cursor-default"
+        onClick={onClose}
+        type="button"
+      />
 
       <section className="relative w-full max-w-4xl rounded-xl border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-950/20 sm:p-5 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
         <button
@@ -220,7 +261,9 @@ function FilterModal({
         </button>
 
         <div className="mb-4 pl-12">
-          <h2 className="text-base font-black text-slate-900 dark:text-white">فیلترهای داشبورد</h2>
+          <h2 className="text-base font-black text-slate-900 dark:text-white">
+            فیلترهای داشبورد
+          </h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             گزینه‌ها را انتخاب کن و بازه سال و ماه شمسی را با خط بازه تنظیم کن.
           </p>
@@ -232,12 +275,13 @@ function FilterModal({
               filter={filter}
               key={filter.id}
               modal
-              onChange={(value) => onSelectionChange(filter.id, value)}
+              onChange={(value: any) => onSelectionChange(filter.id, value)}
               selected={selections[filter.id]}
             />
           ))}
           <DateRangeFilter
             currentPersianDate={currentPersianDate}
+            monthOptions={monthOptions}
             monthRange={monthRange}
             onMonthRangeChange={onMonthRangeChange}
             onYearRangeChange={onYearRangeChange}
@@ -259,7 +303,17 @@ function FilterModal({
   );
 }
 
-function AppliedFiltersModal({ dropdowns, monthRange, onClose, selections, yearRange }) {
+function AppliedFiltersModal({
+  dropdowns,
+  monthOptions,
+  monthRange,
+  onClearAll,
+  onClose,
+  onResetDate,
+  onResetFilter,
+  selections,
+  yearRange,
+}) {
   const activeFilters = dropdowns
     .map((filter) => ({
       id: filter.id,
@@ -267,7 +321,11 @@ function AppliedFiltersModal({ dropdowns, monthRange, onClose, selections, yearR
       values: summarizeSelection(filter, selections[filter.id]),
     }))
     .filter((filter) => filter.values.length > 0);
-  const isDateFiltered = yearRange[0] !== MIN_YEAR || yearRange[1] !== MAX_YEAR || monthRange[0] !== 1 || monthRange[1] !== 12;
+  const isDateFiltered =
+    yearRange[0] !== MIN_YEAR ||
+    yearRange[1] !== MAX_YEAR ||
+    monthRange[0] !== 1 ||
+    monthRange[1] !== 12;
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -282,7 +340,12 @@ function AppliedFiltersModal({ dropdowns, monthRange, onClose, selections, yearR
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/35 p-3 backdrop-blur-sm sm:items-center">
-      <button aria-label="بستن خلاصه فیلترها" className="absolute inset-0 cursor-default" onClick={onClose} type="button" />
+      <button
+        aria-label="بستن خلاصه فیلترها"
+        className="absolute inset-0 cursor-default"
+        onClick={onClose}
+        type="button"
+      />
 
       <section className="relative w-full max-w-md rounded-xl border border-slate-200 bg-white p-3 shadow-2xl shadow-slate-950/20 sm:p-4 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
         <button
@@ -295,10 +358,23 @@ function AppliedFiltersModal({ dropdowns, monthRange, onClose, selections, yearR
         </button>
 
         <div className="mb-3 pl-10">
-          <span className="mb-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-black text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-            فیلترهای اعمال شده
-          </span>
-          <h2 className="text-sm font-black text-slate-900 dark:text-white">خلاصه انتخاب‌های فعلی</h2>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-black text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+              فیلترهای اعمال شده
+            </span>
+            {(isDateFiltered || activeFilters.length > 0) && (
+              <button
+                className="h-7 rounded-lg border border-rose-100 bg-rose-50 px-2.5 text-[11px] font-black text-rose-600 transition hover:border-rose-200 hover:bg-rose-100 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/15"
+                onClick={onClearAll}
+                type="button"
+              >
+                حذف همه فیلترها
+              </button>
+            )}
+          </div>
+          <h2 className="text-sm font-black text-slate-900 dark:text-white">
+            خلاصه انتخاب‌های فعلی
+          </h2>
         </div>
 
         <div className="grid max-h-[65vh] gap-2 overflow-y-auto pr-1">
@@ -308,9 +384,22 @@ function AppliedFiltersModal({ dropdowns, monthRange, onClose, selections, yearR
             </div>
           ) : (
             <>
-              {isDateFiltered && <SummaryBlock label="بازه تاریخی" values={[formatDateRange(yearRange, monthRange)]} />}
+              {isDateFiltered && (
+                <SummaryBlock
+                  label="بازه تاریخی"
+                  onRemove={onResetDate}
+                  values={[
+                    `${monthOptions[monthRange[0] - 1]} ${formatYear(yearRange[0])} تا ${monthOptions[monthRange[1] - 1]} ${formatYear(yearRange[1])}`,
+                  ]}
+                />
+              )}
               {activeFilters.map((filter) => (
-                <SummaryBlock key={filter.id} label={filter.label} values={filter.values} />
+                <SummaryBlock
+                  key={filter.id}
+                  label={filter.label}
+                  onRemove={() => onResetFilter(filter.id)}
+                  values={filter.values}
+                />
               ))}
             </>
           )}
@@ -332,10 +421,25 @@ function summarizeSelection(filter, selected = []) {
   return selected;
 }
 
-function SummaryBlock({ label, values }) {
+function SummaryBlock({ label, onRemove, values }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-700 dark:bg-[#132136]/70">
-      <div className="mb-2 text-[11px] font-black text-slate-500 dark:text-slate-400">{label}</div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="text-[11px] font-black text-slate-500 dark:text-slate-400">
+          {label}
+        </div>
+        {onRemove && (
+          <button
+            aria-label={`حذف فیلتر ${label}`}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-rose-100 bg-white text-rose-500 shadow-sm transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-rose-400/20 dark:bg-[#0b1626] dark:text-rose-300 dark:hover:bg-rose-500/10"
+            onClick={onRemove}
+            title="حذف فیلتر"
+            type="button"
+          >
+            <XIcon className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
       <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto pr-1">
         {values.map((value) => (
           <span
@@ -351,16 +455,29 @@ function SummaryBlock({ label, values }) {
   );
 }
 
-function FilterDropdown({ filter, selected, onChange, align = "right", className = "", modal = false }) {
+function FilterDropdown({
+  filter,
+  selected,
+  onChange,
+  align = "right",
+  className = "",
+  modal = false,
+}) {
   const rootRef = useRef(null);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const selectedSet = useMemo(() => new Set(selected ?? filter.options), [filter.options, selected]);
-  const visibleOptions = filter.options.filter((option) => option.toLowerCase().includes(query.trim().toLowerCase()));
+  const selectedSet = useMemo(
+    () => new Set(selected ?? filter.options),
+    [filter.options, selected],
+  );
+  const visibleOptions = filter.options.filter((option) =>
+    option.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const selectedCount = selectedSet.size;
   const allSelected = selectedCount === filter.options.length;
-  const buttonLabel = allSelected ? filter.label : `${filter.label} (${selectedCount})`;
-  const menuAlignClass = align === "left" ? "lg:left-0 lg:right-auto" : "lg:right-0";
+  const buttonLabel = `${filter.label} (${filter.options.length})`;
+  const menuAlignClass =
+    align === "left" ? "lg:left-0 lg:right-auto" : "lg:right-0";
 
   useEffect(() => {
     function handlePointerDown(event) {
@@ -378,6 +495,11 @@ function FilterDropdown({ filter, selected, onChange, align = "right", className
   }
 
   function toggleOption(option) {
+    if (selectedSet.size === filter.options.length) {
+      commit(new Set([option]));
+      return;
+    }
+
     const next = new Set(selectedSet);
     next.has(option) ? next.delete(option) : next.add(option);
     commit(next);
@@ -392,28 +514,39 @@ function FilterDropdown({ filter, selected, onChange, align = "right", className
   }
 
   function invertSelection() {
-    commit(new Set(filter.options.filter((option) => !selectedSet.has(option))));
+    commit(
+      new Set(filter.options.filter((option) => !selectedSet.has(option))),
+    );
   }
 
   return (
-    <div className={`relative min-w-0 ${modal && isOpen ? "z-30" : "z-0"} ${className}`} ref={rootRef}>
+    <div
+      className={`relative min-w-0 ${modal && isOpen ? "z-30" : "z-0"} ${className}`}
+      ref={rootRef}
+    >
       <button
         className={[
           "flex h-10 w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-[#172940]",
-          isOpen ? "border-slate-300 bg-slate-50 dark:border-emerald-500/50 dark:bg-[#172940]" : "",
+          isOpen
+            ? "border-slate-300 bg-slate-50 dark:border-emerald-500/50 dark:bg-[#172940]"
+            : "",
         ].join(" ")}
         onClick={() => setIsOpen((value) => !value)}
         type="button"
       >
         <span className="truncate">{buttonLabel}</span>
-        <ChevronDownIcon className={`h-3 w-3 text-slate-500 transition dark:text-slate-400 ${isOpen ? "rotate-180" : ""}`} />
+        <ChevronDownIcon
+          className={`h-3 w-3 text-slate-500 transition dark:text-slate-400 ${isOpen ? "rotate-180" : ""}`}
+        />
       </button>
 
       {isOpen && (
         <div
           className={[
             "absolute top-full mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40",
-            modal ? "left-0 right-0 z-50 w-full" : `left-0 right-0 z-50 sm:right-auto sm:w-96 lg:left-auto ${menuAlignClass}`,
+            modal
+              ? "left-0 right-0 z-50 w-full"
+              : `left-0 right-0 z-50 sm:right-auto sm:w-96 lg:left-auto ${menuAlignClass}`,
           ].join(" ")}
         >
           <div className="border-b border-slate-100 p-3 dark:border-slate-800">
@@ -428,13 +561,25 @@ function FilterDropdown({ filter, selected, onChange, align = "right", className
           </div>
 
           <div className="grid grid-cols-3 items-center gap-2 border-b border-slate-100 px-3 py-3 text-xs font-semibold sm:text-sm dark:border-slate-800">
-            <button className="text-right text-emerald-600 hover:text-emerald-700 dark:text-emerald-300" onClick={deselectAll} type="button">
+            <button
+              className="text-right text-emerald-600 hover:text-emerald-700 dark:text-emerald-300"
+              onClick={deselectAll}
+              type="button"
+            >
               لغو انتخاب همه
             </button>
-            <button className="text-center text-emerald-600 hover:text-emerald-700 dark:text-emerald-300" onClick={invertSelection} type="button">
+            <button
+              className="text-center text-emerald-600 hover:text-emerald-700 dark:text-emerald-300"
+              onClick={invertSelection}
+              type="button"
+            >
               انتخاب برعکس
             </button>
-            <button className="text-left text-emerald-600 hover:text-emerald-700 dark:text-emerald-300" onClick={selectAll} type="button">
+            <button
+              className="text-left text-emerald-600 hover:text-emerald-700 dark:text-emerald-300"
+              onClick={selectAll}
+              type="button"
+            >
               انتخاب همه
             </button>
           </div>
@@ -452,7 +597,9 @@ function FilterDropdown({ filter, selected, onChange, align = "right", className
                     title={option}
                     type="button"
                   >
-                    <span className="min-w-0 whitespace-normal break-words leading-6">{option}</span>
+                    <span className="min-w-0 whitespace-normal break-words leading-6">
+                      {option}
+                    </span>
                     <span
                       className={[
                         "flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs font-black",
@@ -467,7 +614,9 @@ function FilterDropdown({ filter, selected, onChange, align = "right", className
                 );
               })
             ) : (
-              <div className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">نتیجه‌ای پیدا نشد</div>
+              <div className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                نتیجه‌ای پیدا نشد
+              </div>
             )}
           </div>
         </div>
@@ -478,6 +627,7 @@ function FilterDropdown({ filter, selected, onChange, align = "right", className
 
 function DateRangeFilter({
   currentPersianDate,
+  monthOptions,
   monthRange,
   onMonthRangeChange,
   onYearRangeChange,
@@ -495,7 +645,7 @@ function DateRangeFilter({
       yearRange: [currentPersianDate.year, currentPersianDate.year],
     },
     {
-      label: defaultMonthOptions[currentPersianDate.month - 1],
+      label: monthOptions[currentPersianDate.month - 1],
       monthRange: [currentPersianDate.month, currentPersianDate.month],
       yearRange: [currentPersianDate.year, currentPersianDate.year],
     },
@@ -509,7 +659,9 @@ function DateRangeFilter({
   return (
     <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700 dark:bg-[#132136]/50 md:col-span-2">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="text-sm font-bold text-slate-700 dark:text-slate-200">بازه تاریخی</div>
+        <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+          بازه تاریخی
+        </div>
         <div className="flex flex-wrap gap-2">
           {quickFilters.map((filter) => (
             <button
@@ -524,14 +676,27 @@ function DateRangeFilter({
         </div>
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <RangeSlider label="سال" max={MAX_YEAR} min={MIN_YEAR} onChange={onYearRangeChange} value={yearRange} />
-        <RangeSlider label="ماه شمسی" labels={defaultMonthOptions} max={12} min={1} onChange={onMonthRangeChange} value={monthRange} />
+        <RangeSlider
+          label="سال"
+          max={MAX_YEAR}
+          min={MIN_YEAR}
+          onChange={onYearRangeChange}
+          value={yearRange}
+        />
+        <RangeSlider
+          label="ماه شمسی"
+          labels={monthOptions}
+          max={12}
+          min={1}
+          onChange={onMonthRangeChange}
+          value={monthRange}
+        />
       </div>
     </div>
   );
 }
 
-function RangeSlider({ label, labels, min, max, onChange, value }) {
+function RangeSlider({ label, labels = undefined, min, max, onChange, value }) {
   const railRef = useRef(null);
   const [dragging, setDragging] = useState(null);
   const [lastActive, setLastActive] = useState("end");
@@ -540,13 +705,19 @@ function RangeSlider({ label, labels, min, max, onChange, value }) {
   const startPercent = ((start - min) / span) * 100;
   const endPercent = ((end - min) / span) * 100;
   const isOverlapped = start === end;
-  const startLabel = labels ? labels[start - 1] : start.toLocaleString("fa-IR", { useGrouping: false });
-  const endLabel = labels ? labels[end - 1] : end.toLocaleString("fa-IR", { useGrouping: false });
+  const startLabel = labels
+    ? labels[start - 1]
+    : start.toLocaleString("fa-IR", { useGrouping: false });
+  const endLabel = labels
+    ? labels[end - 1]
+    : end.toLocaleString("fa-IR", { useGrouping: false });
 
   function valueFromPointer(clientX) {
     const rect = railRef.current.getBoundingClientRect();
     const rawPercent = (rect.right - clientX) / rect.width;
-    const nextValue = Math.round(min + Math.min(Math.max(rawPercent, 0), 1) * span);
+    const nextValue = Math.round(
+      min + Math.min(Math.max(rawPercent, 0), 1) * span,
+    );
     return clamp(nextValue, min, max);
   }
 
@@ -563,7 +734,9 @@ function RangeSlider({ label, labels, min, max, onChange, value }) {
       return lastActive === "start" ? "end" : "start";
     }
 
-    return Math.abs(nextValue - start) <= Math.abs(nextValue - end) ? "start" : "end";
+    return Math.abs(nextValue - start) <= Math.abs(nextValue - end)
+      ? "start"
+      : "end";
   }
 
   function updateHandle(handle, nextValue) {
@@ -588,7 +761,12 @@ function RangeSlider({ label, labels, min, max, onChange, value }) {
     }
 
     const nextValue = valueFromPointer(event.clientX);
-    beginDrag(chooseHandle(nextValue), event.pointerId, event.clientX, event.currentTarget);
+    beginDrag(
+      chooseHandle(nextValue),
+      event.pointerId,
+      event.clientX,
+      event.currentTarget,
+    );
   }
 
   function handleThumbPointerDown(handle, event) {
@@ -615,7 +793,9 @@ function RangeSlider({ label, labels, min, max, onChange, value }) {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{label}</span>
+        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+          {label}
+        </span>
         <span className="text-sm font-black text-slate-800 dark:text-slate-100">
           {startLabel} تا {endLabel}
         </span>
@@ -657,7 +837,14 @@ function RangeSlider({ label, labels, min, max, onChange, value }) {
           {labels.map((item, index) => {
             const active = index + 1 >= start && index + 1 <= end;
             return (
-              <span className={active ? "font-bold text-emerald-600 dark:text-emerald-300" : ""} key={item}>
+              <span
+                className={
+                  active
+                    ? "font-bold text-emerald-600 dark:text-emerald-300"
+                    : ""
+                }
+                key={item}
+              >
                 {item}
               </span>
             );
@@ -668,8 +855,19 @@ function RangeSlider({ label, labels, min, max, onChange, value }) {
   );
 }
 
-function SliderThumb({ active, handle, isOverlapped, isTop, onPointerDown, style }) {
-  const overlapOffset = isOverlapped ? (handle === "start" ? "translate-x-[85%]" : "translate-x-[15%]") : "translate-x-1/2";
+function SliderThumb({
+  active,
+  handle,
+  isOverlapped,
+  isTop,
+  onPointerDown,
+  style,
+}) {
+  const overlapOffset = isOverlapped
+    ? handle === "start"
+      ? "translate-x-[85%]"
+      : "translate-x-[15%]"
+    : "translate-x-1/2";
 
   return (
     <button

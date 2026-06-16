@@ -56,5 +56,31 @@ function dashboardDataPlugin() {
 }
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/xlsx')) {
+            return 'xlsx-vendor';
+          }
+          if (id.includes('node_modules/chart.js')) {
+            return 'chart-vendor';
+          }
+          if (
+            id.includes('node_modules/react-multi-date-picker') ||
+            id.includes('node_modules/react-date-object')
+          ) {
+            return 'date-vendor';
+          }
+          if (
+            id.includes('node_modules/react') ||
+            id.includes('node_modules/react-dom')
+          ) {
+            return 'react-vendor';
+          }
+        },
+      },
+    },
+  },
   plugins: [dashboardDataPlugin(), react(), tailwindcss()],
 });

@@ -1,6 +1,12 @@
+import type { ReactNode } from "react";
 import { BellIcon, GridIcon, LayoutIcon, MoonIcon, SunIcon } from "../icons";
 
-export function Header({ isDark, onToggleTheme }) {
+interface HeaderProps {
+  isDark: boolean;
+  onToggleTheme?: () => void;
+}
+
+export function Header({ isDark, onToggleTheme }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur transition-colors sm:px-4 md:px-6 dark:border-slate-800 dark:bg-[#0b1626]/90">
       <div className="flex min-w-0 items-center gap-2">
@@ -31,7 +37,13 @@ export function Header({ isDark, onToggleTheme }) {
   );
 }
 
-function IconButton({ label, children, onClick }) {
+interface IconButtonProps {
+  label: string;
+  children: ReactNode;
+  onClick?: () => void;
+}
+
+function IconButton({ label, children, onClick }: IconButtonProps) {
   return (
     <button
       className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"

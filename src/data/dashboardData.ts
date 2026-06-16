@@ -9,16 +9,49 @@ import {
   UsersIcon,
   WalletIcon,
 } from "../components/icons";
+import type { DashboardData, ProjectRecord, SidebarItemData } from "../types/dashboard";
 
-const privateDashboardModules = import.meta.glob("./dashboard.private.json", {
+function normalizeText(value: unknown) {
+  return String(value ?? "").trim();
+}
+
+function sanitizeProject(project: ProjectRecord): ProjectRecord {
+  const sanitizedProjectInfo = project.dashboard.projectInfo.map(([label, value], index) => {
+    if (index === 0) return [label, normalizeText(project.client)] as [string, string];
+    if (index === 1) return [label, normalizeText(project.id)] as [string, string];
+    if (index === 2) return [label, normalizeText(project.manager)] as [string, string];
+    return [label, normalizeText(value)] as [string, string];
+  });
+
+  return {
+    ...project,
+    id: normalizeText(project.id),
+    name: normalizeText(project.name),
+    status: normalizeText(project.status),
+    clientType: normalizeText(project.clientType),
+    client: normalizeText(project.client),
+    manager: normalizeText(project.manager),
+    costCenterCode: normalizeText(project.costCenterCode),
+    dashboard: {
+      ...project.dashboard,
+      projectInfo: sanitizedProjectInfo,
+      projectStatus: normalizeText(project.status),
+    },
+  };
+}
+
+const privateDashboardModules = import.meta.glob<{ default: DashboardData }>(
+  "./dashboard.private.json",
+  {
   eager: true,
-});
+  },
+);
 
 const dashboardData =
   privateDashboardModules["./dashboard.private.json"]?.default ??
-  publicDashboardData;
+  (publicDashboardData as unknown as DashboardData);
 
-const fallbackProject = {
+const fallbackProject: ProjectRecord = {
   id: "PRJ-DEMO-001",
   name: "پروژه نمونه",
   status: "در حال اجرا",
@@ -64,7 +97,7 @@ const fallbackProject = {
   },
 };
 
-const safeDashboardData = {
+const safeDashboardData: DashboardData = {
   ...dashboardData,
   filters: {
     filterGroups: dashboardData.filters?.filterGroups ?? [],
@@ -73,11 +106,11 @@ const safeDashboardData = {
     monthOptions: dashboardData.filters?.monthOptions ?? [],
     clientTypesByClient: dashboardData.filters?.clientTypesByClient ?? {},
   },
-  projects: dashboardData.projects?.length ? dashboardData.projects : [fallbackProject],
+  projects: (dashboardData.projects?.length ? dashboardData.projects : [fallbackProject]).map(sanitizeProject),
   sidebarItems: dashboardData.sidebarItems ?? [],
 };
 
-const sidebarIconMap = {
+const sidebarIconMap: Record<string, SidebarItemData["icon"]> = {
   document: DocumentIcon,
   folder: FolderIcon,
   scale: ScaleIcon,
@@ -88,10 +121,13 @@ const sidebarIconMap = {
   wallet: WalletIcon,
 };
 
-export const initialDashboardData = safeDashboardData;
+export const initialDashboardData: DashboardData = safeDashboardData;
 export const sidebarItems = safeDashboardData.sidebarItems.map((item) => ({
   ...item,
-  icon: sidebarIconMap[item.icon] ?? FolderIcon,
+  icon:
+    typeof item.icon === "string"
+      ? sidebarIconMap[item.icon] ?? FolderIcon
+      : item.icon,
 }));
 
 export const filterGroups = safeDashboardData.filters.filterGroups;
