@@ -100,10 +100,17 @@ export interface BugReportAttachment {
   type: string;
 }
 
+export interface BugReportFilterContext {
+  label: string;
+  values: string[];
+}
+
 export interface BugReportItem {
   area: "dashboard" | "reporting" | "admin";
   attachments: BugReportAttachment[];
   createdAt: string;
+  dateRangeLabel?: string;
+  filtersSummary?: BugReportFilterContext[];
   id: string;
   message: string;
   projectId?: string;
