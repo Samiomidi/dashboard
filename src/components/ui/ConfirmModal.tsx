@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { InfoIcon, XIcon } from "../icons";
 
 interface ConfirmModalProps {
@@ -22,13 +22,39 @@ export function ConfirmModal({
   onConfirm,
   title,
 }: ConfirmModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onCancel();
+      }
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onCancel]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[400] flex items-end justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center sm:p-6">
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/25 dark:border-slate-700 dark:bg-[#0b1626] dark:shadow-black/50">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
-          <div className="flex items-start gap-3">
+    <div className="fixed inset-0 z-[400] flex items-end justify-center overflow-y-auto bg-slate-950/60 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-6">
+      <button
+        aria-label="بستن پنجره تایید"
+        className="fixed inset-0 cursor-default"
+        onClick={onCancel}
+        type="button"
+      />
+
+      <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/25 dark:border-slate-700 dark:bg-[#0b1626] dark:shadow-black/50">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
+          <div className="flex min-w-0 items-start gap-3">
             <div
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 isDanger
@@ -38,14 +64,15 @@ export function ConfirmModal({
             >
               <InfoIcon className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-base font-black text-slate-900 dark:text-white">
                 {title}
               </h3>
             </div>
           </div>
           <button
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            aria-label="بستن"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={onCancel}
             type="button"
           >
@@ -54,32 +81,34 @@ export function ConfirmModal({
         </div>
 
         {description ? (
-          <div className="px-4 py-4 text-sm leading-7 text-slate-600 sm:px-5 dark:text-slate-300">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-sm leading-7 text-slate-600 sm:px-5 dark:text-slate-300">
             {description}
           </div>
         ) : null}
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-4 py-4 sm:flex-row sm:justify-end sm:px-5 dark:border-slate-800">
-          <button
-            className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-600 transition hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-            onClick={onCancel}
-            type="button"
-          >
-            {cancelLabel}
-          </button>
-          {onConfirm ? (
+        <div className="shrink-0 border-t border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
-              className={`h-11 rounded-xl px-4 text-sm font-black transition ${
-                isDanger
-                  ? "bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500 dark:text-rose-950 dark:hover:bg-rose-400"
-                  : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
-              }`}
-              onClick={onConfirm}
+              className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-600 transition hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+              onClick={onCancel}
               type="button"
             >
-              {confirmLabel}
+              {cancelLabel}
             </button>
-          ) : null}
+            {onConfirm ? (
+              <button
+                className={`h-11 rounded-xl px-4 text-sm font-black transition ${
+                  isDanger
+                    ? "bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500 dark:text-rose-950 dark:hover:bg-rose-400"
+                    : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
+                }`}
+                onClick={onConfirm}
+                type="button"
+              >
+                {confirmLabel}
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>
