@@ -1,27 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="داشبورد پروژه">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Turbotec turbine icon">
   <defs>
-    <linearGradient id="bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#10b981"/>
-      <stop offset="0.5" stop-color="#0f766e"/>
+    <radialGradient id="bg" cx="35%" cy="25%" r="82%">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="0.42" stop-color="#0f766e"/>
       <stop offset="1" stop-color="#07111f"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="118" y1="116" x2="394" y2="396" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="0.48" stop-color="#94a3b8"/>
+      <stop offset="1" stop-color="#334155"/>
     </linearGradient>
-    <linearGradient id="card" x1="120" y1="120" x2="392" y2="392" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.98"/>
-      <stop offset="1" stop-color="#d1fae5" stop-opacity="0.92"/>
+    <linearGradient id="blade" x1="156" y1="134" x2="360" y2="382" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ecfdf5"/>
+      <stop offset="0.48" stop-color="#5eead4"/>
+      <stop offset="1" stop-color="#0f766e"/>
     </linearGradient>
-    <filter id="shadow" x="0" y="0" width="512" height="512" color-interpolation-filters="sRGB">
-      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#020617" flood-opacity="0.28"/>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="22" stdDeviation="18" flood-color="#020617" flood-opacity="0.36"/>
     </filter>
   </defs>
+
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="180" fill="none" stroke="#ffffff" stroke-opacity="0.13" stroke-width="18"/>
+  <circle cx="256" cy="256" r="132" fill="#020617" fill-opacity="0.18"/>
+
   <g filter="url(#shadow)">
-    <rect x="104" y="118" width="304" height="276" rx="42" fill="url(#card)"/>
-    <rect x="136" y="154" width="112" height="78" rx="22" fill="#059669" opacity="0.95"/>
-    <rect x="264" y="154" width="108" height="78" rx="22" fill="#0f172a" opacity="0.92"/>
-    <rect x="136" y="252" width="236" height="22" rx="11" fill="#0f766e" opacity="0.25"/>
-    <rect x="136" y="294" width="184" height="22" rx="11" fill="#0f766e" opacity="0.35"/>
-    <rect x="136" y="336" width="132" height="22" rx="11" fill="#0f766e" opacity="0.45"/>
-    <path d="M156 211c30-36 58-18 82-48" fill="none" stroke="#ecfdf5" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M292 211l22-30 18 18 28-39" fill="none" stroke="#34d399" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="256" cy="256" r="126" fill="url(#metal)"/>
+    <circle cx="256" cy="256" r="102" fill="#0f172a"/>
+
+    <g transform="rotate(0 256 256)">
+      <path d="M258 154c35 5 65 25 86 55-47-3-79 7-106 29 11-31 17-56 20-84Z" fill="url(#blade)"/>
+      <path d="M358 258c-5 35-25 65-55 86 3-47-7-79-29-106 31 11 56 17 84 20Z" fill="url(#blade)"/>
+      <path d="M254 358c-35-5-65-25-86-55 47 3 79-7 106-29-11 31-17 56-20 84Z" fill="url(#blade)"/>
+      <path d="M154 254c5-35 25-65 55-86-3 47 7 79 29 106-31-11-56-17-84-20Z" fill="url(#blade)"/>
+    </g>
+
+    <circle cx="256" cy="256" r="62" fill="#e2e8f0"/>
+    <circle cx="256" cy="256" r="38" fill="#0f766e"/>
+    <circle cx="256" cy="256" r="18" fill="#ecfdf5"/>
+
+    <path d="M132 332h248c20 0 36 16 36 36v18H148c-30 0-54-24-54-54Z" fill="#0f172a" opacity="0.9"/>
+    <path d="M116 330h268" stroke="#34d399" stroke-width="12" stroke-linecap="round" opacity="0.92"/>
+    <path d="M376 330c24 0 48 13 64 34" fill="none" stroke="#94a3b8" stroke-width="14" stroke-linecap="round"/>
+    <path d="M94 330c20 0 34-6 48-18" fill="none" stroke="#cbd5e1" stroke-width="12" stroke-linecap="round"/>
   </g>
+
+  <text x="256" y="436" text-anchor="middle" font-family="Arial, sans-serif" font-size="42" font-weight="800" fill="#ecfdf5" letter-spacing="1.5">Turbotec</text>
 </svg>
