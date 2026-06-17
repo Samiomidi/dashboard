@@ -87,7 +87,8 @@ export function BugReportModal({
               {title}
             </h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              اسکرین‌شات همین بخش ثبت شده. مشکل را واضح بنویس تا بعدا در پنل ادمین بررسی شود.
+              اسکرین‌شات همین بخش ثبت شده. مشکل را واضح بنویس تا بعدا در پنل
+              ادمین بررسی شود.
             </p>
           </div>
         </div>
@@ -106,12 +107,50 @@ export function BugReportModal({
               <div className="text-xs font-black text-slate-500 dark:text-slate-400">
                 بخش
               </div>
+
               <div className="mt-1 text-sm font-black text-slate-900 dark:text-white">
                 {draft.sectionTitle}
               </div>
+
               {draft.projectName ? (
                 <div className="mt-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  پروژه: {draft.projectName}
+                  پروژه انتخاب‌شده: {draft.projectName}
+                </div>
+              ) : null}
+
+              {draft.projectNames?.length ? (
+                <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300">
+                  <div className="font-black text-slate-700 dark:text-slate-100">
+                    پروژه‌های مبنای محاسبه داشبورد
+                  </div>
+                  <div className="mt-1 leading-6">
+                    {draft.projectNames.join("، ")}
+                  </div>
+                </div>
+              ) : null}
+
+              {draft.dateRangeLabel ? (
+                <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300">
+                  <span className="font-black text-slate-700 dark:text-slate-100">
+                    فیلتر زمانی:
+                  </span>{" "}
+                  {draft.dateRangeLabel}
+                </div>
+              ) : null}
+
+              {draft.filtersSummary?.length ? (
+                <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300">
+                  <div className="font-black text-slate-700 dark:text-slate-100">
+                    فیلترهای فعال
+                  </div>
+                  <div className="mt-2 grid gap-1 leading-6">
+                    {draft.filtersSummary.map((filter) => (
+                      <div key={filter.label}>
+                        <span className="font-black">{filter.label}: </span>
+                        {filter.values.join("، ")}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : null}
             </div>

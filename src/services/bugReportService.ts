@@ -4,12 +4,22 @@ import type {
   DashboardData,
 } from "../types/dashboard";
 
+import type { BugReportFilterContext } from "../types/dashboard";
+
 export interface PendingBugReportDraft {
   area: BugReportItem["area"];
+
   projectId?: string;
   projectName?: string;
+
   projectNames?: string[];
+
+  dateRangeLabel?: string;
+
+  filtersSummary?: BugReportFilterContext[];
+
   screenshotDataUrl: string;
+
   sectionId: string;
   sectionTitle: string;
 }

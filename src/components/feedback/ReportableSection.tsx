@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import html2canvas from "html2canvas";
 import { BugIcon } from "../icons";
+import { BugReportFilterContext } from "../../types/dashboard";
 
 interface ReportableSectionProps {
   area: "dashboard" | "reporting" | "admin";
@@ -10,6 +11,9 @@ interface ReportableSectionProps {
   projectName?: string;
   sectionId: string;
   sectionTitle: string;
+  dateRangeLabel?: string;
+  filtersSummary?: BugReportFilterContext[];
+  projectNames?: string[];
   onOpenBugReport: (draft: {
     area: "dashboard" | "reporting" | "admin";
     projectId?: string;
@@ -17,6 +21,9 @@ interface ReportableSectionProps {
     screenshotDataUrl: string;
     sectionId: string;
     sectionTitle: string;
+    dateRangeLabel?: string;
+    filtersSummary?: BugReportFilterContext[];
+    projectNames?: string[];
   }) => void;
 }
 
@@ -103,7 +110,9 @@ function oklabToRgb(lightness: number, a: number, b: number, alpha = 1) {
       1.707614701 * shortConeCubed,
   );
 
-  const rgbChannels = [red, green, blue].map((channel) => Math.round(channel * 255));
+  const rgbChannels = [red, green, blue].map((channel) =>
+    Math.round(channel * 255),
+  );
 
   if (alpha < 1) {
     return `rgba(${rgbChannels.join(", ")}, ${clamp(alpha)})`;
@@ -113,7 +122,9 @@ function oklabToRgb(lightness: number, a: number, b: number, alpha = 1) {
 }
 
 function oklchToRgb(oklchValue: string) {
-  const [colorPart, alphaPart] = oklchValue.split("/").map((part) => part.trim());
+  const [colorPart, alphaPart] = oklchValue
+    .split("/")
+    .map((part) => part.trim());
   const channels = colorPart.split(/\s+/).filter(Boolean);
 
   if (channels.length < 3) return oklchValue;
@@ -130,7 +141,9 @@ function oklchToRgb(oklchValue: string) {
 }
 
 function oklabColorToRgb(oklabValue: string) {
-  const [colorPart, alphaPart] = oklabValue.split("/").map((part) => part.trim());
+  const [colorPart, alphaPart] = oklabValue
+    .split("/")
+    .map((part) => part.trim());
   const channels = colorPart.split(/\s+/).filter(Boolean);
 
   if (channels.length < 3) return oklabValue;
@@ -145,11 +158,18 @@ function oklabColorToRgb(oklabValue: string) {
 
 function replaceUnsupportedColors(value: string) {
   return value
-    .replace(OKLCH_COLOR_PATTERN, (_, oklchValue: string) => oklchToRgb(oklchValue))
-    .replace(OKLAB_COLOR_PATTERN, (_, oklabValue: string) => oklabColorToRgb(oklabValue));
+    .replace(OKLCH_COLOR_PATTERN, (_, oklchValue: string) =>
+      oklchToRgb(oklchValue),
+    )
+    .replace(OKLAB_COLOR_PATTERN, (_, oklabValue: string) =>
+      oklabColorToRgb(oklabValue),
+    );
 }
 
-function normalizeElementStyles(element: HTMLElement, computedStyle: CSSStyleDeclaration) {
+function normalizeElementStyles(
+  element: HTMLElement,
+  computedStyle: CSSStyleDeclaration,
+) {
   for (let index = 0; index < computedStyle.length; index += 1) {
     const property = computedStyle.item(index);
     const value = computedStyle.getPropertyValue(property);
@@ -183,7 +203,9 @@ function normalizePseudoElementStyles(
     const value = computedStyle.getPropertyValue(property);
 
     if (UNSUPPORTED_COLOR_PATTERN.test(value)) {
-      styleRules.push(`${property}: ${replaceUnsupportedColors(value)} !important;`);
+      styleRules.push(
+        `${property}: ${replaceUnsupportedColors(value)} !important;`,
+      );
     }
   }
 
@@ -205,22 +227,35 @@ function normalizeUnsupportedColorsForHtml2Canvas(documentClone: Document) {
 
     normalizeElementStyles(element, computedStyle);
 
-    const beforeStyle = documentClone.defaultView?.getComputedStyle(element, "::before");
-    if (beforeStyle) normalizePseudoElementStyles(element, beforeStyle, "::before");
+    const beforeStyle = documentClone.defaultView?.getComputedStyle(
+      element,
+      "::before",
+    );
+    if (beforeStyle)
+      normalizePseudoElementStyles(element, beforeStyle, "::before");
 
-    const afterStyle = documentClone.defaultView?.getComputedStyle(element, "::after");
-    if (afterStyle) normalizePseudoElementStyles(element, afterStyle, "::after");
+    const afterStyle = documentClone.defaultView?.getComputedStyle(
+      element,
+      "::after",
+    );
+    if (afterStyle)
+      normalizePseudoElementStyles(element, afterStyle, "::after");
   }
 }
 
-function isReportableInternalCard(element: HTMLElement, rootElement: HTMLElement) {
+function isReportableInternalCard(
+  element: HTMLElement,
+  rootElement: HTMLElement,
+) {
   if (element === rootElement) return false;
   if (element.dataset.reportButtonInjected === "true") return false;
   if (element.closest("button, input, select, textarea")) return false;
-  if (element.querySelector(":scope > [data-internal-report-button='true']")) return false;
+  if (element.querySelector(":scope > [data-internal-report-button='true']"))
+    return false;
 
   const className = element.className.toString();
-  const hasCardShape = className.includes("rounded-lg") && className.includes("border");
+  const hasCardShape =
+    className.includes("rounded-lg") && className.includes("border");
   const hasCardSpacing =
     className.includes("p-3") ||
     className.includes("p-4") ||
@@ -228,7 +263,12 @@ function isReportableInternalCard(element: HTMLElement, rootElement: HTMLElement
     className.includes("min-h-");
   const rectangle = element.getBoundingClientRect();
 
-  return hasCardShape && hasCardSpacing && rectangle.width >= 180 && rectangle.height >= 70;
+  return (
+    hasCardShape &&
+    hasCardSpacing &&
+    rectangle.width >= 180 &&
+    rectangle.height >= 70
+  );
 }
 
 function getInternalCardTitle(element: HTMLElement, fallbackTitle: string) {
@@ -242,15 +282,25 @@ export function ReportableSection({
   area,
   children,
   className = "",
-  onOpenBugReport,
+
+  dateRangeLabel,
+  filtersSummary,
+  projectNames,
+
   projectId,
   projectName,
+
   sectionId,
   sectionTitle,
+  onOpenBugReport,
 }: ReportableSectionProps) {
   const sectionRef = useRef<HTMLDivElement | null>(null);
 
-  async function openBugReportForElement(targetElement: HTMLElement, targetSectionId: string, targetSectionTitle: string) {
+  async function openBugReportForElement(
+    targetElement: HTMLElement,
+    targetSectionId: string,
+    targetSectionTitle: string,
+  ) {
     const canvas = await html2canvas(targetElement, {
       backgroundColor: null,
       scale: Math.min(window.devicePixelRatio || 1, 2),
@@ -265,6 +315,9 @@ export function ReportableSection({
       screenshotDataUrl: canvas.toDataURL("image/png"),
       sectionId: targetSectionId,
       sectionTitle: targetSectionTitle,
+      dateRangeLabel,
+      filtersSummary,
+      projectNames,
     });
   }
 
@@ -273,7 +326,9 @@ export function ReportableSection({
     if (!rootElement) return;
 
     const cleanupCallbacks: Array<() => void> = [];
-    const candidateCards = Array.from(rootElement.querySelectorAll<HTMLElement>(".rounded-lg.border"));
+    const candidateCards = Array.from(
+      rootElement.querySelectorAll<HTMLElement>(".rounded-lg.border"),
+    );
 
     candidateCards.forEach((cardElement, index) => {
       if (!isReportableInternalCard(cardElement, rootElement)) return;

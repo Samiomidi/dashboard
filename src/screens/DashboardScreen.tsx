@@ -72,6 +72,18 @@ export default function DashboardScreen({
   const reportContext = {
     projectId: selectedProject.id,
     projectName: selectedProject.name,
+    projectNames: filteredProjects.map((project) => project.name),
+    dateRangeLabel: `سال ${dateRange.yearRange[0]} تا ${dateRange.yearRange[1]} / ماه ${monthOptions[dateRange.monthRange[0] - 1]} تا ${monthOptions[dateRange.monthRange[1] - 1]}`,
+    filtersSummary: optionUniverse
+      .map((group) => ({
+        label: group.label,
+        values: selections[group.id] ?? [],
+        total: group.options.length,
+      }))
+      .filter(
+        (item) => item.values.length > 0 && item.values.length < item.total,
+      )
+      .map(({ label, values }) => ({ label, values })),
   };
 
   return (
@@ -186,7 +198,10 @@ export default function DashboardScreen({
                   {...reportContext}
                 >
                   <ChartCard title="نسبت هزینه به بودجه کل">
-                    <DonutChart {...dashboard.costToBudgetChart} isDark={isDark} />
+                    <DonutChart
+                      {...dashboard.costToBudgetChart}
+                      isDark={isDark}
+                    />
                   </ChartCard>
                 </ReportableSection>
 
@@ -268,8 +283,8 @@ export default function DashboardScreen({
                 </>
               ) : (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
-                  برای نمایش پیشرفت فیزیکی، نمودار S-Curve و اطلاعات تکمیلی،
-                  فقط یک پروژه را از فیلترها انتخاب کن.
+                  برای نمایش پیشرفت فیزیکی، نمودار S-Curve و اطلاعات تکمیلی، فقط
+                  یک پروژه را از فیلترها انتخاب کن.
                 </div>
               )}
             </>

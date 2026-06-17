@@ -121,7 +121,10 @@ export interface BugReportItem {
   sectionTitle: string;
   status: "new";
 }
-
+export interface BugReportFilterContext {
+  label: string;
+  values: string[];
+}
 export interface DashboardData {
   bugReports?: BugReportItem[];
   filters: DashboardFilters;
