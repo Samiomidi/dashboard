@@ -115,20 +115,6 @@ export default function DashboardScreen({
   const dashboard = buildDashboardBudgetView(selectedProject, filteredProjects);
   const hasSingleProject = filteredProjects.length === 1;
   const hasAnyProject = filteredProjects.length > 0;
-  const activeFiltersSummary = optionUniverse
-    .map((filter) => {
-      const selected = selections[filter.id] ?? [];
-
-      if (selected.length === filter.options.length) {
-        return null;
-      }
-
-      return {
-        label: filter.label,
-        values: selected.length === 0 ? ["هیچ موردی انتخاب نشده"] : selected,
-      };
-    })
-    .filter(Boolean);
 
   const isDateFiltered =
     dateRange.yearRange[0] !== 1402 ||
@@ -136,14 +122,20 @@ export default function DashboardScreen({
     dateRange.monthRange[0] !== 1 ||
     dateRange.monthRange[1] !== 12;
 
+  const projectNames = filteredProjects.map((project) => project.name);
+  const dateRangeLabel = isDateFiltered
+    ? `${monthOptions[dateRange.monthRange[0] - 1]} ${formatYear(dateRange.yearRange[0])} تا ${monthOptions[dateRange.monthRange[1] - 1]} ${formatYear(dateRange.yearRange[1])}`
+    : undefined;
+  const reportContextKey = [
+    projectNames.join("|"),
+    dateRangeLabel ?? "default-date-range",
+  ].join("::");
+
   const reportContext = {
-    projectId: selectedProject.id,
-    projectName: selectedProject.name,
-    projectNames: filteredProjects.map((project) => project.name),
-    dateRangeLabel: isDateFiltered
-      ? `${monthOptions[dateRange.monthRange[0] - 1]} ${dateRange.yearRange[0]} تا ${monthOptions[dateRange.monthRange[1] - 1]} ${dateRange.yearRange[1]}`
-      : undefined,
-    filtersSummary: activeFiltersSummary,
+    projectId: hasSingleProject ? selectedProject.id : undefined,
+    projectName: undefined,
+    projectNames,
+    dateRangeLabel,
   };
   return (
     <>
@@ -209,6 +201,7 @@ export default function DashboardScreen({
               <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)]">
                 <ReportableSection
                   area="dashboard"
+                  key={`dashboard-budget-card-${reportContextKey}`}
                   onOpenBugReport={onOpenBugReport}
                   sectionId="dashboard-budget-card"
                   sectionTitle="اطلاعات بودجه"
@@ -219,6 +212,7 @@ export default function DashboardScreen({
 
                 <ReportableSection
                   area="dashboard"
+                  key={`dashboard-cost-rows-${reportContextKey}`}
                   onOpenBugReport={onOpenBugReport}
                   sectionId="dashboard-cost-rows"
                   sectionTitle="اطلاعات هزینه‌ها و صورت وضعیت‌ها"
@@ -234,6 +228,7 @@ export default function DashboardScreen({
 
                 <ReportableSection
                   area="dashboard"
+                  key={`dashboard-contract-rows-${reportContextKey}`}
                   onOpenBugReport={onOpenBugReport}
                   sectionId="dashboard-contract-rows"
                   sectionTitle="اطلاعات قرارداد"
@@ -251,6 +246,7 @@ export default function DashboardScreen({
               <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <ReportableSection
                   area="dashboard"
+                  key={`dashboard-cost-budget-ratio-${reportContextKey}`}
                   onOpenBugReport={onOpenBugReport}
                   sectionId="dashboard-cost-budget-ratio"
                   sectionTitle="نسبت هزینه به بودجه کل"
@@ -266,6 +262,7 @@ export default function DashboardScreen({
 
                 <ReportableSection
                   area="dashboard"
+                  key={`dashboard-kpis-${reportContextKey}`}
                   onOpenBugReport={onOpenBugReport}
                   sectionId="dashboard-kpis"
                   sectionTitle="شاخص‌های کلیدی"
@@ -276,6 +273,7 @@ export default function DashboardScreen({
 
                 <ReportableSection
                   area="dashboard"
+                  key={`dashboard-budget-usage-ratio-${reportContextKey}`}
                   onOpenBugReport={onOpenBugReport}
                   sectionId="dashboard-budget-usage-ratio"
                   sectionTitle="نسبت بودجه مصرف شده"
@@ -298,6 +296,7 @@ export default function DashboardScreen({
                   <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
                     <ReportableSection
                       area="dashboard"
+                      key={`dashboard-progress-card-${reportContextKey}`}
                       onOpenBugReport={onOpenBugReport}
                       sectionId="dashboard-progress-card"
                       sectionTitle="پیشرفت فیزیکی پروژه"
@@ -309,6 +308,7 @@ export default function DashboardScreen({
                     <ReportableSection
                       area="dashboard"
                       className="xl:col-span-2"
+                      key={`dashboard-scurve-${reportContextKey}`}
                       onOpenBugReport={onOpenBugReport}
                       sectionId="dashboard-scurve"
                       sectionTitle="نمودار S-Curve پروژه"
@@ -329,6 +329,7 @@ export default function DashboardScreen({
 
                   <ReportableSection
                     area="dashboard"
+                    key={`dashboard-project-info-${reportContextKey}`}
                     onOpenBugReport={onOpenBugReport}
                     sectionId="dashboard-project-info"
                     sectionTitle="اطلاعات تکمیلی پروژه"
