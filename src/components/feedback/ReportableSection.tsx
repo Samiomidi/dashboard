@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import html2canvas from "html2canvas";
 import { BugIcon } from "../icons";
 import type { BugReportFilterContext } from "../../types/dashboard";
@@ -227,35 +227,15 @@ function hideCaptureOnlyElements(documentClone: Document) {
     .forEach((element) => element.remove());
 }
 
-function normalizeCaptureTarget(
-  clonedElement: HTMLElement | undefined,
-  rectangle: DOMRect,
-) {
-  if (!clonedElement) return;
-
-  clonedElement.style.boxSizing = "border-box";
-  clonedElement.style.margin = "0";
-  clonedElement.style.maxWidth = "none";
-  clonedElement.style.transform = "none";
-  clonedElement.style.transition = "none";
-  clonedElement.style.width = `${Math.ceil(rectangle.width)}px`;
-  clonedElement.style.minWidth = `${Math.ceil(rectangle.width)}px`;
-}
-
-function normalizeUnsupportedColorsForHtml2Canvas(
-  documentClone: Document,
-  clonedElement?: HTMLElement,
-  rectangle?: DOMRect,
-) {
+function normalizeCaptureTree(documentClone: Document) {
   hideCaptureOnlyElements(documentClone);
-
-  if (rectangle) {
-    normalizeCaptureTarget(clonedElement, rectangle);
-  }
 
   const elements = Array.from(documentClone.querySelectorAll<HTMLElement>("*"));
 
   for (const element of elements) {
+    element.style.transition = "none";
+    element.style.animation = "none";
+
     const computedStyle = documentClone.defaultView?.getComputedStyle(element);
     if (!computedStyle) continue;
 
@@ -277,34 +257,99 @@ function normalizeUnsupportedColorsForHtml2Canvas(
   }
 }
 
+function copyLiveFormValues(sourceElement: HTMLElement, clonedElement: HTMLElement) {
+  const sourceFields = Array.from(
+    sourceElement.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+      "input, textarea, select",
+    ),
+  );
+  const clonedFields = Array.from(
+    clonedElement.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+      "input, textarea, select",
+    ),
+  );
+
+  sourceFields.forEach((sourceField, index) => {
+    const clonedField = clonedFields[index];
+    if (!clonedField) return;
+
+    clonedField.value = sourceField.value;
+  });
+}
+
+function prepareDetachedCaptureElement(targetElement: HTMLElement) {
+  const rectangle = targetElement.getBoundingClientRect();
+  const width = Math.max(1, Math.ceil(rectangle.width));
+  const clonedElement = targetElement.cloneNode(true) as HTMLElement;
+  const wrapperElement = document.createElement("div");
+  const isDark = Boolean(targetElement.closest(".dark"));
+
+  copyLiveFormValues(targetElement, clonedElement);
+
+  wrapperElement.dir = document.documentElement.dir || "rtl";
+  wrapperElement.className = isDark ? "dark" : "";
+  wrapperElement.style.position = "fixed";
+  wrapperElement.style.left = "-10000px";
+  wrapperElement.style.top = "0";
+  wrapperElement.style.width = `${width}px`;
+  wrapperElement.style.height = "auto";
+  wrapperElement.style.overflow = "visible";
+  wrapperElement.style.pointerEvents = "none";
+  wrapperElement.style.zIndex = "-1";
+
+  clonedElement.style.boxSizing = "border-box";
+  clonedElement.style.margin = "0";
+  clonedElement.style.maxWidth = "none";
+  clonedElement.style.minHeight = "0";
+  clonedElement.style.height = "auto";
+  clonedElement.style.maxHeight = "none";
+  clonedElement.style.transform = "none";
+  clonedElement.style.transition = "none";
+  clonedElement.style.width = `${width}px`;
+
+  clonedElement
+    .querySelectorAll<HTMLElement>('[data-internal-report-button="true"]')
+    .forEach((element) => element.remove());
+
+  wrapperElement.appendChild(clonedElement);
+  document.body.appendChild(wrapperElement);
+
+  return { clonedElement, width, wrapperElement };
+}
+
 async function captureElementAsDataUrl(targetElement: HTMLElement) {
   await document.fonts?.ready;
 
-  const rectangle = targetElement.getBoundingClientRect();
-  const width = Math.ceil(rectangle.width);
-  const height = Math.ceil(rectangle.height);
+  const { clonedElement, width, wrapperElement } =
+    prepareDetachedCaptureElement(targetElement);
+
+  await new Promise((resolve) => window.requestAnimationFrame(resolve));
+
+  const height = Math.max(
+    1,
+    Math.ceil(clonedElement.scrollHeight || clonedElement.getBoundingClientRect().height),
+  );
   const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3);
 
-  const canvas = await html2canvas(targetElement, {
-    backgroundColor: null,
-    height,
-    logging: false,
-    scale,
-    scrollX: window.scrollX,
-    scrollY: window.scrollY,
-    useCORS: true,
-    width,
-    windowHeight: document.documentElement.scrollHeight,
-    windowWidth: document.documentElement.scrollWidth,
-    onclone: (documentClone, clonedElement) =>
-      normalizeUnsupportedColorsForHtml2Canvas(
-        documentClone,
-        clonedElement as HTMLElement | undefined,
-        rectangle,
-      ),
-  });
+  try {
+    const canvas = await html2canvas(clonedElement, {
+      backgroundColor: null,
+      height,
+      logging: false,
+      scale,
+      scrollX: 0,
+      scrollY: 0,
+      useCORS: true,
+      width,
+      windowHeight: height,
+      windowWidth: width,
+      onclone: normalizeCaptureTree,
+    });
 
-  return canvas.toDataURL("image/png");
+    return canvas.toDataURL("image/png");
+  } finally {
+    wrapperElement.remove();
+  }
 }
 
 function getInternalCardTitle(element: HTMLElement, fallbackTitle: string) {
@@ -330,6 +375,37 @@ function isSafeAutoReportCard(element: HTMLElement, rootElement: HTMLElement) {
   return rectangle.width >= 180 && rectangle.height >= 70;
 }
 
+function CaptureLoadingOverlay() {
+  return (
+    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md">
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-600/60 bg-[#07111f]/95 p-6 text-center shadow-2xl shadow-black/50">
+        <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-cyan-300/70 to-transparent" />
+        <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full border border-cyan-300/20 bg-cyan-400/5 shadow-[0_0_45px_rgba(34,211,238,0.18)]">
+          <div className="relative h-24 w-24 animate-[spin_1.4s_linear_infinite] rounded-full border border-cyan-300/30 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 shadow-inner">
+            {Array.from({ length: 12 }).map((_, index) => (
+              <span
+                className="absolute left-1/2 top-1/2 h-2 w-10 origin-left rounded-full bg-gradient-to-r from-cyan-200/90 to-slate-500/20"
+                key={index}
+                style={{ transform: `rotate(${index * 30}deg) translateX(7px)` }}
+              />
+            ))}
+            <div className="absolute inset-7 rounded-full border border-emerald-300/50 bg-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.28)]" />
+          </div>
+        </div>
+        <div className="mt-5 text-lg font-black text-white">
+          در حال آماده‌سازی اسکرین‌شات
+        </div>
+        <p className="mt-2 text-sm font-bold leading-7 text-slate-400">
+          نمای کارت با کیفیت بالا و ابعاد دقیق خودش ثبت می‌شود.
+        </p>
+        <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-800">
+          <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-l from-cyan-300 via-emerald-300 to-cyan-300" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ReportableSection({
   area,
   children,
@@ -344,6 +420,7 @@ export function ReportableSection({
   onOpenBugReport,
 }: ReportableSectionProps) {
   const sectionRef = useRef<HTMLDivElement | null>(null);
+  const [isCapturing, setIsCapturing] = useState(false);
   const shouldShowReportButtons = area !== "admin";
   const isReportingArea = area === "reporting";
 
@@ -352,19 +429,25 @@ export function ReportableSection({
     targetSectionId: string,
     targetSectionTitle: string,
   ) {
-    const screenshotDataUrl = await captureElementAsDataUrl(targetElement);
+    setIsCapturing(true);
 
-    onOpenBugReport({
-      area,
-      projectId,
-      projectName,
-      screenshotDataUrl,
-      sectionId: targetSectionId,
-      sectionTitle: targetSectionTitle,
-      dateRangeLabel,
-      filtersSummary,
-      projectNames,
-    });
+    try {
+      const screenshotDataUrl = await captureElementAsDataUrl(targetElement);
+
+      onOpenBugReport({
+        area,
+        projectId,
+        projectName,
+        screenshotDataUrl,
+        sectionId: targetSectionId,
+        sectionTitle: targetSectionTitle,
+        dateRangeLabel,
+        filtersSummary,
+        projectNames,
+      });
+    } finally {
+      setIsCapturing(false);
+    }
   }
 
   useEffect(() => {
@@ -430,13 +513,14 @@ export function ReportableSection({
   function renderSectionReportButton() {
     if (!shouldShowReportButtons) return null;
 
-    const className = isReportingArea
+    const buttonClassName = isReportingArea
       ? REPORTING_SECTION_REPORT_BUTTON_CLASS
       : DASHBOARD_SECTION_REPORT_BUTTON_CLASS;
 
     return (
       <button
-        className={className}
+        className={buttonClassName}
+        disabled={isCapturing}
         onClick={handleReportClick}
         title="گزارش باگ کل بخش"
         type="button"
@@ -449,6 +533,7 @@ export function ReportableSection({
 
   return (
     <div className={`relative min-w-0 ${className}`} ref={sectionRef}>
+      {isCapturing ? <CaptureLoadingOverlay /> : null}
       {renderSectionReportButton()}
       {children}
     </div>
