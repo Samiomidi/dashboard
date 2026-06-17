@@ -24,6 +24,31 @@ svg {
   flex-shrink: 0;
 }
 
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    left 1rem center,
+    left 0.7rem center;
+  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+  padding-left: 2.25rem;
+}
+
+select option {
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--font-sans);
+}
+
+.dark select option {
+  background: #132136;
+  color: #f8fafc;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -44,4 +69,29 @@ svg {
 
 .rmdp-calendar {
   width: 100%;
+}
+
+@media (max-width: 640px) {
+  .z-\[100\].fixed.inset-0,
+  .z-\[110\].fixed.inset-0 {
+    align-items: stretch;
+    overflow: hidden;
+    padding: max(0.5rem, env(safe-area-inset-top)) 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .z-\[100\].fixed.inset-0 > section,
+  .z-\[110\].fixed.inset-0 > section {
+    max-height: calc(100svh - 1rem);
+    height: calc(100svh - 1rem);
+    margin-top: auto;
+  }
+
+  .z-\[100\].fixed.inset-0 > section > div:last-child {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .z-\[140\].fixed {
+    top: max(4rem, env(safe-area-inset-top));
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
 }
