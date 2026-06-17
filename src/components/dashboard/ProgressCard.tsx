@@ -1,5 +1,6 @@
 import { TrendIcon } from "../icons";
 import { Card } from "../ui/Card";
+import { formatDashboardDisplayValue } from "../../utils/common";
 
 export function ProgressCard({ progress }) {
   const radius = 50;
@@ -32,7 +33,7 @@ export function ProgressCard({ progress }) {
             transform="rotate(-90 60 60)"
           />
         </svg>
-        <div className="absolute inset-0 flex items-center justify-center text-2xl font-black text-slate-900 dark:text-slate-100">{percent}%</div>
+        <div className="absolute inset-0 flex items-center justify-center text-2xl font-black text-slate-900 dark:text-slate-100">{formatDashboardDisplayValue(`${percent}%`)}</div>
       </div>
 
       <p className="mb-4 text-xs font-bold text-slate-500 dark:text-slate-400">{progress.subtitle}</p>
@@ -49,7 +50,7 @@ function ProgressStat({ label, value, highlight }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{label}</span>
-      <span className={`text-sm font-black ${highlight ? "text-emerald-600 dark:text-emerald-300" : "text-slate-700 dark:text-slate-100"}`}>{value}</span>
+      <span className={`text-sm font-black ${highlight ? "text-emerald-600 dark:text-emerald-300" : "text-slate-700 dark:text-slate-100"}`}>{formatDashboardDisplayValue(value)}</span>
     </div>
   );
 }

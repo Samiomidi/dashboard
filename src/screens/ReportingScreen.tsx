@@ -1,15 +1,20 @@
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
-import { Header } from "../components/layout/Header";
-import { Sidebar } from "../components/layout/Sidebar";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { sidebarItems } from "../data/dashboardData";
 import {
   FinancialProjectForm,
   ProgressProjectForm,
   ProjectGeneralForm,
 } from "../features/reporting/ProjectSections";
-import { sidebarItems } from "../data/dashboardData";
+import { ReportableSection } from "../components/feedback/ReportableSection";
+import { Header } from "../components/layout/Header";
+import { Sidebar } from "../components/layout/Sidebar";
+import { ConfirmModal } from "../components/ui/ConfirmModal";
+import { validateReportingProject } from "../services/formValidation";
+import type { PendingBugReportDraft } from "../services/bugReportService";
 import type { DashboardData, ProjectRecord } from "../types/dashboard";
 
 interface ReportingScreenProps {
+  clone: <T>(value: T) => T;
   data: DashboardData;
   deriveProject: (project: ProjectRecord) => ProjectRecord;
   downloadTabExcel: (
@@ -26,13 +31,23 @@ interface ReportingScreenProps {
   isSidebarCollapsed: boolean;
   onBackHome: () => void;
   onFinalSubmit: (project: ProjectRecord) => void;
+  onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onSaveProject: (project: ProjectRecord) => ProjectRecord;
   onSidebarToggle: () => void;
   onTemporaryPreview: (project: ProjectRecord) => void;
   onToggleTheme: () => void;
   selectedProjectId?: string;
   tabNames: Record<"general" | "progress" | "financial", string>;
-  clone: <T>(value: T) => T;
+}
+
+type ReportingTab = "general" | "progress" | "financial";
+
+interface ConfirmState {
+  confirmLabel: string;
+  description: string;
+  isDanger?: boolean;
+  onConfirm: () => void;
+  title: string;
 }
 
 export default function ReportingScreen({
@@ -46,6 +61,7 @@ export default function ReportingScreen({
   isSidebarCollapsed,
   onBackHome,
   onFinalSubmit,
+  onOpenBugReport,
   onSaveProject,
   onSidebarToggle,
   onTemporaryPreview,
@@ -58,18 +74,41 @@ export default function ReportingScreen({
     data.projects[0];
   const projectMenuKey =
     sidebarItems[0]?.id ?? sidebarItems[0]?.label ?? "projects";
+
   const [activeMenu, setActiveMenu] = useState(projectMenuKey);
-  const [projectTab, setProjectTab] = useState<"general" | "progress" | "financial">("general");
+  const [projectTab, setProjectTab] = useState<ReportingTab>("general");
   const [draft, setDraft] = useState(() => clone(initialProject));
   const [message, setMessage] = useState("");
   const [isGeneralEditing, setIsGeneralEditing] = useState(false);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const calculatedDraft = useMemo(() => deriveProject(draft), [deriveProject, draft]);
+  const reportingValidation = useMemo(
+    () => validateReportingProject(draft),
+    [draft],
+  );
+  const savedProjectForDraft =
+    data.projects.find((project) => project.id === draft.id) ?? data.projects[0];
+  const hasUnsavedChanges =
+    JSON.stringify(draft) !== JSON.stringify(clone(savedProjectForDraft));
+
   const projectMenus = [
     { id: "general" as const, title: tabNames.general },
     { id: "progress" as const, title: tabNames.progress },
     { id: "financial" as const, title: tabNames.financial },
   ];
+
+  useEffect(() => {
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      if (!hasUnsavedChanges) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   function patchDraft(updater: (project: ProjectRecord) => void) {
     setDraft((current) => {
@@ -79,30 +118,98 @@ export default function ReportingScreen({
     });
   }
 
+  function resetDraftToSavedProject() {
+    const savedProject =
+      data.projects.find((project) => project.id === draft.id) ?? data.projects[0];
+    setDraft(clone(savedProject));
+    setIsGeneralEditing(false);
+    setMessage("");
+  }
+
+  function openConfirm(config: ConfirmState) {
+    setConfirmState(config);
+  }
+
   function selectProject(projectId: string) {
     const nextProject = clone(
-      data.projects.find((project) => project.id === projectId) ??
-        data.projects[0],
+      data.projects.find((project) => project.id === projectId) ?? data.projects[0],
     );
     setDraft(nextProject);
     setMessage("");
     setIsGeneralEditing(false);
   }
 
+  function handleProjectChange(projectId: string) {
+    if (projectId === draft.id) return;
+
+    if (!hasUnsavedChanges) {
+      selectProject(projectId);
+      return;
+    }
+
+    openConfirm({
+      confirmLabel: "تغییر پروژه",
+      description:
+        "اگر پروژه را عوض کنی، تغییرات ذخیره‌نشده پروژه فعلی از بین می‌رود و اطلاعات پروژه جدید باز می‌شود.",
+      isDanger: true,
+      onConfirm: () => selectProject(projectId),
+      title: "از تغییر پروژه مطمئنی؟",
+    });
+  }
+
+  function handleProjectTabChange(nextTab: ReportingTab) {
+    if (nextTab === projectTab) return;
+
+    if (!hasUnsavedChanges) {
+      setProjectTab(nextTab);
+      return;
+    }
+
+    openConfirm({
+      confirmLabel: "تغییر تب",
+      description:
+        "اگر تب را عوض کنی، تغییرات ذخیره‌نشده این پروژه از بین می‌رود و تب جدید با آخرین اطلاعات ثبت‌شده باز می‌شود.",
+      isDanger: true,
+      onConfirm: () => {
+        resetDraftToSavedProject();
+        setProjectTab(nextTab);
+      },
+      title: "از تغییر تب مطمئنی؟",
+    });
+  }
+
+  function handleBackHome() {
+    if (!hasUnsavedChanges) {
+      onBackHome();
+      return;
+    }
+
+    openConfirm({
+      confirmLabel: "خروج از صفحه",
+      description:
+        "اگر از این صفحه خارج شوی، تغییرات ذخیره‌نشده از بین می‌رود و به خانه برمی‌گردی.",
+      isDanger: true,
+      onConfirm: onBackHome,
+      title: "از خروج از صفحه مطمئنی؟",
+    });
+  }
+
+  function ensureValidBeforeSubmit() {
+    if (reportingValidation.isValid) return true;
+
+    setMessage(
+      "بعضی فیلدها هنوز خطا دارند. پیام قرمز کنار هر فیلد را ببین و همان مورد را اصلاح کن.",
+    );
+    return false;
+  }
+
   function saveGeneralInfo() {
+    if (!ensureValidBeforeSubmit()) return;
+
     const savedProject = onSaveProject(deriveProject(draft));
     setDraft(clone(savedProject));
     setIsGeneralEditing(false);
     setMessage("اطلاعات کلی پروژه ذخیره شد.");
-  }
-
-  function resetDraftToSavedProject() {
-    const savedProject =
-      data.projects.find((project) => project.id === draft.id) ??
-      data.projects[0];
-    setDraft(clone(savedProject));
-    setIsGeneralEditing(false);
-    setMessage("");
   }
 
   async function handleImport(event: ChangeEvent<HTMLInputElement>) {
@@ -148,7 +255,7 @@ export default function ReportingScreen({
                   <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row xl:w-auto">
                     <select
                       className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none sm:min-w-80 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100"
-                      onChange={(event) => selectProject(event.target.value)}
+                      onChange={(event) => handleProjectChange(event.target.value)}
                       value={draft.id}
                     >
                       {data.projects.map((project) => (
@@ -159,7 +266,7 @@ export default function ReportingScreen({
                     </select>
                     <button
                       className="h-10 shrink-0 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800"
-                      onClick={onBackHome}
+                      onClick={handleBackHome}
                       type="button"
                     >
                       بازگشت به خانه
@@ -171,9 +278,13 @@ export default function ReportingScreen({
                   <div className="flex flex-wrap gap-2">
                     {projectMenus.map((item) => (
                       <button
-                        className={`h-10 rounded-lg px-4 text-xs font-black transition ${projectTab === item.id ? "bg-emerald-600 text-white dark:bg-emerald-500 dark:text-emerald-950" : "border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"}`}
+                        className={`h-10 rounded-lg px-4 text-xs font-black transition ${
+                          projectTab === item.id
+                            ? "bg-emerald-600 text-white dark:bg-emerald-500 dark:text-emerald-950"
+                            : "border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                        }`}
                         key={item.id}
-                        onClick={() => setProjectTab(item.id)}
+                        onClick={() => handleProjectTabChange(item.id)}
                         type="button"
                       >
                         {item.title}
@@ -206,55 +317,123 @@ export default function ReportingScreen({
                     </div>
                   )}
                 </div>
+
                 {message && (
-                  <div className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                  <div
+                    className={`mb-3 rounded-lg px-3 py-2 text-xs font-bold ${
+                      reportingValidation.isValid || !message.includes("خطا")
+                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                        : "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+                    }`}
+                  >
                     {message}
                   </div>
                 )}
 
                 {projectTab === "general" && (
-                  <ProjectGeneralForm
-                    clientOptions={getFilterOptions(data, "client")}
-                    clientTypeMap={data.filters.clientTypesByClient ?? {}}
-                    draft={draft}
-                    isEditing={isGeneralEditing}
-                    onCancel={resetDraftToSavedProject}
-                    onEdit={() => setIsGeneralEditing(true)}
-                    onSave={saveGeneralInfo}
-                    patchDraft={patchDraft}
-                    statusOptions={getFilterOptions(data, "status")}
-                  />
+                  <ReportableSection area="reporting" onOpenBugReport={onOpenBugReport} projectId={draft.id} projectName={draft.name} sectionId="reporting-general" sectionTitle="اطلاعات کلی پروژه">
+                    <ProjectGeneralForm
+                      clientOptions={getFilterOptions(data, "client")}
+                      clientTypeMap={data.filters.clientTypesByClient ?? {}}
+                      contractFinancialType={draft.contractFinancialType ?? "ریالی"}
+                      currencyType={draft.currencyType ?? ""}
+                      draft={draft}
+                      errors={reportingValidation.general}
+                      isEditing={isGeneralEditing}
+                      onCancel={() =>
+                        openConfirm({
+                          confirmLabel: "لغو تغییرات",
+                          description:
+                            "اگر لغو را تایید کنی، تغییرات ذخیره‌نشده این بخش از بین می‌رود و اطلاعات به آخرین نسخه ثبت‌شده برمی‌گردد.",
+                          isDanger: true,
+                          onConfirm: resetDraftToSavedProject,
+                          title: "لغو و بازگشت به اطلاعات ثبت‌شده؟",
+                        })
+                      }
+                      onEdit={() => setIsGeneralEditing(true)}
+                      onSave={() => {
+                        if (!ensureValidBeforeSubmit()) return;
+                        openConfirm({
+                          confirmLabel: "ثبت اطلاعات",
+                          description:
+                            "اطلاعات کلی پروژه پس از تایید ذخیره می‌شود و بعدا از همین بخش قابل مشاهده خواهد بود.",
+                          onConfirm: saveGeneralInfo,
+                          title: "اطلاعات کلی پروژه ذخیره شود؟",
+                        });
+                      }}
+                      patchDraft={patchDraft}
+                      statusOptions={getFilterOptions(data, "status")}
+                    />
+                  </ReportableSection>
                 )}
+
                 {projectTab === "progress" && (
-                  <ProgressProjectForm
-                    calculatedDraft={calculatedDraft}
-                    draft={draft}
-                    patchDraft={patchDraft}
-                  />
+                  <ReportableSection area="reporting" onOpenBugReport={onOpenBugReport} projectId={draft.id} projectName={draft.name} sectionId="reporting-progress" sectionTitle="اطلاعات پیشرفتی پروژه">
+                    <ProgressProjectForm
+                      calculatedDraft={calculatedDraft}
+                      draft={draft}
+                      patchDraft={patchDraft}
+                      validation={reportingValidation.progress}
+                    />
+                  </ReportableSection>
                 )}
+
                 {projectTab === "financial" && (
-                  <FinancialProjectForm draft={draft} patchDraft={patchDraft} />
+                  <ReportableSection area="reporting" onOpenBugReport={onOpenBugReport} projectId={draft.id} projectName={draft.name} sectionId="reporting-financial" sectionTitle="اطلاعات مالی پروژه">
+                    <FinancialProjectForm
+                      draft={draft}
+                      patchDraft={patchDraft}
+                      validation={reportingValidation.financial}
+                    />
+                  </ReportableSection>
                 )}
 
                 {projectTab !== "general" && (
                   <div className="mt-5 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end dark:border-slate-800">
                     <button
-                      className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-black text-slate-600 dark:border-slate-700 dark:text-slate-300"
-                      onClick={resetDraftToSavedProject}
+                      className="h-10 rounded-lg border border-rose-200 bg-rose-50 px-4 text-sm font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                      onClick={() =>
+                        openConfirm({
+                          confirmLabel: "لغو تغییرات",
+                          description:
+                            "اگر این فرم را لغو کنی، تمام تغییرات ذخیره‌نشده تب فعلی پاک می‌شود و اطلاعات به آخرین نسخه ثبت‌شده برمی‌گردد.",
+                          isDanger: true,
+                          onConfirm: resetDraftToSavedProject,
+                          title: "از لغو تغییرات این تب مطمئنی؟",
+                        })
+                      }
                       type="button"
                     >
                       لغو
                     </button>
                     <button
                       className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-black text-slate-600 dark:border-slate-700 dark:text-slate-300"
-                      onClick={() => onTemporaryPreview(calculatedDraft)}
+                      onClick={() => {
+                        if (!ensureValidBeforeSubmit()) return;
+                        openConfirm({
+                          confirmLabel: "ثبت موقت و نمایش داشبورد",
+                          description:
+                            "اطلاعات این تب به صورت موقت ذخیره می‌شود و نتیجه آن را بلافاصله در داشبورد می‌بینی.",
+                          onConfirm: () => onTemporaryPreview(calculatedDraft),
+                          title: "ثبت موقت انجام شود؟",
+                        });
+                      }}
                       type="button"
                     >
                       ثبت موقت و نمایش داشبورد
                     </button>
                     <button
                       className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white dark:bg-emerald-500 dark:text-emerald-950"
-                      onClick={() => onFinalSubmit(calculatedDraft)}
+                      onClick={() => {
+                        if (!ensureValidBeforeSubmit()) return;
+                        openConfirm({
+                          confirmLabel: "ثبت نهایی",
+                          description:
+                            "با ثبت نهایی، آخرین اطلاعات پروژه ذخیره می‌شود و همین نسخه مبنای داشبورد مدیریتی قرار می‌گیرد.",
+                          onConfirm: () => onFinalSubmit(calculatedDraft),
+                          title: "ثبت نهایی اطلاعات پروژه انجام شود؟",
+                        });
+                      }}
                       type="button"
                     >
                       ثبت نهایی
@@ -266,6 +445,24 @@ export default function ReportingScreen({
           </section>
         </section>
       </main>
+      <ConfirmModal
+        cancelLabel="انصراف"
+        confirmLabel={confirmState?.confirmLabel ?? ""}
+        description={confirmState?.description}
+        isDanger={confirmState?.isDanger}
+        isOpen={Boolean(confirmState)}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={
+          confirmState
+            ? () => {
+                const action = confirmState.onConfirm;
+                setConfirmState(null);
+                action();
+              }
+            : undefined
+        }
+        title={confirmState?.title ?? ""}
+      />
     </>
   );
 }

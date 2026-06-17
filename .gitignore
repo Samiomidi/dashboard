@@ -12,3 +12,5 @@ src/data/dashboard.private.json
 # OS / editor
 .DS_Store
 Thumbs.db
+
+.vercel

@@ -13,6 +13,7 @@
     "@tanstack/react-table": "^8.21.3",
     "@vitejs/plugin-react": "^5.0.0",
     "chart.js": "^4.4.0",
+    "html2canvas": "^1.4.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-multi-date-picker": "^4.5.2",

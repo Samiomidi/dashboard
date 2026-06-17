@@ -1,5 +1,4 @@
-import type { DashboardData, PairRow, ProjectRecord } from "../../types/dashboard";
-import { isValidPersianDateInput } from "../../utils/persianDate";
+import type { ReactNode } from "react";
 import {
   FormGrid,
   NumberField,
@@ -8,13 +7,20 @@ import {
   TextField,
   ValidatedPersianDateField,
 } from "../../components/forms/Fields";
+import type { ReportingValidationResult } from "../../services/formValidation";
+import type { PairRow, ProjectRecord } from "../../types/dashboard";
+import { parseNumber } from "../../utils/common";
+import { isValidPersianDateInput } from "../../utils/persianDate";
 
 type PatchDraft = (updater: (project: ProjectRecord) => void) => void;
 
 interface GeneralFormProps {
   clientOptions: string[];
   clientTypeMap: Record<string, string>;
+  contractFinancialType: string;
+  currencyType: string;
   draft: ProjectRecord;
+  errors: ReportingValidationResult["general"];
   isEditing: boolean;
   onCancel: () => void;
   onEdit: () => void;
@@ -31,7 +37,10 @@ interface ProjectFormProps {
 export function ProjectGeneralForm({
   clientOptions,
   clientTypeMap,
+  contractFinancialType,
+  currencyType,
   draft,
+  errors,
   isEditing,
   onCancel,
   onEdit,
@@ -59,7 +68,7 @@ export function ProjectGeneralForm({
     label,
     value,
   }: {
-    children: React.ReactNode;
+    children: ReactNode;
     label: string;
     value: string;
   }) {
@@ -71,6 +80,7 @@ export function ProjectGeneralForm({
       <FormGrid>
         <EditableField label="نام پروژه" value={draft.name}>
           <TextField
+            error={isEditing ? errors.name : ""}
             label="نام پروژه"
             onChange={(value) =>
               patchDraft((next) => {
@@ -83,6 +93,7 @@ export function ProjectGeneralForm({
         <ReadOnlyField label="کد پروژه" value={draft.id} />
         <EditableField label="وضعیت پروژه" value={draft.status}>
           <SelectField
+            error={isEditing ? errors.status : ""}
             label="وضعیت پروژه"
             onChange={(value) =>
               patchDraft((next) => {
@@ -105,12 +116,20 @@ export function ProjectGeneralForm({
         <ReadOnlyField label="نوع کارفرما" value={draft.clientType} />
         <ReadOnlyField label="مدیر پروژه" value={draft.manager} />
         <ReadOnlyField label="کد مرکز هزینه" value={draft.costCenterCode} />
+        <ReadOnlyField
+          label="نوع مالی قرارداد"
+          value={contractFinancialType}
+        />
+        {(contractFinancialType === "ارزی" ||
+          contractFinancialType === "ریالی، ارزی") && (
+          <ReadOnlyField label="نوع ارز" value={currencyType} />
+        )}
         <EditableField
           label="تاریخ شروع"
           value={draft.dashboard.projectInfo[4][1]}
         >
           <ValidatedPersianDateField
-            error={isEditing ? startDateValidation.error : ""}
+            error={isEditing ? errors.startDate || startDateValidation.error : ""}
             label="تاریخ شروع"
             onChange={(value) =>
               patchDraft((next) => {
@@ -125,7 +144,7 @@ export function ProjectGeneralForm({
           value={draft.dashboard.projectInfo[3][1]}
         >
           <ValidatedPersianDateField
-            error={isEditing ? finishDateValidation.error : ""}
+            error={isEditing ? errors.finishDate || finishDateValidation.error : ""}
             label="تاریخ پایان برنامه‌ای"
             onChange={(value) =>
               patchDraft((next) => {
@@ -140,7 +159,7 @@ export function ProjectGeneralForm({
         {isEditing ? (
           <>
             <button
-              className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-black text-slate-600 dark:border-slate-700 dark:text-slate-300"
+              className="h-10 rounded-lg border border-rose-200 bg-rose-50 px-4 text-sm font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
               onClick={onCancel}
               type="button"
             >
@@ -149,7 +168,10 @@ export function ProjectGeneralForm({
             <button
               className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950"
               disabled={
-                !startDateValidation.isValid || !finishDateValidation.isValid
+                Boolean(errors.name) ||
+                Boolean(errors.status) ||
+                !startDateValidation.isValid ||
+                !finishDateValidation.isValid
               }
               onClick={onSave}
               type="button"
@@ -175,7 +197,11 @@ export function ProgressProjectForm({
   calculatedDraft,
   draft,
   patchDraft,
-}: ProjectFormProps & { calculatedDraft: ProjectRecord }) {
+  validation,
+}: ProjectFormProps & {
+  calculatedDraft: ProjectRecord;
+  validation: ReportingValidationResult["progress"];
+}) {
   return (
     <div className="grid gap-5">
       <div className="grid gap-3 md:grid-cols-3">
@@ -197,6 +223,7 @@ export function ProgressProjectForm({
         ))}
       </div>
       <NumberField
+        error={validation.fieldErrors.progressPercent}
         label="درصد پیشرفت فیزیکی"
         onChange={(value) =>
           patchDraft((next) => {
@@ -206,6 +233,7 @@ export function ProgressProjectForm({
         value={draft.dashboard.progress.percent}
       />
       <PairEditor
+        getError={(index) => validation.pairErrors[String(index)]}
         onChange={(rows) =>
           patchDraft((next) => {
             next.dashboard.progress.stats = rows.map(
@@ -223,15 +251,38 @@ export function ProgressProjectForm({
         ])}
         title="شاخص‌های پایین کارت پیشرفت"
       />
-      <SCurveEditor draft={draft} patchDraft={patchDraft} />
+      <SCurveEditor
+        draft={draft}
+        errors={validation.sCurveErrors}
+        patchDraft={patchDraft}
+      />
     </div>
   );
 }
 
-export function FinancialProjectForm({ draft, patchDraft }: ProjectFormProps) {
+export function FinancialProjectForm({
+  draft,
+  patchDraft,
+  validation,
+}: ProjectFormProps & { validation: ReportingValidationResult["financial"] }) {
+  const currencyType = draft.currencyType ?? "";
+  const budgetCurrencyLabel =
+    draft.contractFinancialType === "ارزی" ||
+    draft.contractFinancialType === "ریالی، ارزی"
+      ? `بودجه ارزی${currencyType ? ` (${currencyType})` : ""}`
+      : "بودجه ارزی";
+
   return (
     <div className="grid gap-5">
-      <PairEditor
+      <NumericPairEditor
+        getError={(index) => validation.pairErrors[`budgetRows.${index}`]}
+        getLabel={(label, index) => (index === 1 ? budgetCurrencyLabel : label)}
+        getUnit={(label, index) => {
+          if (index === 0) return "ریال";
+          if (index === 1) return currencyType;
+          if (index === 2) return "ریال";
+          return "";
+        }}
         onChange={(rows) =>
           patchDraft((next) => {
             next.dashboard.budgetRows = rows;
@@ -240,7 +291,9 @@ export function FinancialProjectForm({ draft, patchDraft }: ProjectFormProps) {
         rows={draft.dashboard.budgetRows}
         title="اطلاعات بودجه"
       />
-      <PairEditor
+      <NumericPairEditor
+        getError={(index) => validation.pairErrors[`definedCosts.${index}`]}
+        getUnit={(label, index) => (index === 0 ? "" : "ریال")}
         onChange={(rows) =>
           patchDraft((next) => {
             next.dashboard.definedCosts = rows;
@@ -249,7 +302,9 @@ export function FinancialProjectForm({ draft, patchDraft }: ProjectFormProps) {
         rows={draft.dashboard.definedCosts}
         title="بودجه تعریف شده"
       />
-      <PairEditor
+      <NumericPairEditor
+        getError={(index) => validation.pairErrors[`actualCosts.${index}`]}
+        getUnit={(label, index) => (index === 0 ? "" : "ریال")}
         onChange={(rows) =>
           patchDraft((next) => {
             next.dashboard.actualCosts = rows;
@@ -258,7 +313,9 @@ export function FinancialProjectForm({ draft, patchDraft }: ProjectFormProps) {
         rows={draft.dashboard.actualCosts}
         title="هزینه انجام شده"
       />
-      <PairEditor
+      <NumericPairEditor
+        getError={(index) => validation.pairErrors[`costRows.${index}`]}
+        getUnit={() => "ریال"}
         onChange={(rows) =>
           patchDraft((next) => {
             next.dashboard.costRows = rows;
@@ -267,7 +324,9 @@ export function FinancialProjectForm({ draft, patchDraft }: ProjectFormProps) {
         rows={draft.dashboard.costRows}
         title="هزینه‌ها و صورت وضعیت‌ها"
       />
-      <PairEditor
+      <NumericPairEditor
+        getError={(index) => validation.pairErrors[`contractRows.${index}`]}
+        getUnit={() => "ریال"}
         onChange={(rows) =>
           patchDraft((next) => {
             next.dashboard.contractRows = rows;
@@ -277,50 +336,59 @@ export function FinancialProjectForm({ draft, patchDraft }: ProjectFormProps) {
         title="اطلاعات قرارداد"
       />
       <FormGrid>
-        <TextField
+        <NumberField
           label={draft.dashboard.budgetEquivalent[0]}
           onChange={(value) =>
             patchDraft((next) => {
-              next.dashboard.budgetEquivalent[1] = value;
+              next.dashboard.budgetEquivalent[1] = value
+                ? `${formatNumericText(value)} ریال`
+                : "";
             })
           }
+          unit="ریال"
           value={draft.dashboard.budgetEquivalent[1]}
         />
-        <TextField
+        <NumberField
           label={draft.dashboard.budgetRemaining[0]}
           onChange={(value) =>
             patchDraft((next) => {
-              next.dashboard.budgetRemaining[1] = value;
+              next.dashboard.budgetRemaining[1] = value
+                ? `${formatNumericText(value)} ریال`
+                : "";
             })
           }
+          unit="ریال"
           value={draft.dashboard.budgetRemaining[1]}
         />
         <NumberField
+          error={validation.fieldErrors.costSpent}
           label="مقدار هزینه شده در نمودار هزینه/بودجه"
           onChange={(value) =>
             patchDraft((next) => {
-              next.dashboard.costToBudgetChart.data[0] = Number(value);
+              next.dashboard.costToBudgetChart.data[0] = parseNumber(value);
             })
           }
           value={draft.dashboard.costToBudgetChart.data[0]}
         />
         <NumberField
+          error={validation.fieldErrors.costRemaining}
           label="مقدار باقی‌مانده در نمودار هزینه/بودجه"
           onChange={(value) =>
             patchDraft((next) => {
-              next.dashboard.costToBudgetChart.data[1] = Number(value);
+              next.dashboard.costToBudgetChart.data[1] = parseNumber(value);
             })
           }
           value={draft.dashboard.costToBudgetChart.data[1]}
         />
         <NumberField
+          error={validation.fieldErrors.budgetUsage}
           label="درصد بودجه مصرف شده"
           onChange={(value) =>
             patchDraft((next) => {
-              next.dashboard.budgetUsageChart.data[0] = Number(value);
+              next.dashboard.budgetUsageChart.data[0] = parseNumber(value);
               next.dashboard.budgetUsageChart.data[1] = Math.max(
                 0,
-                100 - Number(value),
+                100 - parseNumber(value),
               );
             })
           }
@@ -331,8 +399,15 @@ export function FinancialProjectForm({ draft, patchDraft }: ProjectFormProps) {
   );
 }
 
-function SCurveEditor({ draft, patchDraft }: ProjectFormProps) {
+function SCurveEditor({
+  draft,
+  errors,
+  patchDraft,
+}: ProjectFormProps & {
+  errors: Record<string, string>;
+}) {
   const labels = draft.dashboard.sCurveChart.labels;
+
   return (
     <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">
@@ -344,19 +419,25 @@ function SCurveEditor({ draft, patchDraft }: ProjectFormProps) {
             className="rounded-lg bg-slate-50 p-3 dark:bg-[#132136]"
             key={dataset.label}
           >
-            <div className="mb-2 text-xs font-black text-slate-600 dark:text-slate-300">
-              {dataset.label}
+            <div className="mb-2">
+              <div className="text-xs font-black text-slate-600 dark:text-slate-300">
+                {dataset.label}
+              </div>
+              <div className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                مقادیر این بخش باید به صورت درصد تجمعی بین 0 تا 100 وارد شوند.
+              </div>
             </div>
             <div className="grid min-w-0 gap-2 sm:grid-cols-3 xl:grid-cols-6">
               {labels.map((month, monthIndex) => (
                 <NumberField
+                  error={errors[`${datasetIndex}-${monthIndex}`]}
                   key={month}
                   label={month}
                   onChange={(value) =>
                     patchDraft((next) => {
                       next.dashboard.sCurveChart.datasets[datasetIndex].data[
                         monthIndex
-                      ] = value === "" ? null : Number(value);
+                      ] = value === "" ? null : parseNumber(value);
                     })
                   }
                   value={dataset.data[monthIndex] ?? ""}
@@ -370,11 +451,17 @@ function SCurveEditor({ draft, patchDraft }: ProjectFormProps) {
   );
 }
 
+function formatNumericText(value: string) {
+  return parseNumber(value).toLocaleString("en-US");
+}
+
 function PairEditor({
+  getError,
   onChange,
   rows,
   title,
 }: {
+  getError?: (index: number) => string | undefined;
   onChange: (rows: PairRow[]) => void;
   rows: PairRow[];
   title: string;
@@ -393,9 +480,60 @@ function PairEditor({
       <div className="grid gap-3 md:grid-cols-2">
         {rows.map(([label, value], index) => (
           <TextField
+            error={getError?.(index)}
             key={`${label}-${index}`}
             label={label}
             onChange={(nextValue) => updateValue(index, nextValue)}
+            value={value}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NumericPairEditor({
+  getError,
+  getLabel,
+  getUnit,
+  onChange,
+  rows,
+  title,
+}: {
+  getError?: (index: number) => string | undefined;
+  getLabel?: (label: string, index: number) => string;
+  getUnit?: (label: string, index: number) => string;
+  onChange: (rows: PairRow[]) => void;
+  rows: PairRow[];
+  title: string;
+}) {
+  function updateValue(index: number, value: string) {
+    const [label] = rows[index];
+    const unit = getUnit ? getUnit(label, index) : "";
+    const formattedValue = value ? formatNumericText(value) : "";
+    const nextStoredValue =
+      formattedValue && unit ? `${formattedValue} ${unit}` : formattedValue;
+
+    onChange(
+      rows.map((row, rowIndex) =>
+        rowIndex === index ? [row[0], nextStoredValue] : row,
+      ),
+    );
+  }
+
+  return (
+    <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+      <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">
+        {title}
+      </h3>
+      <div className="grid gap-3 md:grid-cols-2">
+        {rows.map(([label, value], index) => (
+          <NumberField
+            error={getError?.(index)}
+            key={`${label}-${index}`}
+            label={getLabel ? getLabel(label, index) : label}
+            onChange={(nextValue) => updateValue(index, nextValue)}
+            unit={getUnit ? getUnit(label, index) : ""}
             value={value}
           />
         ))}

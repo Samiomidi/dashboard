@@ -49,6 +49,60 @@ export function toLatinDigits(value: unknown) {
 }
 
 export function parseNumber(value: unknown) {
-  const normalized = toLatinDigits(value).replace(/,/g, "").replace(/[^\d.-]/g, "");
+  const normalized = toLatinDigits(value)
+    .replace(/[,\u066C\u060C]/g, "")
+    .replace(/[^\d.-]/g, "");
   return Number(normalized) || 0;
+}
+
+function formatFaNumberToken(token: string) {
+  const normalized = toLatinDigits(token).replace(/[,\u066C\u060C]/g, "");
+  const decimalPart = normalized.split(".")[1] ?? "";
+  const numericValue = Number(normalized);
+
+  if (!Number.isFinite(numericValue)) {
+    return token;
+  }
+
+  return new Intl.NumberFormat("fa-IR", {
+    maximumFractionDigits: decimalPart.length,
+    minimumFractionDigits: decimalPart.length,
+  }).format(numericValue);
+}
+
+export function toPersianDigits(value: unknown) {
+  return String(value ?? "").replace(/-?\d(?:[\d,\u066C\u060C])*(?:\.\d+)?/g, (token) =>
+    formatFaNumberToken(token),
+  );
+}
+
+export function formatDashboardDisplayValue(value: unknown) {
+  const normalized = toLatinDigits(String(value ?? "").trim()).replace(/%/g, "٪");
+
+  return normalized.replace(/-?\d(?:[\d,\u066C\u060C])*(?:\.\d+)?/g, (token) =>
+    formatFaNumberToken(token),
+  );
+}
+
+export function splitFormattedValueAndUnit(value: unknown) {
+  const formatted = formatDashboardDisplayValue(value);
+  const match = formatted.match(/^(.+?)\s+(ریال|دلار|یورو)$/);
+
+  if (!match) {
+    return { main: formatted, unit: "" };
+  }
+
+  return {
+    main: match[1],
+    unit: match[2],
+  };
+}
+
+export function formatGroupedInputNumber(value: unknown) {
+  const numericValue = parseNumber(value);
+  if (!numericValue && String(value ?? "").trim() === "") {
+    return "";
+  }
+
+  return numericValue.toLocaleString("en-US");
 }

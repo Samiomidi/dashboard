@@ -15,6 +15,30 @@ function normalizeText(value: unknown) {
   return String(value ?? "").trim();
 }
 
+function normalizeContractFinancialType(value: unknown) {
+  return normalizeText(value) || "ریالی";
+}
+
+function normalizeCurrencyType(value: unknown) {
+  return normalizeText(value);
+}
+
+function inferCurrencyTypeFromBudgetRow(project: ProjectRecord) {
+  const budgetValue = normalizeText(project.dashboard.budgetRows?.[1]?.[1] ?? "");
+  if (budgetValue.includes("دلار")) return "دلار";
+  if (budgetValue.includes("یورو")) return "یورو";
+  if (budgetValue.includes("پوند")) return "پوند";
+  if (budgetValue.includes("یوان")) return "یوان";
+  if (budgetValue.includes("درهم")) return "درهم";
+  return "";
+}
+
+function inferContractFinancialType(project: ProjectRecord) {
+  const explicitType = normalizeText(project.contractFinancialType);
+  if (explicitType) return explicitType;
+  return inferCurrencyTypeFromBudgetRow(project) ? "ریالی، ارزی" : "ریالی";
+}
+
 function sanitizeProject(project: ProjectRecord): ProjectRecord {
   const sanitizedProjectInfo = project.dashboard.projectInfo.map(([label, value], index) => {
     if (index === 0) return [label, normalizeText(project.client)] as [string, string];
@@ -32,6 +56,10 @@ function sanitizeProject(project: ProjectRecord): ProjectRecord {
     client: normalizeText(project.client),
     manager: normalizeText(project.manager),
     costCenterCode: normalizeText(project.costCenterCode),
+    contractFinancialType: inferContractFinancialType(project),
+    currencyType:
+      normalizeCurrencyType(project.currencyType) ||
+      inferCurrencyTypeFromBudgetRow(project),
     dashboard: {
       ...project.dashboard,
       projectInfo: sanitizedProjectInfo,
@@ -59,6 +87,8 @@ const fallbackProject: ProjectRecord = {
   client: "نامشخص",
   manager: "نامشخص",
   costCenterCode: "نامشخص",
+  contractFinancialType: "ریالی",
+  currencyType: "",
   dashboard: {
     budgetRows: [["بودجه ریالی", "0 ریال"], ["بودجه ارزی", "0"], ["نرخ تبدیل", "0"]],
     budgetEquivalent: ["معادل ریالی کل بودجه", "0 ریال"],
@@ -99,6 +129,7 @@ const fallbackProject: ProjectRecord = {
 
 const safeDashboardData: DashboardData = {
   ...dashboardData,
+  bugReports: dashboardData.bugReports ?? [],
   filters: {
     filterGroups: dashboardData.filters?.filterGroups ?? [],
     projectManagers: dashboardData.filters?.projectManagers ?? [],

@@ -2,6 +2,7 @@ import { BoxIcon, CalculatorIcon, DollarIcon, TrendIcon, WalletIcon } from "../i
 import { Card } from "../ui/Card";
 import { CardHeader } from "../ui/CardHeader";
 import { DataRow } from "../ui/DataRow";
+import { formatDashboardDisplayValue } from "../../utils/common";
 
 const budgetIcons = [WalletIcon, DollarIcon, CalculatorIcon];
 const definedCostIcons = [TrendIcon, WalletIcon, BoxIcon];
@@ -65,7 +66,7 @@ function SummaryRow({ icon, label, value }) {
         {icon}
         <span>{label}</span>
       </span>
-      <span className="text-left text-sm font-black leading-6 text-slate-900 dark:text-slate-100">{value}</span>
+      <span className="text-left text-sm font-black leading-6 text-slate-900 dark:text-slate-100">{formatDashboardDisplayValue(value)}</span>
     </div>
   );
 }

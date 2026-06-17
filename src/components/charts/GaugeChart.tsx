@@ -1,4 +1,5 @@
 import { BaseChart } from "./BaseChart";
+import { formatDashboardDisplayValue } from "../../utils/common";
 
 export function GaugeChart({ title, value, percent, color }) {
   const config = {
@@ -19,7 +20,7 @@ export function GaugeChart({ title, value, percent, color }) {
       <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{title}</span>
       <div className="relative h-18 w-18 sm:h-20 sm:w-20">
         <BaseChart className="h-full w-full" config={config} />
-        <div className="absolute inset-0 flex items-center justify-center text-base font-black text-slate-900 sm:text-lg dark:text-slate-100">{value}</div>
+        <div className="absolute inset-0 flex items-center justify-center text-base font-black text-slate-900 sm:text-lg dark:text-slate-100">{formatDashboardDisplayValue(value)}</div>
       </div>
     </div>
   );

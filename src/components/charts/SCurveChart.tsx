@@ -1,4 +1,5 @@
 import { BaseChart } from "./BaseChart";
+import { formatDashboardDisplayValue } from "../../utils/common";
 
 function lineDataset({ label, data, color }) {
   return {
@@ -75,7 +76,7 @@ export function SCurveChart({ chart, isDark = false }) {
           max: 100,
           min: 0,
           ticks: {
-            callback: (value) => `${value}%`,
+            callback: (value) => formatDashboardDisplayValue(`${value}%`),
             color: tickColor,
             font: { family: "Vazirmatn", size: 10 },
           },

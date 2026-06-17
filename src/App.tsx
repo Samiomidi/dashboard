@@ -1,5 +1,6 @@
 ﻿import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { SCurveChart } from "./components/charts/SCurveChart";
+import { BugReportModal } from "./components/feedback/BugReportModal";
 import type { ColumnDef, ColumnFiltersState, FilterFn } from "@tanstack/react-table";
 import {
   getCoreRowModel,
@@ -39,6 +40,10 @@ import {
   loadDashboardData,
   writeDashboardData,
 } from "./services/dashboardStorage";
+import {
+  appendBugReport,
+  type PendingBugReportDraft,
+} from "./services/bugReportService";
 import { loadStoredTheme, saveStoredTheme } from "./services/themeStorage";
 import { clone, matchesSearch } from "./utils/common";
 import type { ProjectRecord } from "./types/dashboard";
@@ -89,6 +94,8 @@ export default function App() {
     () => INITIAL_DASHBOARD_DATA.projects[0]?.id,
   );
   const [pendingDraft, setPendingDraft] = useState(null);
+  const [pendingBugReport, setPendingBugReport] =
+    useState<PendingBugReportDraft | null>(null);
   const [filterSelections, setFilterSelections] = useState(() =>
     createInitialFilterSelections(INITIAL_DASHBOARD_DATA),
   );
@@ -283,6 +290,23 @@ export default function App() {
     return calculated;
   }
 
+  async function handleSubmitBugReport(payload: {
+    attachments: any[];
+    message: string;
+  }) {
+    if (!pendingBugReport) return;
+
+    const nextData = appendBugReport(
+      dashboardData,
+      pendingBugReport,
+      payload.message,
+      payload.attachments,
+    );
+
+    persistData(nextData);
+    setPendingBugReport(null);
+  }
+
   return (
     <div
       dir="rtl"
@@ -322,6 +346,7 @@ export default function App() {
             onBackHome={() => navigate("home")}
             onConfirmDraft={() => setPendingDraft(null)}
             onDateRangeChange={setDateRange}
+            onOpenBugReport={setPendingBugReport}
             onReturnToReporting={() => navigate("reporting")}
             onSelectionsChange={setFilterSelections}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
@@ -346,6 +371,7 @@ export default function App() {
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
             onFinalSubmit={handleFinalSubmit}
+            onOpenBugReport={setPendingBugReport}
             onSaveProject={handleSaveProject}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onTemporaryPreview={handleTemporaryPreview}
@@ -369,6 +395,7 @@ export default function App() {
                 },
               });
             }}
+            onOpenBugReport={setPendingBugReport}
             onToggleTheme={handleToggleTheme}
             tools={{
               adminChangeSummary,
@@ -388,6 +415,12 @@ export default function App() {
           />
         )}
       </Suspense>
+      <BugReportModal
+        draft={pendingBugReport}
+        isOpen={Boolean(pendingBugReport)}
+        onClose={() => setPendingBugReport(null)}
+        onSubmit={handleSubmitBugReport}
+      />
     </div>
   );
 }

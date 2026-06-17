@@ -1,12 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ReportableSection } from "../components/feedback/ReportableSection";
 import { SettingsIcon } from "../components/icons";
 import { Header } from "../components/layout/Header";
+import { ConfirmModal } from "../components/ui/ConfirmModal";
 import {
   ReadOnlyField,
   SelectField,
   TextField,
 } from "../components/forms/Fields";
 import type { DashboardData } from "../types/dashboard";
+import type { PendingBugReportDraft } from "../services/bugReportService";
+
+interface ConfirmState {
+  cancelLabel?: string;
+  confirmLabel: string;
+  description: ReactNode;
+  isDanger?: boolean;
+  onConfirm?: () => void;
+  title: string;
+}
 
 interface AdminTools {
   adminChangeSummary: (beforeData: DashboardData, afterData: DashboardData) => any[];
@@ -37,6 +49,7 @@ interface AdminScreenProps {
   isDark: boolean;
   onBackHome: () => void;
   onDataChange: (data: DashboardData) => void;
+  onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onToggleTheme: () => void;
   tools: AdminTools;
 }
@@ -46,6 +59,7 @@ export default function AdminScreen({
   isDark,
   onBackHome,
   onDataChange,
+  onOpenBugReport,
   onToggleTheme,
   tools,
 }: AdminScreenProps) {
@@ -55,6 +69,9 @@ export default function AdminScreen({
   const [pendingImport, setPendingImport] = useState<any>(null);
   const [activeAdminTab, setActiveAdminTab] = useState("clients");
   const [adminSearch, setAdminSearch] = useState("");
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [pendingProjectFocus, setPendingProjectFocus] = useState<string | null>(null);
+  const [activeProjectHighlight, setActiveProjectHighlight] = useState<string | null>(null);
   const workingData = pendingImport?.data ?? data;
   const [editingData, setEditingData] = useState(() => tools.clone(workingData));
   const hasUnsavedTabChanges =
@@ -75,6 +92,7 @@ export default function AdminScreen({
     { label: "کدهای مرکز هزینه", value: workingData.filters.costCenterCodes.length },
   ];
   const adminTabs = [
+    { id: "bugReports", label: "گزارش‌های باگ" },
     { id: "clientTypes", label: "نوع کارفرما" },
     { id: "clients", label: "کارفرماها" },
     { id: "statuses", label: "وضعیت‌های کلان" },
@@ -87,6 +105,36 @@ export default function AdminScreen({
     setEditingData(tools.clone(workingData));
     setAdminSearch("");
   }, [workingData, activeAdminTab, tools]);
+
+  useEffect(() => {
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      if (!hasUnsavedTabChanges) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedTabChanges]);
+
+  useEffect(() => {
+    if (activeAdminTab !== "projects" || !pendingProjectFocus) return;
+
+    const timer = window.setTimeout(() => {
+      const row = document.querySelector<HTMLElement>(
+        `[data-project-focus-id="${pendingProjectFocus}"]`,
+      );
+
+      if (row) {
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        setActiveProjectHighlight(pendingProjectFocus);
+        window.setTimeout(() => setActiveProjectHighlight((current) => (current === pendingProjectFocus ? null : current)), 1800);
+        setPendingProjectFocus(null);
+      }
+    }, 220);
+
+    return () => window.clearTimeout(timer);
+  }, [activeAdminTab, pendingProjectFocus, editingData.projects]);
 
   function previewData(nextData: DashboardData, successMessage: string, shouldNormalize = true) {
     const nextWorkingData = shouldNormalize
@@ -144,6 +192,73 @@ export default function AdminScreen({
     setMessage("");
   }
 
+  function openConfirm(config: ConfirmState) {
+    setConfirmState(config);
+  }
+
+  function handleAdminTabChange(nextTab: string) {
+    if (nextTab === activeAdminTab) return;
+
+    if (!hasUnsavedTabChanges) {
+      setActiveAdminTab(nextTab);
+      return;
+    }
+
+    openConfirm({
+      confirmLabel: "تغییر تب",
+      description:
+        "اگر تب را عوض کنی، تغییرات ذخیره‌نشده این بخش از بین می‌رود و تب جدید با آخرین اطلاعات ثبت‌شده باز می‌شود.",
+      isDanger: true,
+      onConfirm: () => {
+        cancelCurrentTabChanges();
+        setActiveAdminTab(nextTab);
+      },
+      title: "از تغییر تب مطمئنی؟",
+    });
+  }
+
+  function handleBackHome() {
+    if (!hasUnsavedTabChanges && !pendingImport) {
+      onBackHome();
+      return;
+    }
+
+    openConfirm({
+      confirmLabel: "خروج از صفحه",
+      description: pendingImport
+        ? "اگر از این صفحه خارج شوی، پیش‌نمایش تغییرات فایل کنار گذاشته می‌شود و چیزی ثبت نخواهد شد."
+        : "اگر از این صفحه خارج شوی، تغییرات ذخیره‌نشده این بخش از بین می‌رود و به خانه برمی‌گردی.",
+      isDanger: true,
+      onConfirm: onBackHome,
+      title: "از خروج از صفحه مطمئنی؟",
+    });
+  }
+
+  function handleConnectedProjectClick(project: { id: string; name: string }) {
+    const openProject = () => {
+      setAdminSearch(project.name);
+      setPendingProjectFocus(project.id);
+      setActiveAdminTab("projects");
+    };
+
+    if (activeAdminTab === "projects" || !hasUnsavedTabChanges) {
+      openProject();
+      return;
+    }
+
+    openConfirm({
+      confirmLabel: "رفتن به پروژه",
+      description:
+        "اگر به تب پروژه‌ها بروی، تغییرات ذخیره‌نشده این تب از بین می‌رود و پروژه انتخاب‌شده باز می‌شود.",
+      isDanger: true,
+      onConfirm: () => {
+        cancelCurrentTabChanges();
+        openProject();
+      },
+      title: "رفتن به پروژه مرتبط انجام شود؟",
+    });
+  }
+
   return (
     <main className="min-h-screen bg-slate-100 transition-colors dark:bg-[#07111f]">
       <Header isDark={isDark} onToggleTheme={onToggleTheme} />
@@ -163,7 +278,7 @@ export default function AdminScreen({
             </div>
             <button
               className="h-10 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-300 dark:hover:bg-slate-800"
-              onClick={onBackHome}
+              onClick={handleBackHome}
               type="button"
             >
               بازگشت به خانه
@@ -213,10 +328,21 @@ export default function AdminScreen({
                 )}
               </div>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:justify-end">
-                <button className="h-10 rounded-lg border border-slate-200 bg-white px-4 text-sm font-black text-slate-600 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-300" onClick={() => setPendingImport(null)} type="button">
+                <button className="h-10 rounded-lg border border-rose-200 bg-rose-50 px-4 text-sm font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200" onClick={() => openConfirm({
+                  confirmLabel: "لغو بررسی فایل",
+                  description: "اگر این مرحله را لغو کنی، پیش‌نمایش تغییرات فایل کنار گذاشته می‌شود و چیزی ثبت نخواهد شد.",
+                  isDanger: true,
+                  onConfirm: () => setPendingImport(null),
+                  title: "از لغو پیش‌نمایش فایل مطمئنی؟",
+                })} type="button">
                   لغو
                 </button>
-                <button className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={!pendingImport.changes.length} onClick={confirmPendingImport} type="button">
+                <button className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={!pendingImport.changes.length} onClick={() => openConfirm({
+                  confirmLabel: "تایید و ثبت نهایی",
+                  description: "در صورت تایید، تغییرات خوانده‌شده از فایل روی داده‌های سیستم اعمال و ذخیره می‌شود.",
+                  onConfirm: confirmPendingImport,
+                  title: "تغییرات فایل ثبت نهایی شود؟",
+                })} type="button">
                   تایید و ثبت نهایی
                 </button>
               </div>
@@ -241,10 +367,21 @@ export default function AdminScreen({
             <button className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-black text-slate-600 dark:border-slate-700 dark:text-slate-300" onClick={() => sectionFileInputRef.current?.click()} type="button">
               ورود اکسل همین بخش
             </button>
-            <button className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={!hasUnsavedTabChanges} onClick={saveCurrentTab} type="button">
+            <button className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={!hasUnsavedTabChanges} onClick={() => openConfirm({
+              confirmLabel: "ذخیره این تب",
+              description: "تغییرات این تب پس از تایید ذخیره می‌شود و بعد از رفرش هم باقی می‌ماند.",
+              onConfirm: saveCurrentTab,
+              title: "تغییرات این تب ذخیره شود؟",
+            })} type="button">
               ذخیره این تب
             </button>
-            <button className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-black text-slate-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-300" disabled={!hasUnsavedTabChanges} onClick={cancelCurrentTabChanges} type="button">
+            <button className="h-10 rounded-lg border border-rose-200 bg-rose-50 px-4 text-sm font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200" disabled={!hasUnsavedTabChanges} onClick={() => openConfirm({
+              confirmLabel: "لغو تغییرات",
+              description: "اگر لغو را تایید کنی، تمام تغییرات ذخیره‌نشده این تب از بین می‌رود و تب به آخرین نسخه ثبت‌شده برمی‌گردد.",
+              isDanger: true,
+              onConfirm: cancelCurrentTabChanges,
+              title: "از لغو تغییرات این تب مطمئنی؟",
+            })} type="button">
               لغو
             </button>
             <input accept=".xlsx,.xls" className="hidden" onChange={handleSectionImport} ref={sectionFileInputRef} type="file" />
@@ -255,7 +392,7 @@ export default function AdminScreen({
               <button
                 className={`h-11 rounded-lg px-4 text-sm font-black transition ${activeAdminTab === tab.id ? "bg-emerald-500 text-emerald-950" : "border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200"}`}
                 key={tab.id}
-                onClick={() => setActiveAdminTab(tab.id)}
+                onClick={() => handleAdminTabChange(tab.id)}
                 type="button"
               >
                 {tab.label}
@@ -273,33 +410,142 @@ export default function AdminScreen({
             />
           </label>
 
+          <ReportableSection
+            area="admin"
+            onOpenBugReport={onOpenBugReport}
+            sectionId={`admin-${activeAdminTab}`}
+            sectionTitle={`پنل ادمین - ${adminTabs.find((tab) => tab.id === activeAdminTab)?.label ?? activeAdminTab}`}
+          >
           <div className="mt-4">
+            {activeAdminTab === "bugReports" && (
+              <BugReportsAdminSection reports={editingData.bugReports ?? []} />
+            )}
             {activeAdminTab === "clientTypes" && (
-              <SimpleOptionsAdminSection data={editingData} label="نوع کارفرما" onChange={setEditingData} searchQuery={adminSearch} section="clientTypes" tools={tools} values={editingData.filters.filterGroups.find((item) => item.id === "clientType")?.options ?? []} />
+              <SimpleOptionsAdminSection data={editingData} label="نوع کارفرما" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="clientTypes" tools={tools} values={editingData.filters.filterGroups.find((item) => item.id === "clientType")?.options ?? []} />
             )}
             {activeAdminTab === "clients" && (
-              <ClientsAdminSection data={editingData} onChange={setEditingData} searchQuery={adminSearch} tools={tools} />
+              <ClientsAdminSection data={editingData} onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} tools={tools} />
             )}
             {activeAdminTab === "statuses" && (
-              <SimpleOptionsAdminSection data={editingData} label="وضعیت کلان" onChange={setEditingData} searchQuery={adminSearch} section="statuses" tools={tools} values={editingData.filters.filterGroups.find((item) => item.id === "status")?.options ?? []} />
+              <SimpleOptionsAdminSection data={editingData} label="وضعیت کلان" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="statuses" tools={tools} values={editingData.filters.filterGroups.find((item) => item.id === "status")?.options ?? []} />
             )}
             {activeAdminTab === "managers" && (
-              <SimpleOptionsAdminSection data={editingData} label="مدیر پروژه" onChange={setEditingData} searchQuery={adminSearch} section="managers" tools={tools} values={editingData.filters.projectManagers} />
+              <SimpleOptionsAdminSection data={editingData} label="مدیر پروژه" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="managers" tools={tools} values={editingData.filters.projectManagers} />
             )}
             {activeAdminTab === "costCenters" && (
-              <SimpleOptionsAdminSection data={editingData} label="کد مرکز هزینه" onChange={setEditingData} searchQuery={adminSearch} section="costCenters" tools={tools} values={editingData.filters.costCenterCodes} />
+              <SimpleOptionsAdminSection data={editingData} label="کد مرکز هزینه" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="costCenters" tools={tools} values={editingData.filters.costCenterCodes} />
             )}
             {activeAdminTab === "projects" && (
-              <ProjectsAdminSection data={editingData} onChange={setEditingData} searchQuery={adminSearch} tools={tools} />
+              <ProjectsAdminSection activeProjectHighlight={activeProjectHighlight} data={editingData} onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} tools={tools} />
             )}
           </div>
+          </ReportableSection>
         </div>
       </section>
+      <ConfirmModal
+        cancelLabel={confirmState?.cancelLabel ?? "انصراف"}
+        confirmLabel={confirmState?.confirmLabel ?? ""}
+        description={confirmState?.description}
+        isDanger={confirmState?.isDanger}
+        isOpen={Boolean(confirmState)}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={
+          confirmState?.onConfirm
+            ? () => {
+                const action = confirmState.onConfirm;
+                setConfirmState(null);
+                action();
+              }
+            : undefined
+        }
+        title={confirmState?.title ?? ""}
+      />
     </main>
   );
 }
 
-function SimpleOptionsAdminSection({ data, label, onChange, searchQuery = "", section, tools, values }: any) {
+const CONTRACT_FINANCIAL_TYPES = ["ریالی", "ارزی", "ریالی، ارزی"];
+const CURRENCY_OPTIONS = ["دلار", "یورو", "پوند", "یوان", "درهم"];
+
+function RelatedProjectsList({ projectNames }: { projectNames: string[] }) {
+  return (
+    <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-400/20 dark:bg-rose-500/10">
+      <div className="text-xs font-black text-rose-700 dark:text-rose-200">
+        پروژه‌های مرتبط
+      </div>
+      <ul className="mt-2 grid gap-1 text-sm font-bold text-slate-700 dark:text-slate-200">
+        {projectNames.map((name) => (
+          <li key={name}>{name}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ConnectedProjectsPanel({
+  emptyText = "هنوز پروژه‌ای به این مورد متصل نشده است.",
+  onProjectClick,
+  projects,
+  title = "پروژه‌های متصل",
+}: {
+  emptyText?: string;
+  onProjectClick?: (project: { id: string; name: string }) => void;
+  projects: Array<{ id: string; name: string }>;
+  title?: string;
+}) {
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-700 dark:bg-[#132136]">
+      <div className="text-xs font-black text-slate-500 dark:text-slate-400">
+        {title}
+      </div>
+      {projects.length ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {projects.map((project) => (
+            <button
+              className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20"
+              key={project.id}
+              onClick={() => onProjectClick?.(project)}
+              type="button"
+            >
+              {project.name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+          {emptyText}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function getProjectsUsingValue(
+  data: DashboardData,
+  section:
+    | "clientTypes"
+    | "clients"
+    | "statuses"
+    | "managers"
+    | "costCenters"
+    | "projects",
+  value: string,
+) {
+  const normalizedValue = String(value ?? "").trim();
+  if (!normalizedValue) return [];
+
+  return data.projects.filter((project) => {
+    if (section === "clients") return project.client === normalizedValue;
+    if (section === "statuses") return project.status === normalizedValue;
+    if (section === "managers") return project.manager === normalizedValue;
+    if (section === "costCenters") return project.costCenterCode === normalizedValue;
+    if (section === "projects") return project.id === normalizedValue;
+    if (section === "clientTypes") return project.clientType === normalizedValue;
+    return false;
+  });
+}
+
+function SimpleOptionsAdminSection({ data, label, onChange, onConfirmAction, onProjectClick, searchQuery = "", section, tools, values }: any) {
   function updateValues(nextValues: string[]) {
     const next = tools.clone(data);
     if (section === "clientTypes") tools.setDraftFilterOptions(next, "clientType", nextValues);
@@ -309,10 +555,10 @@ function SimpleOptionsAdminSection({ data, label, onChange, searchQuery = "", se
     onChange(next);
   }
 
-  return <OptionListEditor label={label} onChange={updateValues} searchQuery={searchQuery} tools={tools} values={values} />;
+  return <OptionListEditor data={data} label={label} onChange={updateValues} onConfirmAction={onConfirmAction} onProjectClick={onProjectClick} searchQuery={searchQuery} section={section} tools={tools} values={values} />;
 }
 
-function ClientsAdminSection({ data, onChange, searchQuery = "", tools }: any) {
+function ClientsAdminSection({ data, onChange, onConfirmAction, onProjectClick, searchQuery = "", tools }: any) {
   const clientTypeMap = tools.getClientTypeMap(data);
   const clientTypes = tools.getFilterOptions(data, "clientType");
   const clients = tools.getFilterOptions(data, "client");
@@ -346,12 +592,40 @@ function ClientsAdminSection({ data, onChange, searchQuery = "", tools }: any) {
       </div>
       <div className="grid gap-3">
         {visibleRows.map(({ index, row }) => (
-          <div className="grid gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700 md:grid-cols-[minmax(0,1fr)_minmax(0,220px)_auto]" key={`client-row-${index}`}>
+          <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700" key={`client-row-${index}`}>
+            <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,220px)_auto]">
             <TextField label="نام کارفرما" onChange={(value) => updateRows(rows.map((item, itemIndex) => itemIndex === index ? { ...item, name: value } : item))} value={row.name} />
             <SelectField label="نوع کارفرما" onChange={(value) => updateRows(rows.map((item, itemIndex) => itemIndex === index ? { ...item, type: value } : item))} options={clientTypes} value={row.type} />
-            <button className="h-10 self-end rounded-lg border border-rose-200 px-3 text-xs font-black text-rose-600 dark:border-rose-400/30 dark:text-rose-300" onClick={() => updateRows(rows.filter((_, itemIndex) => itemIndex !== index))} type="button">
+            <button className="h-10 self-end rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200" onClick={() => {
+              const projectNames = getProjectsUsingValue(data, "clients", row.name).map((project) => project.name);
+              if (projectNames.length) {
+                onConfirmAction({
+                  cancelLabel: "بستن",
+                  confirmLabel: "",
+                  description: (
+                    <div>
+                      این کارفرما قابل حذف نیست، چون هنوز به پروژه‌هایی متصل است. ابتدا کارفرمای پروژه‌های زیر را تغییر بده.
+                      <RelatedProjectsList projectNames={projectNames} />
+                    </div>
+                  ),
+                  isDanger: true,
+                  title: "حذف کارفرما ممکن نیست",
+                } as ConfirmState);
+                return;
+              }
+
+              onConfirmAction({
+                confirmLabel: "حذف کارفرما",
+                description: `کارفرمای «${row.name || "بدون نام"}» از اطلاعات پایه حذف خواهد شد.`,
+                isDanger: true,
+                onConfirm: () => updateRows(rows.filter((_, itemIndex) => itemIndex !== index)),
+                title: "از حذف این کارفرما مطمئنی؟",
+              });
+            }} type="button">
               حذف
             </button>
+            </div>
+            <ConnectedProjectsPanel onProjectClick={onProjectClick} projects={getProjectsUsingValue(data, "clients", row.name).map((project) => ({ id: project.id, name: project.name }))} />
           </div>
         ))}
       </div>
@@ -362,7 +636,7 @@ function ClientsAdminSection({ data, onChange, searchQuery = "", tools }: any) {
   );
 }
 
-function ProjectsAdminSection({ data, onChange, searchQuery = "", tools }: any) {
+function ProjectsAdminSection({ activeProjectHighlight, data, onChange, onConfirmAction, onProjectClick, searchQuery = "", tools }: any) {
   const statuses = tools.getFilterOptions(data, "status");
   const clients = tools.getFilterOptions(data, "client");
   const clientTypeMap = tools.getClientTypeMap(data);
@@ -370,7 +644,7 @@ function ProjectsAdminSection({ data, onChange, searchQuery = "", tools }: any) 
   const costCenters = data.filters.costCenterCodes;
   const visibleProjects = data.projects.filter((project: any) =>
     tools.matchesSearch(
-      [project.id, project.name, project.status, project.client, clientTypeMap[project.client] ?? project.clientType, project.manager, project.costCenterCode],
+      [project.id, project.name, project.status, project.client, clientTypeMap[project.client] ?? project.clientType, project.manager, project.costCenterCode, project.contractFinancialType, project.currencyType],
       searchQuery,
     ),
   );
@@ -381,6 +655,9 @@ function ProjectsAdminSection({ data, onChange, searchQuery = "", tools }: any) 
       if (project.id !== projectId) return project;
       const updated = { ...project, ...patch };
       if (patch.client !== undefined) updated.clientType = clientTypeMap[patch.client] ?? "";
+      if (patch.contractFinancialType === "ریالی") {
+        updated.currencyType = "";
+      }
       updated.dashboard.projectInfo[0][1] = updated.client;
       updated.dashboard.projectInfo[1][1] = updated.id;
       updated.dashboard.projectInfo[2][1] = updated.manager;
@@ -403,6 +680,8 @@ function ProjectsAdminSection({ data, onChange, searchQuery = "", tools }: any) 
         clientType: clientTypeMap[clients[0]] ?? "",
         manager: managers[0] ?? "",
         costCenterCode: costCenters[0] ?? "",
+        contractFinancialType: "ریالی",
+        currencyType: "",
       },
       template,
     );
@@ -419,7 +698,8 @@ function ProjectsAdminSection({ data, onChange, searchQuery = "", tools }: any) 
   return (
     <div className="grid gap-3">
       {visibleProjects.map((project: any, index: number) => (
-        <div className="grid gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700 md:grid-cols-2 xl:grid-cols-6" key={`project-row-${index}`}>
+        <div className={`rounded-lg border p-3 transition-all duration-700 ${activeProjectHighlight === project.id ? "border-emerald-400 bg-emerald-50/70 shadow-[0_0_0_1px_rgba(16,185,129,0.35),0_18px_50px_rgba(16,185,129,0.18)] dark:border-emerald-300 dark:bg-emerald-500/10" : "border-slate-200 dark:border-slate-700"}`} data-project-focus-id={project.id} key={`project-row-${index}`}>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
           <TextField label="نام پروژه" onChange={(value) => updateProject(project.id, { name: value })} value={project.name} />
           <TextField label="کد پروژه" onChange={(value) => updateProject(project.id, { id: value })} value={project.id} />
           <SelectField label="وضعیت کلان" onChange={(value) => updateProject(project.id, { status: value })} options={statuses} value={project.status} />
@@ -427,9 +707,34 @@ function ProjectsAdminSection({ data, onChange, searchQuery = "", tools }: any) 
           <ReadOnlyField label="نوع کارفرما" value={clientTypeMap[project.client] ?? project.clientType ?? ""} />
           <SelectField label="مدیر پروژه" onChange={(value) => updateProject(project.id, { manager: value })} options={managers} value={project.manager} />
           <SelectField label="کد مرکز هزینه" onChange={(value) => updateProject(project.id, { costCenterCode: value })} options={costCenters} value={project.costCenterCode} />
-          <button className="h-10 self-end rounded-lg border border-rose-200 px-3 text-xs font-black text-rose-600 dark:border-rose-400/30 dark:text-rose-300" onClick={() => removeProject(project.id)} type="button">
+          <SelectField
+            label="نوع مالی قرارداد"
+            onChange={(value) =>
+              updateProject(project.id, { contractFinancialType: value })
+            }
+            options={CONTRACT_FINANCIAL_TYPES}
+            value={project.contractFinancialType ?? "ریالی"}
+          />
+          {(project.contractFinancialType === "ارزی" ||
+            project.contractFinancialType === "ریالی، ارزی") && (
+            <SelectField
+              label="نوع ارز"
+              onChange={(value) => updateProject(project.id, { currencyType: value })}
+              options={CURRENCY_OPTIONS}
+              value={project.currencyType ?? ""}
+            />
+          )}
+          <button className="h-10 self-end rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200" onClick={() => onConfirmAction({
+            confirmLabel: "حذف پروژه",
+            description: `پروژه «${project.name}» با کد «${project.id}» از اطلاعات پایه حذف خواهد شد.`,
+            isDanger: true,
+            onConfirm: () => removeProject(project.id),
+            title: "از حذف این پروژه مطمئنی؟",
+          })} type="button">
             حذف پروژه
           </button>
+          </div>
+          <ConnectedProjectsPanel onProjectClick={onProjectClick} projects={[{ id: project.id, name: project.name }]} title="پروژه متصل" />
         </div>
       ))}
       <button className="h-10 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-black text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-300" onClick={addProject} type="button">
@@ -439,16 +744,44 @@ function ProjectsAdminSection({ data, onChange, searchQuery = "", tools }: any) 
   );
 }
 
-function OptionListEditor({ label, onChange, values, searchQuery = "", tools }: any) {
+function OptionListEditor({ data, label, onChange, onConfirmAction, onProjectClick, section, values, searchQuery = "", tools }: any) {
   const visibleValues = values.map((value: string, index: number) => ({ index, value })).filter(({ value }: { value: string }) => tools.matchesSearch([value, label], searchQuery));
   return (
     <div className="grid gap-3">
       {visibleValues.map(({ index, value }: { index: number; value: string }) => (
-        <div className="flex gap-2" key={`option-row-${index}`}>
+        <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700" key={`option-row-${index}`}>
+          <div className="flex gap-2" key={`option-row-inner-${index}`}>
           <TextField label={label} onChange={(nextValue) => onChange(values.map((item: string, itemIndex: number) => itemIndex === index ? nextValue : item))} value={value} />
-          <button className="mt-5 h-10 rounded-lg border border-rose-200 px-3 text-xs font-black text-rose-600 dark:border-rose-400/30 dark:text-rose-300" onClick={() => onChange(values.filter((_: string, itemIndex: number) => itemIndex !== index))} type="button">
+          <button className="mt-5 h-10 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200" onClick={() => {
+            const projectNames = getProjectsUsingValue(data, section, value).map((project) => project.name);
+            if (projectNames.length) {
+              onConfirmAction({
+                cancelLabel: "بستن",
+                confirmLabel: "",
+                description: (
+                  <div>
+                    این مورد قابل حذف نیست، چون هنوز به پروژه‌هایی متصل است. ابتدا مقدار این پروژه‌ها را تغییر بده.
+                    <RelatedProjectsList projectNames={projectNames} />
+                  </div>
+                ),
+                isDanger: true,
+                title: `حذف ${label} ممکن نیست`,
+              } as ConfirmState);
+              return;
+            }
+
+            onConfirmAction({
+              confirmLabel: `حذف ${label}`,
+              description: `مقدار «${value || "بدون عنوان"}» از این بخش حذف خواهد شد.`,
+              isDanger: true,
+              onConfirm: () => onChange(values.filter((_: string, itemIndex: number) => itemIndex !== index)),
+              title: `از حذف این ${label} مطمئنی؟`,
+            });
+          }} type="button">
             حذف
           </button>
+          </div>
+          <ConnectedProjectsPanel onProjectClick={onProjectClick} projects={getProjectsUsingValue(data, section, value).map((project) => ({ id: project.id, name: project.name }))} />
         </div>
       ))}
       <button className="h-10 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-black text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-300" onClick={() => onChange([...values, `${label} جدید ${values.length + 1}`])} type="button">

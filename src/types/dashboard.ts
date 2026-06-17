@@ -63,6 +63,8 @@ export interface ProjectRecord {
   client: string;
   manager: string;
   costCenterCode: string;
+  contractFinancialType?: string;
+  currencyType?: string;
   dashboard: ProjectDashboard;
 }
 
@@ -91,7 +93,29 @@ export interface DashboardPreferences {
   theme?: "dark" | "light";
 }
 
+export interface BugReportAttachment {
+  dataUrl: string;
+  id: string;
+  name: string;
+  type: string;
+}
+
+export interface BugReportItem {
+  area: "dashboard" | "reporting" | "admin";
+  attachments: BugReportAttachment[];
+  createdAt: string;
+  id: string;
+  message: string;
+  projectId?: string;
+  projectName?: string;
+  screenshotDataUrl: string;
+  sectionId: string;
+  sectionTitle: string;
+  status: "new";
+}
+
 export interface DashboardData {
+  bugReports?: BugReportItem[];
   filters: DashboardFilters;
   projects: ProjectRecord[];
   sidebarItems: SidebarItemData[];

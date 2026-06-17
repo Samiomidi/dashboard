@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import DatePicker from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persianFa from "react-date-object/locales/persian_fa";
+import { formatGroupedInputNumber, parseNumber } from "../../utils/common";
 import { isValidPersianDateInput, toEnglishDigits } from "../../utils/persianDate";
 
 interface FormGridProps {
@@ -9,12 +10,19 @@ interface FormGridProps {
 }
 
 interface TextFieldProps {
+  error?: string;
+  helperText?: string;
   label: string;
   onChange: (value: string) => void;
   value: string | number | null | undefined;
 }
 
+export interface NumberFieldProps extends TextFieldProps {
+  unit?: string;
+}
+
 interface SelectFieldProps {
+  error?: string;
   label: string;
   onChange: (value: string) => void;
   options: Array<string | number | null | undefined>;
@@ -49,7 +57,13 @@ export function FormGrid({ children }: FormGridProps) {
   );
 }
 
-export function TextField({ label, onChange, value }: TextFieldProps) {
+export function TextField({
+  error,
+  helperText,
+  label,
+  onChange,
+  value,
+}: TextFieldProps) {
   const isProjectNameField = label === "نام پروژه";
   return (
     <label
@@ -60,8 +74,19 @@ export function TextField({ label, onChange, value }: TextFieldProps) {
       <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
         {label}
       </span>
+      {error ? (
+        <span className="text-xs font-bold text-rose-500">{error}</span>
+      ) : helperText ? (
+        <span className="text-xs font-bold text-slate-400 dark:text-slate-500">
+          {helperText}
+        </span>
+      ) : null}
       <input
-        className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100"
+        className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${
+          error
+            ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
+            : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
+        }`}
         onChange={(event) => onChange(event.target.value)}
         value={value ?? ""}
       />
@@ -70,6 +95,7 @@ export function TextField({ label, onChange, value }: TextFieldProps) {
 }
 
 export function SelectField({
+  error,
   label,
   onChange,
   options,
@@ -96,14 +122,23 @@ export function SelectField({
 
   return (
     <div
-      className="relative z-20 grid min-w-0 flex-1 gap-1 text-right"
+      className={`relative grid min-w-0 flex-1 gap-1 text-right ${
+        isOpen ? "z-[220] isolate" : "z-20"
+      }`}
       ref={rootRef}
     >
       <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
         {label}
       </span>
+      {error ? (
+        <span className="text-xs font-bold text-rose-500">{error}</span>
+      ) : null}
       <button
-        className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 text-right text-sm font-bold text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100"
+        className={`flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border bg-white px-3 text-right text-sm font-bold text-slate-800 outline-none transition hover:border-slate-300 focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${
+          error
+            ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
+            : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
+        }`}
         onClick={() => setIsOpen((current) => !current)}
         type="button"
       >
@@ -117,8 +152,9 @@ export function SelectField({
         </span>
       </button>
       {isOpen && (
-        <div className="absolute inset-x-0 top-full z-[120] mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
-          <div className="border-b border-slate-100 p-2 dark:border-slate-800">
+        <div className="absolute inset-x-0 top-full z-[230] mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl shadow-slate-950/25 ring-1 ring-slate-200/80 dark:border-slate-700 dark:bg-[#101c2d] dark:ring-slate-700/90 dark:shadow-black/50">
+          <div className="absolute inset-0 bg-white dark:bg-[#101c2d]" />
+          <div className="relative border-b border-slate-100 p-2 dark:border-slate-800">
             <input
               autoFocus
               className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-100"
@@ -127,11 +163,11 @@ export function SelectField({
               value={query}
             />
           </div>
-          <div className="max-h-56 overflow-y-auto">
+          <div className="relative max-h-56 overflow-y-auto bg-white dark:bg-[#101c2d]">
             {visibleOptions.length ? (
               visibleOptions.map((option) => (
                 <button
-                  className={`w-full px-3 py-2 text-right text-sm font-bold transition hover:bg-emerald-50 dark:hover:bg-emerald-500/10 ${
+                  className={`relative w-full bg-white px-3 py-2 text-right text-sm font-bold transition hover:bg-emerald-50 dark:bg-[#101c2d] dark:hover:bg-emerald-500/10 ${
                     option === value
                       ? "text-emerald-600 dark:text-emerald-300"
                       : "text-slate-700 dark:text-slate-200"
@@ -148,7 +184,7 @@ export function SelectField({
                 </button>
               ))
             ) : (
-              <div className="px-3 py-4 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
+              <div className="relative bg-white px-3 py-4 text-center text-xs font-bold text-slate-500 dark:bg-[#101c2d] dark:text-slate-400">
                 نتیجه‌ای پیدا نشد
               </div>
             )}
@@ -172,8 +208,54 @@ export function ReadOnlyField({ label, value }: ReadOnlyFieldProps) {
   );
 }
 
-export function NumberField(props: TextFieldProps) {
-  return <TextField {...props} />;
+export function NumberField({
+  error,
+  helperText,
+  label,
+  onChange,
+  value,
+  unit = "",
+}: NumberFieldProps) {
+  const displayValue = formatGroupedInputNumber(value);
+
+  return (
+    <label className="grid min-w-0 flex-1 gap-1 text-right">
+      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        {label}
+      </span>
+      {error ? (
+        <span className="text-xs font-bold text-rose-500">{error}</span>
+      ) : helperText ? (
+        <span className="text-xs font-bold text-slate-400 dark:text-slate-500">
+          {helperText}
+        </span>
+      ) : null}
+      <div className="relative">
+        <input
+          className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${
+            unit ? "pl-16" : ""
+          } ${
+            error
+              ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
+              : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
+          }`}
+          inputMode="numeric"
+          onChange={(event) => {
+            const rawValue = String(event.target.value ?? "")
+              .replace(/[^\d\u06F0-\u06F9\u0660-\u0669]/g, "");
+            const parsed = parseNumber(rawValue);
+            onChange(rawValue ? String(parsed) : "");
+          }}
+          value={displayValue}
+        />
+        {unit ? (
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-bold text-slate-500 dark:text-slate-400">
+            {unit}
+          </span>
+        ) : null}
+      </div>
+    </label>
+  );
 }
 
 export function ValidatedPersianDateField({

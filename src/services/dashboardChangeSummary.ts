@@ -29,6 +29,8 @@ function projectMasterRows(data: DashboardData) {
     client: project.client,
     manager: project.manager,
     costCenterCode: project.costCenterCode,
+    contractFinancialType: project.contractFinancialType ?? "",
+    currencyType: project.currencyType ?? "",
     startDate: project.dashboard.projectInfo[4]?.[1] ?? "",
     finishDate: project.dashboard.projectInfo[3]?.[1] ?? "",
   }));
@@ -52,7 +54,7 @@ function projectChanges(beforeData: DashboardData, afterData: DashboardData) {
   const afterById = new Map(afterRows.map((row) => [row.id, row]));
   const added = afterRows.filter((row) => !beforeById.has(row.id)).map((row) => row.name || row.id);
   const removed = beforeRows.filter((row) => !afterById.has(row.id)).map((row) => row.name || row.id);
-  const changedFields = ["name", "status", "clientType", "client", "manager", "costCenterCode", "startDate", "finishDate"];
+  const changedFields = ["name", "status", "clientType", "client", "manager", "costCenterCode", "contractFinancialType", "currencyType", "startDate", "finishDate"];
   const updated = afterRows
     .filter((row) => beforeById.has(row.id))
     .filter((row) =>

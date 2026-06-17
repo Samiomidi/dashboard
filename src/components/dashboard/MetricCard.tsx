@@ -1,6 +1,7 @@
 import { ClockIcon, DollarIcon, InfoIcon, ReceiptIcon, ScaleIcon, WalletIcon } from "../icons";
 import { Card } from "../ui/Card";
 import { CardHeader } from "../ui/CardHeader";
+import { splitFormattedValueAndUnit } from "../../utils/common";
 
 const accents = {
   blue: ["text-blue-600", "bg-blue-50"],
@@ -49,7 +50,7 @@ function getMetricIcon(accent, index, color, bg) {
 }
 
 function MetricRow({ accent, index, label, value, color, bg }) {
-  const normalized = String(value).replace(" ریال", "");
+  const { main, unit } = splitFormattedValueAndUnit(value);
   const icon = getMetricIcon(accent, index, color, bg);
   const Icon = icon.Icon;
 
@@ -62,8 +63,8 @@ function MetricRow({ accent, index, label, value, color, bg }) {
         <span className="min-w-0 text-xs leading-5 text-slate-700 sm:truncate dark:text-slate-300">{label}</span>
       </div>
       <div className="shrink-0 text-left">
-        <div className="whitespace-nowrap text-xs font-extrabold text-slate-800 sm:text-sm dark:text-slate-100">{normalized}</div>
-        {String(value).includes("ریال") && <div className="text-[10px] text-slate-400 dark:text-slate-500">ریال</div>}
+        <div className="whitespace-nowrap text-xs font-extrabold text-slate-800 sm:text-sm dark:text-slate-100">{main}</div>
+        {unit && <div className="text-[10px] text-slate-400 dark:text-slate-500">{unit}</div>}
       </div>
     </div>
   );

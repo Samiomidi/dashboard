@@ -48,6 +48,8 @@ function generalRows(project: ProjectRecord) {
     { key: "clientType", label: "نوع کارفرما", value: project.clientType },
     { key: "manager", label: "مدیر پروژه", value: project.manager },
     { key: "costCenterCode", label: "کد مرکز هزینه", value: project.costCenterCode },
+    { key: "contractFinancialType", label: "نوع مالی قرارداد", value: project.contractFinancialType ?? "" },
+    { key: "currencyType", label: "نوع ارز", value: project.currencyType ?? "" },
     { key: "startDate", label: "تاریخ شروع", value: project.dashboard.projectInfo[4][1] },
     { key: "finishDate", label: "تاریخ پایان برنامه‌ای", value: project.dashboard.projectInfo[3][1] },
   ];
@@ -74,6 +76,12 @@ function applyGeneralRows(project: ProjectRecord, rows: SheetRow[]) {
     project.dashboard.projectInfo[2][1] = values.manager;
   }
   if (values.costCenterCode !== undefined) project.costCenterCode = values.costCenterCode;
+  if (values.contractFinancialType !== undefined) {
+    project.contractFinancialType = values.contractFinancialType;
+  }
+  if (values.currencyType !== undefined) {
+    project.currencyType = values.currencyType;
+  }
   if (values.startDate !== undefined) project.dashboard.projectInfo[4][1] = values.startDate;
   if (values.finishDate !== undefined) project.dashboard.projectInfo[3][1] = values.finishDate;
 }
@@ -105,6 +113,8 @@ function projectMasterRows(data: DashboardData) {
     client: project.client,
     manager: project.manager,
     costCenterCode: project.costCenterCode,
+    contractFinancialType: project.contractFinancialType ?? "",
+    currencyType: project.currencyType ?? "",
     startDate: project.dashboard.projectInfo[4]?.[1] ?? "",
     finishDate: project.dashboard.projectInfo[3]?.[1] ?? "",
   }));
@@ -162,6 +172,9 @@ export function buildAdminProject(row: Record<string, any>, template?: ProjectRe
   project.client = row.client || baseTemplate.client;
   project.manager = row.manager || baseTemplate.manager;
   project.costCenterCode = row.costCenterCode || baseTemplate.costCenterCode;
+  project.contractFinancialType =
+    row.contractFinancialType || baseTemplate.contractFinancialType || "ریالی";
+  project.currencyType = row.currencyType || baseTemplate.currencyType || "";
   project.dashboard.projectInfo[0][1] = project.client;
   project.dashboard.projectInfo[1][1] = project.id;
   project.dashboard.projectInfo[2][1] = project.manager;

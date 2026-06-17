@@ -13,6 +13,26 @@ function normalizeText(value: unknown) {
   return String(value ?? "").trim();
 }
 
+function normalizeContractFinancialType(value: unknown) {
+  return normalizeText(value) || "ریالی";
+}
+
+function inferCurrencyTypeFromBudgetRow(project: ProjectRecord) {
+  const budgetValue = normalizeText(project.dashboard.budgetRows?.[1]?.[1] ?? "");
+  if (budgetValue.includes("دلار")) return "دلار";
+  if (budgetValue.includes("یورو")) return "یورو";
+  if (budgetValue.includes("پوند")) return "پوند";
+  if (budgetValue.includes("یوان")) return "یوان";
+  if (budgetValue.includes("درهم")) return "درهم";
+  return "";
+}
+
+function inferContractFinancialType(project: ProjectRecord) {
+  const explicitType = normalizeText(project.contractFinancialType);
+  if (explicitType) return explicitType;
+  return inferCurrencyTypeFromBudgetRow(project) ? "ریالی، ارزی" : "ریالی";
+}
+
 function ratioPercent(ratio: number) {
   return Math.max(0, Math.min(100, Math.round(ratio * 100)));
 }
@@ -129,6 +149,9 @@ export function normalizeAdminData(data: DashboardData): DashboardData {
     client: normalizeText(project.client),
     manager: normalizeText(project.manager),
     costCenterCode: normalizeText(project.costCenterCode),
+    contractFinancialType: inferContractFinancialType(project),
+    currencyType:
+      normalizeText(project.currencyType) || inferCurrencyTypeFromBudgetRow(project),
     dashboard: {
       ...project.dashboard,
       projectInfo: project.dashboard.projectInfo.map(([label, value], index) => {

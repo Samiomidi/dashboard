@@ -278,3 +278,26 @@ export function InfoIcon(props) {
     </IconBase>
   );
 }
+
+export function BugIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="M8 8a4 4 0 1 1 8 0" />
+      <path d="M9 8h6v8a3 3 0 0 1-6 0V8z" />
+      <path d="M3 13h4" />
+      <path d="M17 13h4" />
+      <path d="M5 7 8 9" />
+      <path d="M19 7 16 9" />
+      <path d="M5 19 8 17" />
+      <path d="M19 19 16 17" />
+    </IconBase>
+  );
+}
+
+export function PaperclipIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="m21.44 11.05-8.49 8.49a5 5 0 0 1-7.07-7.07l8.49-8.48a3.5 3.5 0 0 1 4.95 4.95l-8.49 8.49a2 2 0 0 1-2.83-2.83l7.78-7.78" />
+    </IconBase>
+  );
+}

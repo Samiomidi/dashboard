@@ -1,4 +1,5 @@
 import { BaseChart } from "./BaseChart";
+import { formatDashboardDisplayValue } from "../../utils/common";
 
 function centerPercentPlugin(percent, isDark) {
   return {
@@ -17,7 +18,7 @@ function centerPercentPlugin(percent, isDark) {
       ctx.font = "800 24px Vazirmatn, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(`${percent}%`, center.x, center.y);
+      ctx.fillText(formatDashboardDisplayValue(`${percent}%`), center.x, center.y);
       ctx.restore();
     },
   };
