@@ -78,19 +78,19 @@ select option {
 
   .fixed.inset-0[class*="z-[100]"],
   .fixed.inset-0[class*="z-[110]"] {
-    align-items: stretch !important;
+    align-items: center !important;
     height: 100vh !important;
     max-height: 100vh !important;
     overflow: hidden !important;
-    padding: 0.5rem !important;
+    padding: 0.75rem !important;
     z-index: 1000 !important;
   }
 
   .fixed.inset-0[class*="z-[100]"] > section,
   .fixed.inset-0[class*="z-[110]"] > section {
-    height: calc(100vh - 1rem) !important;
-    max-height: calc(100vh - 1rem) !important;
-    margin-top: auto !important;
+    height: 80vh !important;
+    max-height: 80vh !important;
+    margin: auto 0 !important;
   }
 
   .fixed.inset-0[class*="z-[100]"] > section > div:nth-last-child(2),
@@ -109,7 +109,7 @@ select option {
 
   .fixed[class*="z-[140]"] {
     bottom: 0.5rem !important;
-    max-height: calc(100vh - 4.5rem) !important;
-    top: 4rem !important;
+    max-height: calc(80vh - 4.5rem) !important;
+    top: auto !important;
   }
 }
