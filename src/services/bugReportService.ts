@@ -8,6 +8,7 @@ export interface PendingBugReportDraft {
   area: BugReportItem["area"];
   projectId?: string;
   projectName?: string;
+  projectNames?: string[];
   screenshotDataUrl: string;
   sectionId: string;
   sectionTitle: string;
@@ -52,6 +53,7 @@ export function appendBugReport(
     message,
     projectId: draft.projectId,
     projectName: draft.projectName,
+    projectNames: draft.projectNames,
     screenshotDataUrl: draft.screenshotDataUrl,
     sectionId: draft.sectionId,
     sectionTitle: draft.sectionTitle,
