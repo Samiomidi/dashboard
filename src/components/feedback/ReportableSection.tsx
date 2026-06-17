@@ -20,7 +20,9 @@ interface ReportableSectionProps {
   }) => void;
 }
 
+const OKLAB_COLOR_PATTERN = /oklab\(([^)]+)\)/gi;
 const OKLCH_COLOR_PATTERN = /oklch\(([^)]+)\)/gi;
+const UNSUPPORTED_COLOR_PATTERN = /okl(?:ab|ch)\(/i;
 const COLOR_STYLE_PROPERTIES = [
   "backgroundColor",
   "borderBottomColor",
@@ -42,7 +44,7 @@ function clamp(value: number, min = 0, max = 1) {
   return Math.min(Math.max(value, min), max);
 }
 
-function parseOklchChannel(value: string, maxPercentValue = 1) {
+function parseOklabChannel(value: string, maxPercentValue = 1) {
   const trimmedValue = value.trim();
 
   if (trimmedValue.endsWith("%")) {
@@ -73,23 +75,10 @@ function linearSrgbToSrgb(value: number) {
   return 1.055 * Math.pow(normalizedValue, 1 / 2.4) - 0.055;
 }
 
-function oklchToRgb(oklchValue: string) {
-  const [colorPart, alphaPart] = oklchValue.split("/").map((part) => part.trim());
-  const channels = colorPart.split(/\s+/).filter(Boolean);
-
-  if (channels.length < 3) return oklchValue;
-
-  const lightness = parseOklchChannel(channels[0]);
-  const chroma = parseOklchChannel(channels[1]);
-  const hueRadians = (parseHue(channels[2]) * Math.PI) / 180;
-  const alpha = alphaPart ? parseOklchChannel(alphaPart) : 1;
-
-  if ([lightness, chroma, hueRadians, alpha].some((channel) => Number.isNaN(channel))) {
-    return oklchValue;
+function oklabToRgb(lightness: number, a: number, b: number, alpha = 1) {
+  if ([lightness, a, b, alpha].some((channel) => Number.isNaN(channel))) {
+    return null;
   }
-
-  const a = chroma * Math.cos(hueRadians);
-  const b = chroma * Math.sin(hueRadians);
 
   const longCone = lightness + 0.3963377774 * a + 0.2158037573 * b;
   const mediumCone = lightness - 0.1055613458 * a - 0.0638541728 * b;
@@ -124,8 +113,41 @@ function oklchToRgb(oklchValue: string) {
   return `rgb(${rgbChannels.join(", ")})`;
 }
 
-function replaceOklchColors(value: string) {
-  return value.replace(OKLCH_COLOR_PATTERN, (_, oklchValue: string) => oklchToRgb(oklchValue));
+function oklchToRgb(oklchValue: string) {
+  const [colorPart, alphaPart] = oklchValue.split("/").map((part) => part.trim());
+  const channels = colorPart.split(/\s+/).filter(Boolean);
+
+  if (channels.length < 3) return oklchValue;
+
+  const lightness = parseOklabChannel(channels[0]);
+  const chroma = parseOklabChannel(channels[1]);
+  const hueRadians = (parseHue(channels[2]) * Math.PI) / 180;
+  const alpha = alphaPart ? parseOklabChannel(alphaPart) : 1;
+
+  const a = chroma * Math.cos(hueRadians);
+  const b = chroma * Math.sin(hueRadians);
+
+  return oklabToRgb(lightness, a, b, alpha) ?? oklchValue;
+}
+
+function oklabColorToRgb(oklabValue: string) {
+  const [colorPart, alphaPart] = oklabValue.split("/").map((part) => part.trim());
+  const channels = colorPart.split(/\s+/).filter(Boolean);
+
+  if (channels.length < 3) return oklabValue;
+
+  const lightness = parseOklabChannel(channels[0]);
+  const a = parseOklabChannel(channels[1], 0.4);
+  const b = parseOklabChannel(channels[2], 0.4);
+  const alpha = alphaPart ? parseOklabChannel(alphaPart) : 1;
+
+  return oklabToRgb(lightness, a, b, alpha) ?? oklabValue;
+}
+
+function replaceUnsupportedColors(value: string) {
+  return value
+    .replace(OKLCH_COLOR_PATTERN, (_, oklchValue: string) => oklchToRgb(oklchValue))
+    .replace(OKLAB_COLOR_PATTERN, (_, oklabValue: string) => oklabColorToRgb(oklabValue));
 }
 
 function normalizeUnsupportedColorsForHtml2Canvas(documentClone: Document) {
@@ -138,17 +160,17 @@ function normalizeUnsupportedColorsForHtml2Canvas(documentClone: Document) {
     for (const property of COLOR_STYLE_PROPERTIES) {
       const value = computedStyle[property];
 
-      if (value.includes("oklch(")) {
-        element.style[property] = replaceOklchColors(value);
+      if (UNSUPPORTED_COLOR_PATTERN.test(value)) {
+        element.style[property] = replaceUnsupportedColors(value);
       }
     }
 
-    if (computedStyle.boxShadow.includes("oklch(")) {
-      element.style.boxShadow = replaceOklchColors(computedStyle.boxShadow);
+    if (UNSUPPORTED_COLOR_PATTERN.test(computedStyle.boxShadow)) {
+      element.style.boxShadow = replaceUnsupportedColors(computedStyle.boxShadow);
     }
 
-    if (computedStyle.textShadow.includes("oklch(")) {
-      element.style.textShadow = replaceOklchColors(computedStyle.textShadow);
+    if (UNSUPPORTED_COLOR_PATTERN.test(computedStyle.textShadow)) {
+      element.style.textShadow = replaceUnsupportedColors(computedStyle.textShadow);
     }
   }
 }
