@@ -23,22 +23,6 @@ interface ReportableSectionProps {
 const OKLAB_COLOR_PATTERN = /oklab\(([^)]+)\)/gi;
 const OKLCH_COLOR_PATTERN = /oklch\(([^)]+)\)/gi;
 const UNSUPPORTED_COLOR_PATTERN = /okl(?:ab|ch)\(/i;
-const COLOR_STYLE_PROPERTIES = [
-  "backgroundColor",
-  "borderBottomColor",
-  "borderColor",
-  "borderLeftColor",
-  "borderRightColor",
-  "borderTopColor",
-  "caretColor",
-  "color",
-  "columnRuleColor",
-  "fill",
-  "outlineColor",
-  "stopColor",
-  "stroke",
-  "textDecorationColor",
-] as const;
 
 function clamp(value: number, min = 0, max = 1) {
   return Math.min(Math.max(value, min), max);
@@ -150,6 +134,53 @@ function replaceUnsupportedColors(value: string) {
     .replace(OKLAB_COLOR_PATTERN, (_, oklabValue: string) => oklabColorToRgb(oklabValue));
 }
 
+function normalizeElementStyles(element: HTMLElement, computedStyle: CSSStyleDeclaration) {
+  for (let index = 0; index < computedStyle.length; index += 1) {
+    const property = computedStyle.item(index);
+    const value = computedStyle.getPropertyValue(property);
+
+    if (!UNSUPPORTED_COLOR_PATTERN.test(value)) continue;
+
+    element.style.setProperty(
+      property,
+      replaceUnsupportedColors(value),
+      computedStyle.getPropertyPriority(property),
+    );
+  }
+}
+
+function normalizePseudoElementStyles(
+  element: HTMLElement,
+  computedStyle: CSSStyleDeclaration,
+  pseudoElement: "::before" | "::after",
+) {
+  const content = computedStyle.getPropertyValue("content");
+
+  if (!content || content === "none") return;
+
+  const className = `html2canvas-capture-${pseudoElement.slice(2)}-${Math.random()
+    .toString(36)
+    .slice(2)}`;
+  const styleRules: string[] = [];
+
+  for (let index = 0; index < computedStyle.length; index += 1) {
+    const property = computedStyle.item(index);
+    const value = computedStyle.getPropertyValue(property);
+
+    if (UNSUPPORTED_COLOR_PATTERN.test(value)) {
+      styleRules.push(`${property}: ${replaceUnsupportedColors(value)} !important;`);
+    }
+  }
+
+  if (!styleRules.length) return;
+
+  element.classList.add(className);
+
+  const styleElement = element.ownerDocument.createElement("style");
+  styleElement.textContent = `.${className}${pseudoElement}{${styleRules.join("")}}`;
+  element.ownerDocument.head.appendChild(styleElement);
+}
+
 function normalizeUnsupportedColorsForHtml2Canvas(documentClone: Document) {
   const elements = Array.from(documentClone.querySelectorAll<HTMLElement>("*"));
 
@@ -157,21 +188,13 @@ function normalizeUnsupportedColorsForHtml2Canvas(documentClone: Document) {
     const computedStyle = documentClone.defaultView?.getComputedStyle(element);
     if (!computedStyle) continue;
 
-    for (const property of COLOR_STYLE_PROPERTIES) {
-      const value = computedStyle[property];
+    normalizeElementStyles(element, computedStyle);
 
-      if (UNSUPPORTED_COLOR_PATTERN.test(value)) {
-        element.style[property] = replaceUnsupportedColors(value);
-      }
-    }
+    const beforeStyle = documentClone.defaultView?.getComputedStyle(element, "::before");
+    if (beforeStyle) normalizePseudoElementStyles(element, beforeStyle, "::before");
 
-    if (UNSUPPORTED_COLOR_PATTERN.test(computedStyle.boxShadow)) {
-      element.style.boxShadow = replaceUnsupportedColors(computedStyle.boxShadow);
-    }
-
-    if (UNSUPPORTED_COLOR_PATTERN.test(computedStyle.textShadow)) {
-      element.style.textShadow = replaceUnsupportedColors(computedStyle.textShadow);
-    }
+    const afterStyle = documentClone.defaultView?.getComputedStyle(element, "::after");
+    if (afterStyle) normalizePseudoElementStyles(element, afterStyle, "::after");
   }
 }
 
