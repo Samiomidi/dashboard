@@ -30,8 +30,11 @@ interface ReportableSectionProps {
 const OKLAB_COLOR_PATTERN = /oklab\(([^)]+)\)/gi;
 const OKLCH_COLOR_PATTERN = /oklch\(([^)]+)\)/gi;
 const UNSUPPORTED_COLOR_PATTERN = /okl(?:ab|ch)\(/i;
-const REPORT_BUTTON_CLASS =
+const CARD_REPORT_BUTTON_CLASS =
   "absolute left-3 -top-4 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-lg shadow-slate-950/10 backdrop-blur transition hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-[#132136]/95 dark:text-slate-400 dark:shadow-black/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300";
+const DASHBOARD_SECTION_REPORT_BUTTON_CLASS = CARD_REPORT_BUTTON_CLASS;
+const REPORTING_SECTION_REPORT_BUTTON_CLASS =
+  "mb-4 mr-auto flex h-10 w-fit items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-black text-rose-700 shadow-sm shadow-rose-950/5 transition hover:-translate-y-0.5 hover:bg-rose-100 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20";
 const INTERNAL_REPORT_BUTTON_ICON = `
   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M8 2l1.88 1.88" />
@@ -250,6 +253,22 @@ function getInternalCardTitle(element: HTMLElement, fallbackTitle: string) {
   return title || fallbackTitle;
 }
 
+function isSafeAutoReportCard(element: HTMLElement, rootElement: HTMLElement) {
+  if (element === rootElement) return false;
+  if (element.closest("label, button, input, select, textarea")) return false;
+  if (element.querySelector(':scope > [data-internal-report-button="true"]'))
+    return false;
+  if (element.dataset.reportButtonInjected === "true") return false;
+
+  const tagName = element.tagName.toLowerCase();
+  if (["input", "select", "textarea", "button", "label"].includes(tagName)) {
+    return false;
+  }
+
+  const rectangle = element.getBoundingClientRect();
+  return rectangle.width >= 180 && rectangle.height >= 70;
+}
+
 export function ReportableSection({
   area,
   children,
@@ -265,6 +284,7 @@ export function ReportableSection({
 }: ReportableSectionProps) {
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const shouldShowReportButtons = area !== "admin";
+  const isReportingArea = area === "reporting";
 
   async function openBugReportForElement(
     targetElement: HTMLElement,
@@ -299,20 +319,21 @@ export function ReportableSection({
 
     const cleanupCallbacks: Array<() => void> = [];
     const candidateCards = Array.from(
-      rootElement.querySelectorAll<HTMLElement>('[data-reportable-card="true"]'),
+      rootElement.querySelectorAll<HTMLElement>(
+        isReportingArea
+          ? '.rounded-lg.border, [data-reportable-card="true"]'
+          : '[data-reportable-card="true"]',
+      ),
     );
 
     candidateCards.forEach((cardElement, index) => {
-      if (cardElement === rootElement) return;
-      if (cardElement.dataset.reportButtonInjected === "true") return;
-      if (cardElement.querySelector(':scope > [data-internal-report-button="true"]'))
-        return;
+      if (!isSafeAutoReportCard(cardElement, rootElement)) return;
 
       cardElement.dataset.reportButtonInjected = "true";
-      cardElement.classList.add("relative", "mt-3");
+      cardElement.classList.add("relative", "mt-4");
 
       const buttonElement = document.createElement("button");
-      buttonElement.className = REPORT_BUTTON_CLASS;
+      buttonElement.className = CARD_REPORT_BUTTON_CLASS;
       buttonElement.dataset.internalReportButton = "true";
       buttonElement.innerHTML = INTERNAL_REPORT_BUTTON_ICON;
       buttonElement.title = "گزارش باگ همین کارت";
@@ -342,7 +363,7 @@ export function ReportableSection({
     return () => {
       cleanupCallbacks.forEach((cleanup) => cleanup());
     };
-  }, [sectionId, sectionTitle, shouldShowReportButtons]);
+  }, [sectionId, sectionTitle, shouldShowReportButtons, isReportingArea]);
 
   async function handleReportClick() {
     if (!sectionRef.current) return;
@@ -350,18 +371,29 @@ export function ReportableSection({
     await openBugReportForElement(sectionRef.current, sectionId, sectionTitle);
   }
 
+  function renderSectionReportButton() {
+    if (!shouldShowReportButtons) return null;
+
+    const className = isReportingArea
+      ? REPORTING_SECTION_REPORT_BUTTON_CLASS
+      : DASHBOARD_SECTION_REPORT_BUTTON_CLASS;
+
+    return (
+      <button
+        className={className}
+        onClick={handleReportClick}
+        title="گزارش باگ کل بخش"
+        type="button"
+      >
+        <BugIcon className="h-4 w-4" />
+        {isReportingArea ? <span>گزارش باگ این بخش</span> : null}
+      </button>
+    );
+  }
+
   return (
     <div className={`relative min-w-0 ${className}`} ref={sectionRef}>
-      {shouldShowReportButtons ? (
-        <button
-          className={REPORT_BUTTON_CLASS}
-          onClick={handleReportClick}
-          title="گزارش باگ کل بخش"
-          type="button"
-        >
-          <BugIcon className="h-4 w-4" />
-        </button>
-      ) : null}
+      {renderSectionReportButton()}
       {children}
     </div>
   );
