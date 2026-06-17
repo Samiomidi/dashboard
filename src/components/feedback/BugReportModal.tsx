@@ -117,9 +117,8 @@ export function BugReportModal({
                   پروژه انتخاب‌شده: {draft.projectName}
                 </div>
               ) : null}
-              {draft.dateRangeLabel ||
-              draft.filtersSummary?.length ||
-              draft.projectNames?.length ? (
+
+              {draft.dateRangeLabel || draft.projectNames?.length ? (
                 <div className="mt-3 grid gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-700 dark:bg-[#132136]/70">
                   <div className="text-[11px] font-black text-slate-500 dark:text-slate-400">
                     فیلترهای اعمال شده در زمان ثبت باگ
@@ -131,16 +130,6 @@ export function BugReportModal({
                     </div>
                   ) : null}
 
-                  {draft.filtersSummary?.map((filter) => (
-                    <div
-                      className="rounded-lg border border-slate-200 bg-white p-2 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-200"
-                      key={filter.label}
-                    >
-                      <div className="mb-1 font-black">{filter.label}</div>
-                      <div>{filter.values.join("، ")}</div>
-                    </div>
-                  ))}
-
                   {draft.projectNames?.length ? (
                     <div className="rounded-lg border border-slate-200 bg-white p-2 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-200">
                       <div className="mb-1 font-black">
@@ -149,31 +138,6 @@ export function BugReportModal({
                       <div>{draft.projectNames.join("، ")}</div>
                     </div>
                   ) : null}
-                </div>
-              ) : null}
-
-              {draft.dateRangeLabel ? (
-                <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300">
-                  <span className="font-black text-slate-700 dark:text-slate-100">
-                    فیلتر زمانی:
-                  </span>{" "}
-                  {draft.dateRangeLabel}
-                </div>
-              ) : null}
-
-              {draft.filtersSummary?.length ? (
-                <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300">
-                  <div className="font-black text-slate-700 dark:text-slate-100">
-                    فیلترهای فعال
-                  </div>
-                  <div className="mt-2 grid gap-1 leading-6">
-                    {draft.filtersSummary.map((filter) => (
-                      <div key={filter.label}>
-                        <span className="font-black">{filter.label}: </span>
-                        {filter.values.join("، ")}
-                      </div>
-                    ))}
-                  </div>
                 </div>
               ) : null}
             </div>
