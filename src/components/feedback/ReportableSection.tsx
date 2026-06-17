@@ -221,7 +221,38 @@ function normalizePseudoElementStyles(
   element.ownerDocument.head.appendChild(styleElement);
 }
 
-function normalizeUnsupportedColorsForHtml2Canvas(documentClone: Document) {
+function hideCaptureOnlyElements(documentClone: Document) {
+  documentClone
+    .querySelectorAll<HTMLElement>('[data-internal-report-button="true"]')
+    .forEach((element) => element.remove());
+}
+
+function normalizeCaptureTarget(
+  clonedElement: HTMLElement | undefined,
+  rectangle: DOMRect,
+) {
+  if (!clonedElement) return;
+
+  clonedElement.style.boxSizing = "border-box";
+  clonedElement.style.margin = "0";
+  clonedElement.style.maxWidth = "none";
+  clonedElement.style.transform = "none";
+  clonedElement.style.transition = "none";
+  clonedElement.style.width = `${Math.ceil(rectangle.width)}px`;
+  clonedElement.style.minWidth = `${Math.ceil(rectangle.width)}px`;
+}
+
+function normalizeUnsupportedColorsForHtml2Canvas(
+  documentClone: Document,
+  clonedElement?: HTMLElement,
+  rectangle?: DOMRect,
+) {
+  hideCaptureOnlyElements(documentClone);
+
+  if (rectangle) {
+    normalizeCaptureTarget(clonedElement, rectangle);
+  }
+
   const elements = Array.from(documentClone.querySelectorAll<HTMLElement>("*"));
 
   for (const element of elements) {
@@ -244,6 +275,36 @@ function normalizeUnsupportedColorsForHtml2Canvas(documentClone: Document) {
     if (afterStyle)
       normalizePseudoElementStyles(element, afterStyle, "::after");
   }
+}
+
+async function captureElementAsDataUrl(targetElement: HTMLElement) {
+  await document.fonts?.ready;
+
+  const rectangle = targetElement.getBoundingClientRect();
+  const width = Math.ceil(rectangle.width);
+  const height = Math.ceil(rectangle.height);
+  const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3);
+
+  const canvas = await html2canvas(targetElement, {
+    backgroundColor: null,
+    height,
+    logging: false,
+    scale,
+    scrollX: window.scrollX,
+    scrollY: window.scrollY,
+    useCORS: true,
+    width,
+    windowHeight: document.documentElement.scrollHeight,
+    windowWidth: document.documentElement.scrollWidth,
+    onclone: (documentClone, clonedElement) =>
+      normalizeUnsupportedColorsForHtml2Canvas(
+        documentClone,
+        clonedElement as HTMLElement | undefined,
+        rectangle,
+      ),
+  });
+
+  return canvas.toDataURL("image/png");
 }
 
 function getInternalCardTitle(element: HTMLElement, fallbackTitle: string) {
@@ -291,18 +352,13 @@ export function ReportableSection({
     targetSectionId: string,
     targetSectionTitle: string,
   ) {
-    const canvas = await html2canvas(targetElement, {
-      backgroundColor: null,
-      scale: Math.min(window.devicePixelRatio || 1, 2),
-      useCORS: true,
-      onclone: normalizeUnsupportedColorsForHtml2Canvas,
-    });
+    const screenshotDataUrl = await captureElementAsDataUrl(targetElement);
 
     onOpenBugReport({
       area,
       projectId,
       projectName,
-      screenshotDataUrl: canvas.toDataURL("image/png"),
+      screenshotDataUrl,
       sectionId: targetSectionId,
       sectionTitle: targetSectionTitle,
       dateRangeLabel,
