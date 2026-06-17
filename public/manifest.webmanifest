@@ -1,7 +1,7 @@
 {
-  "name": "داشبورد مدیریتی پروژه‌ها",
-  "short_name": "داشبورد پروژه",
-  "description": "اپلیکیشن داشبورد مدیریتی و گزارش‌دهی پروژه‌ها",
+  "name": "داشبورد مدیریتی توربوتک",
+  "short_name": "Turbotec",
+  "description": "اپلیکیشن داشبورد مدیریتی و گزارش‌دهی پروژه‌های توربوتک",
   "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",
@@ -23,16 +23,16 @@
   ],
   "shortcuts": [
     {
-      "name": "داشبورد مدیریتی",
+      "name": "داشبورد مدیریتی توربوتک",
       "short_name": "داشبورد",
-      "description": "ورود مستقیم به داشبورد مدیریتی",
+      "description": "ورود مستقیم به داشبورد مدیریتی توربوتک",
       "url": "/dashboard",
       "icons": [{ "src": "/icons/pwa-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     },
     {
-      "name": "پنل گزارش‌دهی",
+      "name": "پنل گزارش‌دهی توربوتک",
       "short_name": "گزارش‌دهی",
-      "description": "ورود مستقیم به فرم‌های گزارش‌دهی پروژه",
+      "description": "ورود مستقیم به فرم‌های گزارش‌دهی پروژه‌های توربوتک",
       "url": "/reporting",
       "icons": [{ "src": "/icons/pwa-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     }
