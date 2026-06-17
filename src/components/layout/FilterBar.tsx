@@ -83,6 +83,25 @@ function formatDateRange(yearRange, monthRange) {
   return `${PERSIAN_MONTHS[startMonth - 1]} ${formatYear(startYear)} تا ${PERSIAN_MONTHS[endMonth - 1]} ${formatYear(endYear)}`;
 }
 
+function useMobileSafeModal(onClose) {
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+}
+
 const PERSIAN_MONTHS = [
   "فروردین",
   "اردیبهشت",
@@ -158,7 +177,7 @@ export function FilterBar({
       <div className="mr-auto flex items-center gap-2">
         <button
           aria-label="مشاهده فیلترهای اعمال شده"
-          className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-700 shadow-sm shadow-emerald-900/5 transition hover:border-emerald-200 hover:bg-emerald-100 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
+          className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-700 shadow-sm shadow-emerald-900/5 transition hover:border-emerald-200 hover:bg-emerald-100 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
           onClick={() => setIsSummaryOpen(true)}
           title="فیلترهای اعمال شده"
           type="button"
@@ -230,68 +249,61 @@ function FilterModal({
   selections,
   yearRange,
 }) {
-  useEffect(() => {
-    function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  useMobileSafeModal(onClose);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/35 p-3 backdrop-blur-sm sm:items-center">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center overflow-y-auto bg-slate-950/40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-4">
       <button
         aria-label="بستن فیلترها"
-        className="absolute inset-0 cursor-default"
+        className="fixed inset-0 cursor-default"
         onClick={onClose}
         type="button"
       />
 
-      <section className="relative w-full max-w-4xl rounded-xl border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-950/20 sm:p-5 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
+      <section className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
         <button
           aria-label="بستن"
-          className="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+          className="absolute left-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
           onClick={onClose}
           type="button"
         >
           <XIcon className="h-4 w-4" />
         </button>
 
-        <div className="mb-4 pl-12">
+        <div className="shrink-0 border-b border-slate-100 px-4 py-4 pl-14 sm:px-5 dark:border-slate-800">
           <h2 className="text-base font-black text-slate-900 dark:text-white">
             فیلترهای داشبورد
           </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">
             گزینه‌ها را انتخاب کن و بازه سال و ماه شمسی را با خط بازه تنظیم کن.
           </p>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
-          {dropdowns.map((filter) => (
-            <FilterDropdown
-              filter={filter}
-              key={filter.id}
-              modal
-              onChange={(value: any) => onSelectionChange(filter.id, value)}
-              selected={selections[filter.id]}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          <div className="grid gap-3 md:grid-cols-2">
+            {dropdowns.map((filter) => (
+              <FilterDropdown
+                filter={filter}
+                key={filter.id}
+                modal
+                onChange={(value: any) => onSelectionChange(filter.id, value)}
+                selected={selections[filter.id]}
+              />
+            ))}
+            <DateRangeFilter
+              currentPersianDate={currentPersianDate}
+              monthOptions={monthOptions}
+              monthRange={monthRange}
+              onMonthRangeChange={onMonthRangeChange}
+              onYearRangeChange={onYearRangeChange}
+              yearRange={yearRange}
             />
-          ))}
-          <DateRangeFilter
-            currentPersianDate={currentPersianDate}
-            monthOptions={monthOptions}
-            monthRange={monthRange}
-            onMonthRangeChange={onMonthRangeChange}
-            onYearRangeChange={onYearRangeChange}
-            yearRange={yearRange}
-          />
+          </div>
         </div>
 
-        <div className="mt-5 flex justify-end">
+        <div className="shrink-0 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:px-5 dark:border-slate-800 dark:bg-[#101c2d]/95">
           <button
-            className="h-10 rounded-lg bg-emerald-600 px-5 text-sm font-bold text-white transition hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
+            className="h-11 w-full rounded-xl bg-emerald-600 px-5 text-sm font-black text-white transition hover:bg-emerald-700 sm:w-auto dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
             onClick={onClose}
             type="button"
           >
@@ -327,44 +339,35 @@ function AppliedFiltersModal({
     monthRange[0] !== 1 ||
     monthRange[1] !== 12;
 
-  useEffect(() => {
-    function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  useMobileSafeModal(onClose);
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/35 p-3 backdrop-blur-sm sm:items-center">
+    <div className="fixed inset-0 z-[110] flex items-end justify-center overflow-y-auto bg-slate-950/40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-4">
       <button
         aria-label="بستن خلاصه فیلترها"
-        className="absolute inset-0 cursor-default"
+        className="fixed inset-0 cursor-default"
         onClick={onClose}
         type="button"
       />
 
-      <section className="relative w-full max-w-md rounded-xl border border-slate-200 bg-white p-3 shadow-2xl shadow-slate-950/20 sm:p-4 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
+      <section className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
         <button
           aria-label="بستن"
-          className="absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+          className="absolute left-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
           onClick={onClose}
           type="button"
         >
           <XIcon className="h-4 w-4" />
         </button>
 
-        <div className="mb-3 pl-10">
+        <div className="shrink-0 border-b border-slate-100 px-4 py-4 pl-14 dark:border-slate-800">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-black text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
               فیلترهای اعمال شده
             </span>
             {(isDateFiltered || activeFilters.length > 0) && (
               <button
-                className="h-7 rounded-lg border border-rose-100 bg-rose-50 px-2.5 text-[11px] font-black text-rose-600 transition hover:border-rose-200 hover:bg-rose-100 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/15"
+                className="h-8 rounded-lg border border-rose-100 bg-rose-50 px-2.5 text-[11px] font-black text-rose-600 transition hover:border-rose-200 hover:bg-rose-100 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/15"
                 onClick={onClearAll}
                 type="button"
               >
@@ -377,32 +380,34 @@ function AppliedFiltersModal({
           </h2>
         </div>
 
-        <div className="grid max-h-[65vh] gap-2 overflow-y-auto pr-1">
-          {!isDateFiltered && activeFilters.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136]/60 dark:text-slate-400">
-              هنوز فیلتری اعمال نشده است.
-            </div>
-          ) : (
-            <>
-              {isDateFiltered && (
-                <SummaryBlock
-                  label="بازه تاریخی"
-                  onRemove={onResetDate}
-                  values={[
-                    `${monthOptions[monthRange[0] - 1]} ${formatYear(yearRange[0])} تا ${monthOptions[monthRange[1] - 1]} ${formatYear(yearRange[1])}`,
-                  ]}
-                />
-              )}
-              {activeFilters.map((filter) => (
-                <SummaryBlock
-                  key={filter.id}
-                  label={filter.label}
-                  onRemove={() => onResetFilter(filter.id)}
-                  values={filter.values}
-                />
-              ))}
-            </>
-          )}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+          <div className="grid gap-2">
+            {!isDateFiltered && activeFilters.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136]/60 dark:text-slate-400">
+                هنوز فیلتری اعمال نشده است.
+              </div>
+            ) : (
+              <>
+                {isDateFiltered && (
+                  <SummaryBlock
+                    label="بازه تاریخی"
+                    onRemove={onResetDate}
+                    values={[
+                      `${monthOptions[monthRange[0] - 1]} ${formatYear(yearRange[0])} تا ${monthOptions[monthRange[1] - 1]} ${formatYear(yearRange[1])}`,
+                    ]}
+                  />
+                )}
+                {activeFilters.map((filter) => (
+                  <SummaryBlock
+                    key={filter.id}
+                    label={filter.label}
+                    onRemove={() => onResetFilter(filter.id)}
+                    values={filter.values}
+                  />
+                ))}
+              </>
+            )}
+          </div>
         </div>
       </section>
     </div>
@@ -431,7 +436,7 @@ function SummaryBlock({ label, onRemove, values }) {
         {onRemove && (
           <button
             aria-label={`حذف فیلتر ${label}`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-rose-100 bg-white text-rose-500 shadow-sm transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-rose-400/20 dark:bg-[#0b1626] dark:text-rose-300 dark:hover:bg-rose-500/10"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-100 bg-white text-rose-500 shadow-sm transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-rose-400/20 dark:bg-[#0b1626] dark:text-rose-300 dark:hover:bg-rose-500/10"
             onClick={onRemove}
             title="حذف فیلتر"
             type="button"
@@ -440,7 +445,7 @@ function SummaryBlock({ label, onRemove, values }) {
           </button>
         )}
       </div>
-      <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto pr-1">
+      <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto pr-1">
         {values.map((value) => (
           <span
             className="max-w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold leading-5 text-slate-700 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-200"
@@ -474,7 +479,6 @@ function FilterDropdown({
     option.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const selectedCount = selectedSet.size;
-  const allSelected = selectedCount === filter.options.length;
   const buttonLabel = `${filter.label} (${filter.options.length})`;
   const menuAlignClass =
     align === "left" ? "lg:left-0 lg:right-auto" : "lg:right-0";
@@ -489,6 +493,10 @@ function FilterDropdown({
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) setQuery("");
+  }, [isOpen]);
 
   function commit(nextSet) {
     onChange([...nextSet]);
@@ -521,12 +529,12 @@ function FilterDropdown({
 
   return (
     <div
-      className={`relative min-w-0 ${modal && isOpen ? "z-30" : "z-0"} ${className}`}
+      className={`relative min-w-0 ${modal && isOpen ? "z-[130]" : "z-0"} ${className}`}
       ref={rootRef}
     >
       <button
         className={[
-          "flex h-10 w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-[#172940]",
+          "flex h-11 w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-[#172940]",
           isOpen
             ? "border-slate-300 bg-slate-50 dark:border-emerald-500/50 dark:bg-[#172940]"
             : "",
@@ -536,31 +544,41 @@ function FilterDropdown({
       >
         <span className="truncate">{buttonLabel}</span>
         <ChevronDownIcon
-          className={`h-3 w-3 text-slate-500 transition dark:text-slate-400 ${isOpen ? "rotate-180" : ""}`}
+          className={`h-3 w-3 shrink-0 text-slate-500 transition dark:text-slate-400 ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
 
       {isOpen && (
         <div
           className={[
-            "absolute top-full mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40",
+            "overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40",
             modal
-              ? "left-0 right-0 z-50 w-full"
-              : `left-0 right-0 z-50 sm:right-auto sm:w-96 lg:left-auto ${menuAlignClass}`,
+              ? "fixed inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] top-[max(4.5rem,env(safe-area-inset-top))] z-[140] flex flex-col sm:absolute sm:inset-x-0 sm:bottom-auto sm:top-full sm:mt-2 sm:max-h-96 sm:w-full"
+              : `absolute left-0 right-0 top-full z-50 mt-2 sm:right-auto sm:w-96 lg:left-auto ${menuAlignClass}`,
           ].join(" ")}
         >
-          <div className="border-b border-slate-100 p-3 dark:border-slate-800">
+          <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 p-3 dark:border-slate-800">
             <input
               autoFocus
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-100 dark:placeholder:text-slate-500"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="جستجو..."
               type="search"
               value={query}
             />
+            {modal ? (
+              <button
+                aria-label="بستن لیست"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-300"
+                onClick={() => setIsOpen(false)}
+                type="button"
+              >
+                <XIcon className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
 
-          <div className="grid grid-cols-3 items-center gap-2 border-b border-slate-100 px-3 py-3 text-xs font-semibold sm:text-sm dark:border-slate-800">
+          <div className="grid shrink-0 grid-cols-3 items-center gap-2 border-b border-slate-100 px-3 py-3 text-xs font-semibold sm:text-sm dark:border-slate-800">
             <button
               className="text-right text-emerald-600 hover:text-emerald-700 dark:text-emerald-300"
               onClick={deselectAll}
@@ -584,7 +602,7 @@ function FilterDropdown({
             </button>
           </div>
 
-          <div className="max-h-72 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain sm:max-h-72">
             {visibleOptions.length > 0 ? (
               visibleOptions.map((option) => {
                 const checked = selectedSet.has(option);
@@ -619,6 +637,18 @@ function FilterDropdown({
               </div>
             )}
           </div>
+
+          {modal ? (
+            <div className="shrink-0 border-t border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-[#101c2d]">
+              <button
+                className="h-10 w-full rounded-lg bg-emerald-600 text-sm font-black text-white dark:bg-emerald-500 dark:text-emerald-950"
+                onClick={() => setIsOpen(false)}
+                type="button"
+              >
+                تایید انتخاب‌ها
+              </button>
+            </div>
+          ) : null}
         </div>
       )}
     </div>
@@ -802,7 +832,7 @@ function RangeSlider({ label, labels = undefined, min, max, onChange, value }) {
       </div>
 
       <div
-        className="relative h-9 touch-none"
+        className="relative h-11 touch-none"
         onPointerCancel={handlePointerUp}
         onPointerDown={handleRailPointerDown}
         onPointerMove={handlePointerMove}
@@ -873,7 +903,7 @@ function SliderThumb({
     <button
       aria-label="تغییر بازه"
       className={[
-        "absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-2 border-white bg-emerald-600 shadow-lg shadow-slate-900/20 outline-none transition-transform duration-150 hover:scale-110 focus:ring-4 focus:ring-emerald-500/20 dark:border-[#101c2d] dark:bg-emerald-400",
+        "absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full border-2 border-white bg-emerald-600 shadow-lg shadow-slate-900/20 outline-none transition-transform duration-150 hover:scale-110 focus:ring-4 focus:ring-emerald-500/20 dark:border-[#101c2d] dark:bg-emerald-400",
         overlapOffset,
         active ? "scale-110 ring-4 ring-emerald-500/20" : "",
         isTop ? "z-20" : "z-10",
