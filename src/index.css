@@ -72,6 +72,10 @@ select option {
 }
 
 @media (max-width: 640px) {
+  .relative.z-40 {
+    z-index: 80 !important;
+  }
+
   .fixed.inset-0[class*="z-[100]"],
   .fixed.inset-0[class*="z-[110]"] {
     align-items: stretch !important;
@@ -79,6 +83,7 @@ select option {
     max-height: 100vh !important;
     overflow: hidden !important;
     padding: 0.5rem !important;
+    z-index: 1000 !important;
   }
 
   .fixed.inset-0[class*="z-[100]"] > section,
