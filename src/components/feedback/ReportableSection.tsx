@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import html2canvas from "html2canvas";
 import { BugIcon } from "../icons";
 
@@ -23,6 +23,21 @@ interface ReportableSectionProps {
 const OKLAB_COLOR_PATTERN = /oklab\(([^)]+)\)/gi;
 const OKLCH_COLOR_PATTERN = /oklch\(([^)]+)\)/gi;
 const UNSUPPORTED_COLOR_PATTERN = /okl(?:ab|ch)\(/i;
+const INTERNAL_REPORT_BUTTON_CLASS =
+  "absolute left-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-lg shadow-slate-950/10 backdrop-blur transition hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-[#132136]/95 dark:text-slate-400 dark:shadow-black/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300";
+const INTERNAL_REPORT_BUTTON_ICON = `
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 2l1.88 1.88" />
+    <path d="M14.12 3.88L16 2" />
+    <path d="M9 7.13V6a3 3 0 0 1 6 0v1.13" />
+    <path d="M12 20c-3.31 0-6-2.69-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.31-2.69 6-6 6Z" />
+    <path d="M4 13H2" />
+    <path d="M22 13h-2" />
+    <path d="M5 19l2-2" />
+    <path d="M19 19l-2-2" />
+    <path d="M12 7v13" />
+  </svg>
+`;
 
 function clamp(value: number, min = 0, max = 1) {
   return Math.min(Math.max(value, min), max);
@@ -198,6 +213,31 @@ function normalizeUnsupportedColorsForHtml2Canvas(documentClone: Document) {
   }
 }
 
+function isReportableInternalCard(element: HTMLElement, rootElement: HTMLElement) {
+  if (element === rootElement) return false;
+  if (element.dataset.reportButtonInjected === "true") return false;
+  if (element.closest("button, input, select, textarea")) return false;
+  if (element.querySelector(":scope > [data-internal-report-button='true']")) return false;
+
+  const className = element.className.toString();
+  const hasCardShape = className.includes("rounded-lg") && className.includes("border");
+  const hasCardSpacing =
+    className.includes("p-3") ||
+    className.includes("p-4") ||
+    className.includes("sm:p-4") ||
+    className.includes("min-h-");
+  const rectangle = element.getBoundingClientRect();
+
+  return hasCardShape && hasCardSpacing && rectangle.width >= 180 && rectangle.height >= 70;
+}
+
+function getInternalCardTitle(element: HTMLElement, fallbackTitle: string) {
+  const titleElement = element.querySelector("h1, h2, h3, [data-report-title]");
+  const title = titleElement?.textContent?.trim();
+
+  return title || fallbackTitle;
+}
+
 export function ReportableSection({
   area,
   children,
@@ -210,10 +250,8 @@ export function ReportableSection({
 }: ReportableSectionProps) {
   const sectionRef = useRef<HTMLDivElement | null>(null);
 
-  async function handleReportClick() {
-    if (!sectionRef.current) return;
-
-    const canvas = await html2canvas(sectionRef.current, {
+  async function openBugReportForElement(targetElement: HTMLElement, targetSectionId: string, targetSectionTitle: string) {
+    const canvas = await html2canvas(targetElement, {
       backgroundColor: null,
       scale: Math.min(window.devicePixelRatio || 1, 2),
       useCORS: true,
@@ -225,17 +263,69 @@ export function ReportableSection({
       projectId,
       projectName,
       screenshotDataUrl: canvas.toDataURL("image/png"),
-      sectionId,
-      sectionTitle,
+      sectionId: targetSectionId,
+      sectionTitle: targetSectionTitle,
     });
+  }
+
+  useEffect(() => {
+    const rootElement = sectionRef.current;
+    if (!rootElement) return;
+
+    const cleanupCallbacks: Array<() => void> = [];
+    const candidateCards = Array.from(rootElement.querySelectorAll<HTMLElement>(".rounded-lg.border"));
+
+    candidateCards.forEach((cardElement, index) => {
+      if (!isReportableInternalCard(cardElement, rootElement)) return;
+
+      cardElement.dataset.reportButtonInjected = "true";
+      cardElement.classList.add("relative");
+
+      const buttonElement = document.createElement("button");
+      buttonElement.className = INTERNAL_REPORT_BUTTON_CLASS;
+      buttonElement.dataset.internalReportButton = "true";
+      buttonElement.innerHTML = INTERNAL_REPORT_BUTTON_ICON;
+      buttonElement.title = "گزارش باگ همین کارت";
+      buttonElement.type = "button";
+
+      const cardTitle = getInternalCardTitle(cardElement, sectionTitle);
+      const handleClick = (event: MouseEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+        void openBugReportForElement(
+          cardElement,
+          `${sectionId}-card-${index + 1}`,
+          cardTitle,
+        );
+      };
+
+      buttonElement.addEventListener("click", handleClick);
+      cardElement.prepend(buttonElement);
+
+      cleanupCallbacks.push(() => {
+        buttonElement.removeEventListener("click", handleClick);
+        buttonElement.remove();
+        cardElement.dataset.reportButtonInjected = "false";
+      });
+    });
+
+    return () => {
+      cleanupCallbacks.forEach((cleanup) => cleanup());
+    };
+  }, [sectionId, sectionTitle]);
+
+  async function handleReportClick() {
+    if (!sectionRef.current) return;
+
+    await openBugReportForElement(sectionRef.current, sectionId, sectionTitle);
   }
 
   return (
     <div className={`relative min-w-0 ${className}`} ref={sectionRef}>
       <button
-        className="absolute left-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-lg shadow-slate-950/10 backdrop-blur transition hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-[#132136]/95 dark:text-slate-400 dark:shadow-black/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+        className={INTERNAL_REPORT_BUTTON_CLASS}
         onClick={handleReportClick}
-        title="گزارش باگ"
+        title="گزارش باگ کل بخش"
         type="button"
       >
         <BugIcon className="h-4 w-4" />
