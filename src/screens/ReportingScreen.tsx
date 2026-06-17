@@ -253,17 +253,11 @@ export default function ReportingScreen({
                     </h1>
                   </div>
                   <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row xl:w-auto">
-                    <select
-                      className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none sm:min-w-80 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100"
-                      onChange={(event) => handleProjectChange(event.target.value)}
+                    <ProjectSelect
+                      onChange={handleProjectChange}
+                      projects={data.projects}
                       value={draft.id}
-                    >
-                      {data.projects.map((project) => (
-                        <option key={project.id} value={project.id}>
-                          {project.name} - {project.id}
-                        </option>
-                      ))}
-                    </select>
+                    />
                     <button
                       className="h-10 shrink-0 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800"
                       onClick={handleBackHome}
@@ -464,6 +458,93 @@ export default function ReportingScreen({
         title={confirmState?.title ?? ""}
       />
     </>
+  );
+}
+
+function ProjectSelect({
+  onChange,
+  projects,
+  value,
+}: {
+  onChange: (projectId: string) => void;
+  projects: ProjectRecord[];
+  value: string;
+}) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const selectedProject =
+    projects.find((project) => project.id === value) ?? projects[0];
+
+  useEffect(() => {
+    function handlePointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  return (
+    <div className="relative z-30 w-full min-w-0 sm:min-w-80" ref={rootRef}>
+      <button
+        className="flex h-10 w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 text-right text-sm font-bold text-slate-800 shadow-sm outline-none transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100 dark:hover:border-slate-600 dark:hover:bg-[#172940]"
+        onClick={() => setIsOpen((current) => !current)}
+        type="button"
+      >
+        <span className="min-w-0 truncate">
+          {selectedProject?.name} - {selectedProject?.id}
+        </span>
+        <span className={`shrink-0 text-slate-500 transition dark:text-slate-400 ${isOpen ? "rotate-180" : ""}`}>
+          ▾
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="absolute left-0 right-0 top-full z-[120] mt-2 max-h-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/15 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
+          <div className="max-h-80 overflow-y-auto overscroll-contain py-1">
+            {projects.map((project) => {
+              const isSelected = project.id === value;
+              return (
+                <button
+                  className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-3 text-right text-sm transition last:border-b-0 dark:border-slate-800 ${
+                    isSelected
+                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                      : "text-slate-800 hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-slate-800/70"
+                  }`}
+                  key={project.id}
+                  onClick={() => {
+                    onChange(project.id);
+                    setIsOpen(false);
+                  }}
+                  type="button"
+                >
+                  <span className="min-w-0 whitespace-normal break-words leading-6">
+                    {project.name} - {project.id}
+                  </span>
+                  {isSelected && (
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-emerald-500 bg-emerald-50 text-xs font-black text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
