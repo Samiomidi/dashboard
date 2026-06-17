@@ -53,18 +53,39 @@ const DashboardScreen = lazy(() => import("./screens/DashboardScreen"));
 const ReportingScreen = lazy(() => import("./screens/ReportingScreen"));
 const AdminScreen = lazy(() => import("./screens/AdminScreen"));
 
-const routes = {
+type AppMode = "admin" | "dashboard" | "home" | "reporting";
+
+const routes: Record<string, AppMode> = {
   "/admin": "admin",
   "/": "home",
   "/dashboard": "dashboard",
   "/reporting": "reporting",
 };
 
-const paths = {
+const paths: Record<AppMode, string> = {
   admin: "/admin",
   dashboard: "/dashboard",
   home: "/",
   reporting: "/reporting",
+};
+
+const routeLoaderContent: Record<AppMode, { title: string; description: string }> = {
+  admin: {
+    title: "در حال ورود به پنل ادمین",
+    description: "اطلاعات پایه و ابزارهای مدیریتی سامانه در حال آماده‌سازی است.",
+  },
+  dashboard: {
+    title: "در حال ورود به داشبورد مدیریتی",
+    description: "نمای تحلیلی پروژه‌ها، نمودارها و شاخص‌های کلیدی در حال بارگذاری است.",
+  },
+  home: {
+    title: "در حال بازگشت به صفحه اصلی",
+    description: "صفحه اصلی سامانه و مسیرهای دسترسی سریع در حال آماده‌سازی است.",
+  },
+  reporting: {
+    title: "در حال ورود به بخش گزارش‌دهی",
+    description: "فرم‌های ثبت اطلاعات و گزارش‌های پروژه در حال آماده‌سازی است.",
+  },
 };
 
 const tabNames = {
@@ -78,14 +99,13 @@ const DEFAULT_DATE_RANGE = {
   yearRange: [1402, 1408] as [number, number],
 };
 const INITIAL_DASHBOARD_DATA = loadDashboardData();
-const ROUTE_LOADER_COUNT = 5;
 
 function modeFromPath() {
   return routes[window.location.pathname] ?? "home";
 }
 
 export default function App() {
-  const [mode, setMode] = useState(modeFromPath);
+  const [mode, setMode] = useState<AppMode>(modeFromPath);
   const [isDark, setIsDark] = useState(
     () => (loadStoredTheme() ?? INITIAL_DASHBOARD_DATA.preferences?.theme) === "dark",
   );
@@ -102,11 +122,11 @@ export default function App() {
   );
   const [dateRange, setDateRange] = useState(DEFAULT_DATE_RANGE);
   const [isRouteLoading, setIsRouteLoading] = useState(false);
-  const [routeLoaderIndex, setRouteLoaderIndex] = useState(0);
+  const [routeLoaderMode, setRouteLoaderMode] = useState<AppMode>(modeFromPath);
 
   useEffect(() => {
-    function showRouteLoader(nextMode: string) {
-      setRouteLoaderIndex((current) => (current + 1) % ROUTE_LOADER_COUNT);
+    function showRouteLoader(nextMode: AppMode) {
+      setRouteLoaderMode(nextMode);
       setIsRouteLoading(true);
       window.setTimeout(() => {
         setMode(nextMode);
@@ -249,11 +269,11 @@ export default function App() {
     }
   }, [dashboardData.projects, sanitizedSelections.projects, selectedProjectId]);
 
-  function navigate(nextMode) {
+  function navigate(nextMode: AppMode) {
     if (nextMode === mode) return;
 
     window.history.pushState({}, "", paths[nextMode]);
-    setRouteLoaderIndex((current) => (current + 1) % ROUTE_LOADER_COUNT);
+    setRouteLoaderMode(nextMode);
     setIsRouteLoading(true);
     window.setTimeout(() => {
       setMode(nextMode);
@@ -334,7 +354,7 @@ export default function App() {
         isDark ? "dark bg-[#07111f] text-slate-100" : "bg-slate-100",
       ].join(" ")}
     >
-      <Suspense fallback={<RouteLoader isDark={isDark} variant={routeLoaderIndex} />}> 
+      <Suspense fallback={<RouteLoader mode={routeLoaderMode} />}>
         {mode === "home" && (
           <>
             <HomeScreen
@@ -434,7 +454,7 @@ export default function App() {
           />
         )}
       </Suspense>
-      {isRouteLoading ? <RouteLoader isDark={isDark} variant={routeLoaderIndex} /> : null}
+      {isRouteLoading ? <RouteLoader mode={routeLoaderMode} /> : null}
       <BugReportModal
         draft={pendingBugReport}
         isOpen={Boolean(pendingBugReport)}
@@ -445,135 +465,32 @@ export default function App() {
   );
 }
 
-function RouteLoader({ isDark, variant }: { isDark: boolean; variant: number }) {
-  const loaders = [
-    <RotorLoader key="rotor" />,
-    <StartupSequenceLoader key="startup" />,
-    <DigitalTwinLoader key="digital-twin" />,
-    <ScadaLoader key="scada" />,
-    <PowerRampLoader key="power-ramp" />,
-  ];
+function RouteLoader({ mode }: { mode: AppMode }) {
+  const content = routeLoaderContent[mode];
 
   return (
-    <div
-      className={[
-        "fixed inset-0 z-[280] flex items-center justify-center p-4 backdrop-blur-xl",
-        isDark ? "bg-[#07111f]/92 text-slate-100" : "bg-slate-100/92 text-slate-800",
-      ].join(" ")}
-    >
-      <div className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-slate-300/60 bg-white/85 p-6 text-center shadow-2xl shadow-slate-950/20 dark:border-slate-700/70 dark:bg-[#0b1626]/95 dark:shadow-black/50">
-        <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-cyan-300/80 to-transparent" />
-        {loaders[variant % loaders.length]}
-      </div>
-    </div>
-  );
-}
-
-function RotorLoader() {
-  return (
-    <div className="grid place-items-center gap-4">
-      <div className="relative h-32 w-32 rounded-full border border-cyan-300/25 bg-cyan-400/5 shadow-[0_0_48px_rgba(34,211,238,0.22)]">
-        <div className="absolute inset-4 animate-[spin_1.1s_linear_infinite] rounded-full border border-cyan-300/40 bg-gradient-to-br from-slate-800 via-slate-950 to-slate-900">
-          {Array.from({ length: 16 }).map((_, index) => (
-            <span
-              className="absolute left-1/2 top-1/2 h-2 w-11 origin-left rounded-full bg-gradient-to-r from-cyan-200 to-slate-500/10"
-              key={index}
-              style={{ transform: `rotate(${index * 22.5}deg) translateX(9px)` }}
-            />
-          ))}
-          <div className="absolute inset-8 rounded-full bg-slate-950 ring-1 ring-emerald-300/60" />
-        </div>
-      </div>
-      <div>
-        <div className="text-lg font-black text-slate-900 dark:text-white">راه‌اندازی روتور توربین</div>
-        <div className="mt-2 text-sm font-bold text-slate-500 dark:text-slate-400">Synchronizing turbine dashboard...</div>
-      </div>
-    </div>
-  );
-}
-
-function StartupSequenceLoader() {
-  const steps = ["Lube Oil", "Turning Gear", "Ignition", "Acceleration", "Sync"];
-
-  return (
-    <div className="grid gap-4">
-      <div className="text-lg font-black text-slate-900 dark:text-white">توالی استارت توربین</div>
-      <div className="grid gap-2 text-left" dir="ltr">
-        {steps.map((step, index) => (
-          <div
-            className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-black dark:border-slate-700 dark:bg-[#07111f]"
-            key={step}
-          >
-            <span>{step}</span>
-            <span className="animate-pulse text-emerald-400" style={{ animationDelay: `${index * 180}ms` }}>●</span>
+    <div className="fixed inset-0 z-[280] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md">
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-600/60 bg-[#07111f]/95 p-6 text-center shadow-2xl shadow-black/50">
+        <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-cyan-300/70 to-transparent" />
+        <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full border border-cyan-300/20 bg-cyan-400/5 shadow-[0_0_45px_rgba(34,211,238,0.18)]">
+          <div className="relative h-24 w-24 animate-[spin_1.4s_linear_infinite] rounded-full border border-cyan-300/30 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 shadow-inner">
+            {Array.from({ length: 12 }).map((_, index) => (
+              <span
+                className="absolute left-1/2 top-1/2 h-2 w-10 origin-left rounded-full bg-gradient-to-r from-cyan-200/90 to-slate-500/20"
+                key={index}
+                style={{ transform: `rotate(${index * 30}deg) translateX(7px)` }}
+              />
+            ))}
+            <div className="absolute inset-7 rounded-full border border-emerald-300/50 bg-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.28)]" />
           </div>
-        ))}
-      </div>
-      <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-        <div className="h-full w-2/3 animate-pulse rounded-full bg-gradient-to-l from-cyan-300 via-emerald-300 to-cyan-300" />
-      </div>
-    </div>
-  );
-}
-
-function DigitalTwinLoader() {
-  const tags = ["RPM", "EGT", "VIB", "MW", "OIL"];
-
-  return (
-    <div className="grid place-items-center gap-4">
-      <div className="relative h-36 w-64 rounded-3xl border border-cyan-300/25 bg-cyan-400/5 shadow-[0_0_50px_rgba(34,211,238,0.18)]">
-        <div className="absolute left-1/2 top-1/2 h-12 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/70 bg-slate-950/80 shadow-[0_0_30px_rgba(34,211,238,0.22)]" />
-        <div className="absolute left-1/2 top-1/2 h-6 w-56 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border border-emerald-300/50" />
-        {tags.map((tag, index) => (
-          <span
-            className="absolute rounded-lg border border-cyan-300/30 bg-slate-950/70 px-2 py-1 text-[10px] font-black text-cyan-200"
-            key={tag}
-            style={{
-              left: `${12 + index * 18}%`,
-              top: index % 2 ? "70%" : "18%",
-            }}
-          >
-            {tag}
-          </span>
-        ))}
-      </div>
-      <div>
-        <div className="text-lg font-black text-slate-900 dark:text-white">Digital Twin در حال بارگذاری</div>
-        <div className="mt-2 text-sm font-bold text-slate-500 dark:text-slate-400">Mapping turbine signals...</div>
-      </div>
-    </div>
-  );
-}
-
-function ScadaLoader() {
-  return (
-    <div className="grid gap-4">
-      <div className="rounded-2xl border border-emerald-300/30 bg-slate-950 p-4 text-left font-mono text-xs text-emerald-300" dir="ltr">
-        <div className="mb-3 text-center text-cyan-200">TURBINE CONTROL SYSTEM</div>
-        {["Reading Sensors", "Checking PLC", "Loading Historian", "Calculating KPIs"].map((item, index) => (
-          <div className="flex justify-between py-1" key={item}>
-            <span>{item}</span>
-            <span className="animate-pulse" style={{ animationDelay: `${index * 160}ms` }}>OK</span>
-          </div>
-        ))}
-      </div>
-      <div className="text-lg font-black text-slate-900 dark:text-white">اتصال به سامانه کنترل</div>
-    </div>
-  );
-}
-
-function PowerRampLoader() {
-  return (
-    <div className="grid gap-4">
-      <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-full border border-amber-300/30 bg-amber-400/10 shadow-[0_0_40px_rgba(251,191,36,0.18)]">
-        <div className="text-2xl font-black text-amber-300">72 MW</div>
-      </div>
-      <div className="grid gap-2">
-        <div className="text-lg font-black text-slate-900 dark:text-white">افزایش توان خروجی</div>
-        <div className="h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-          <div className="h-full w-3/4 animate-pulse rounded-full bg-gradient-to-l from-amber-300 via-emerald-300 to-cyan-300" />
         </div>
-        <div className="text-sm font-bold text-slate-500 dark:text-slate-400">Generating dashboard view...</div>
+        <div className="mt-5 text-lg font-black text-white">{content.title}</div>
+        <p className="mt-2 text-sm font-bold leading-7 text-slate-400">
+          {content.description}
+        </p>
+        <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-800">
+          <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-l from-cyan-300 via-emerald-300 to-cyan-300" />
+        </div>
       </div>
     </div>
   );
