@@ -108,6 +108,7 @@ export interface BugReportItem {
   message: string;
   projectId?: string;
   projectName?: string;
+  projectNames?: string[];
   screenshotDataUrl: string;
   sectionId: string;
   sectionTitle: string;
