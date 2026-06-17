@@ -12,7 +12,7 @@ interface ReportableSectionProps {
   sectionId: string;
   sectionTitle: string;
   dateRangeLabel?: string;
-  filtersSummary?: BugReportFilterContext[];
+  filtersSummary?: Array<{ label: string; values: string[] }>;
   projectNames?: string[];
   onOpenBugReport: (draft: {
     area: "dashboard" | "reporting" | "admin";
@@ -21,9 +21,10 @@ interface ReportableSectionProps {
     screenshotDataUrl: string;
     sectionId: string;
     sectionTitle: string;
-    dateRangeLabel?: string;
-    filtersSummary?: BugReportFilterContext[];
-    projectNames?: string[];
+
+    dateRangeLabel;
+    filtersSummary;
+    projectNames;
   }) => void;
 }
 

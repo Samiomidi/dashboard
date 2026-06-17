@@ -44,7 +44,53 @@ interface DashboardScreenProps {
   selectedProject: ProjectRecord;
   selections: FilterSelections;
 }
+const MIN_YEAR = 1402;
+const MAX_YEAR = 1408;
 
+function formatYear(value: number) {
+  return value.toLocaleString("fa-IR", { useGrouping: false });
+}
+
+function summarizeSelection(
+  filter: FilterOptionGroup,
+  selected: string[] = [],
+) {
+  if (selected.length === filter.options.length) return [];
+  if (selected.length === 0) return ["هیچ موردی انتخاب نشده"];
+  return selected;
+}
+
+function buildAppliedFiltersSummary({
+  dateRange,
+  monthOptions,
+  optionUniverse,
+  selections,
+}: {
+  dateRange: DateRangeState;
+  monthOptions: string[];
+  optionUniverse: FilterOptionGroup[];
+  selections: FilterSelections;
+}) {
+  const filtersSummary = optionUniverse
+    .map((filter) => ({
+      label: filter.label,
+      values: summarizeSelection(filter, selections[filter.id]),
+    }))
+    .filter((filter) => filter.values.length > 0);
+
+  const isDateFiltered =
+    dateRange.yearRange[0] !== MIN_YEAR ||
+    dateRange.yearRange[1] !== MAX_YEAR ||
+    dateRange.monthRange[0] !== 1 ||
+    dateRange.monthRange[1] !== 12;
+
+  return {
+    dateRangeLabel: isDateFiltered
+      ? `${monthOptions[dateRange.monthRange[0] - 1]} ${formatYear(dateRange.yearRange[0])} تا ${monthOptions[dateRange.monthRange[1] - 1]} ${formatYear(dateRange.yearRange[1])}`
+      : undefined,
+    filtersSummary,
+  };
+}
 export default function DashboardScreen({
   SCurveChartComponent,
   dateRange,
@@ -69,23 +115,36 @@ export default function DashboardScreen({
   const dashboard = buildDashboardBudgetView(selectedProject, filteredProjects);
   const hasSingleProject = filteredProjects.length === 1;
   const hasAnyProject = filteredProjects.length > 0;
+  const activeFiltersSummary = optionUniverse
+    .map((filter) => {
+      const selected = selections[filter.id] ?? [];
+
+      if (selected.length === filter.options.length) {
+        return null;
+      }
+
+      return {
+        label: filter.label,
+        values: selected.length === 0 ? ["هیچ موردی انتخاب نشده"] : selected,
+      };
+    })
+    .filter(Boolean);
+
+  const isDateFiltered =
+    dateRange.yearRange[0] !== 1402 ||
+    dateRange.yearRange[1] !== 1408 ||
+    dateRange.monthRange[0] !== 1 ||
+    dateRange.monthRange[1] !== 12;
+
   const reportContext = {
     projectId: selectedProject.id,
     projectName: selectedProject.name,
     projectNames: filteredProjects.map((project) => project.name),
-    dateRangeLabel: `سال ${dateRange.yearRange[0]} تا ${dateRange.yearRange[1]} / ماه ${monthOptions[dateRange.monthRange[0] - 1]} تا ${monthOptions[dateRange.monthRange[1] - 1]}`,
-    filtersSummary: optionUniverse
-      .map((group) => ({
-        label: group.label,
-        values: selections[group.id] ?? [],
-        total: group.options.length,
-      }))
-      .filter(
-        (item) => item.values.length > 0 && item.values.length < item.total,
-      )
-      .map(({ label, values }) => ({ label, values })),
+    dateRangeLabel: isDateFiltered
+      ? `${monthOptions[dateRange.monthRange[0] - 1]} ${dateRange.yearRange[0]} تا ${monthOptions[dateRange.monthRange[1] - 1]} ${dateRange.yearRange[1]}`
+      : undefined,
+    filtersSummary: activeFiltersSummary,
   };
-
   return (
     <>
       <Sidebar isCollapsed={isSidebarCollapsed} onToggle={onSidebarToggle} />
