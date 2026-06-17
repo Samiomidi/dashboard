@@ -283,6 +283,7 @@ function prepareDetachedCaptureElement(targetElement: HTMLElement) {
   const clonedElement = targetElement.cloneNode(true) as HTMLElement;
   const wrapperElement = document.createElement("div");
   const isDark = Boolean(targetElement.closest(".dark"));
+  const captureBackground = isDark ? "#07111f" : "#f8fafc";
 
   copyLiveFormValues(targetElement, clonedElement);
 
@@ -296,6 +297,7 @@ function prepareDetachedCaptureElement(targetElement: HTMLElement) {
   wrapperElement.style.overflow = "visible";
   wrapperElement.style.pointerEvents = "none";
   wrapperElement.style.zIndex = "-1";
+  wrapperElement.style.background = captureBackground;
 
   clonedElement.style.boxSizing = "border-box";
   clonedElement.style.margin = "0";
@@ -306,6 +308,10 @@ function prepareDetachedCaptureElement(targetElement: HTMLElement) {
   clonedElement.style.transform = "none";
   clonedElement.style.transition = "none";
   clonedElement.style.width = `${width}px`;
+  clonedElement.style.backgroundColor =
+    window.getComputedStyle(targetElement).backgroundColor === "rgba(0, 0, 0, 0)"
+      ? captureBackground
+      : window.getComputedStyle(targetElement).backgroundColor;
 
   clonedElement
     .querySelectorAll<HTMLElement>('[data-internal-report-button="true"]')
@@ -314,13 +320,13 @@ function prepareDetachedCaptureElement(targetElement: HTMLElement) {
   wrapperElement.appendChild(clonedElement);
   document.body.appendChild(wrapperElement);
 
-  return { clonedElement, width, wrapperElement };
+  return { captureBackground, clonedElement, width, wrapperElement };
 }
 
 async function captureElementAsDataUrl(targetElement: HTMLElement) {
   await document.fonts?.ready;
 
-  const { clonedElement, width, wrapperElement } =
+  const { captureBackground, clonedElement, width, wrapperElement } =
     prepareDetachedCaptureElement(targetElement);
 
   await new Promise((resolve) => window.requestAnimationFrame(resolve));
@@ -331,9 +337,11 @@ async function captureElementAsDataUrl(targetElement: HTMLElement) {
   );
   const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3);
 
+  wrapperElement.style.height = `${height}px`;
+
   try {
-    const canvas = await html2canvas(clonedElement, {
-      backgroundColor: null,
+    const canvas = await html2canvas(wrapperElement, {
+      backgroundColor: captureBackground,
       height,
       logging: false,
       scale,
@@ -423,6 +431,7 @@ export function ReportableSection({
   const [isCapturing, setIsCapturing] = useState(false);
   const shouldShowReportButtons = area !== "admin";
   const isReportingArea = area === "reporting";
+  const isDashboardArea = area === "dashboard";
 
   async function openBugReportForElement(
     targetElement: HTMLElement,
@@ -532,10 +541,16 @@ export function ReportableSection({
   }
 
   return (
-    <div className={`relative min-w-0 ${className}`} ref={sectionRef}>
+    <div
+      className={`relative min-w-0 ${isDashboardArea ? "h-full" : ""} ${className}`}
+      ref={sectionRef}
+    >
+      <style>{`.dashboard-reportable-content > * { height: 100%; }`}</style>
       {isCapturing ? <CaptureLoadingOverlay /> : null}
       {renderSectionReportButton()}
-      {children}
+      <div className={isDashboardArea ? "dashboard-reportable-content h-full" : ""}>
+        {children}
+      </div>
     </div>
   );
 }
