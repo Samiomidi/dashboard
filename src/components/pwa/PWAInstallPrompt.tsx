@@ -106,17 +106,17 @@ export function PWAInstallPrompt() {
           <div className="flex items-center gap-3">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/18 ring-1 ring-white/25">
               <img
-                alt="داشبورد پروژه"
+                alt="داشبورد مدیریتی توربوتک"
                 className="h-10 w-10"
                 src="/icons/pwa-icon.svg"
               />
             </div>
             <div>
               <h2 className="text-base font-black leading-7">
-                نصب اپلیکیشن داشبورد
+                نصب داشبورد مدیریتی توربوتک
               </h2>
               <p className="mt-1 text-xs font-bold leading-6 text-emerald-50">
-                دسترسی سریع‌تر، ظاهر شبیه اپلیکیشن و استفاده بهتر روی موبایل و کامپیوتر
+                دسترسی سریع‌تر به داشبورد Turbotec با ظاهر یک اپلیکیشن حرفه‌ای
               </p>
             </div>
           </div>
@@ -125,10 +125,10 @@ export function PWAInstallPrompt() {
         <div className="space-y-4 px-5 py-5 text-slate-700 dark:text-slate-200">
           <div className="grid gap-2 text-xs font-bold leading-6">
             <div className="rounded-2xl bg-slate-50 px-3 py-2 dark:bg-[#132136]">
-              بدون باز کردن مرورگر، مستقیم وارد داشبورد شو.
+              بدون باز کردن مرورگر، مستقیم وارد داشبورد مدیریتی توربوتک شو.
             </div>
             <div className="rounded-2xl bg-slate-50 px-3 py-2 dark:bg-[#132136]">
-              نصب سبک است و مثل اپلیکیشن معمولی روی صفحه اصلی یا دسکتاپ قرار می‌گیرد.
+              نصب سبک است و با آیکون توربین Turbotec روی صفحه اصلی یا دسکتاپ قرار می‌گیرد.
             </div>
           </div>
 
@@ -155,7 +155,7 @@ export function PWAInstallPrompt() {
               onClick={handleInstall}
               type="button"
             >
-              نصب اپلیکیشن
+              نصب Turbotec
             </button>
           </div>
         </div>
