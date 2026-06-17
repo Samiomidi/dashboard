@@ -202,6 +202,21 @@ export function ProgressProjectForm({
   calculatedDraft: ProjectRecord;
   validation: ReportingValidationResult["progress"];
 }) {
+  function updateProgressStat(index: number, value: string) {
+    patchDraft((next) => {
+      next.dashboard.progress.stats = next.dashboard.progress.stats.map(
+        (item, itemIndex) =>
+          itemIndex === index
+            ? {
+                ...item,
+                value,
+                highlight: itemIndex === 0,
+              }
+            : item,
+      );
+    });
+  }
+
   return (
     <div className="grid gap-5">
       <div className="grid gap-3 md:grid-cols-3">
@@ -222,35 +237,34 @@ export function ProgressProjectForm({
           </div>
         ))}
       </div>
-      <NumberField
-        error={validation.fieldErrors.progressPercent}
-        label="درصد پیشرفت فیزیکی"
-        onChange={(value) =>
-          patchDraft((next) => {
-            next.dashboard.progress.percent = Number(value);
-          })
-        }
-        value={draft.dashboard.progress.percent}
-      />
-      <PairEditor
-        getError={(index) => validation.pairErrors[String(index)]}
-        onChange={(rows) =>
-          patchDraft((next) => {
-            next.dashboard.progress.stats = rows.map(
-              ([label, value], index) => ({
-                label,
-                value,
-                highlight: index === 0,
-              }),
-            );
-          })
-        }
-        rows={draft.dashboard.progress.stats.map((item) => [
-          item.label,
-          item.value,
-        ])}
-        title="شاخص‌های پایین کارت پیشرفت"
-      />
+
+      <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+        <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">
+          شاخص‌های پایین کارت پیشرفت
+        </h3>
+        <div className="grid gap-3 md:grid-cols-2">
+          <NumberField
+            error={validation.fieldErrors.progressPercent}
+            label="پیشرفت کل"
+            onChange={(value) =>
+              patchDraft((next) => {
+                next.dashboard.progress.percent = Number(value);
+              })
+            }
+            value={draft.dashboard.progress.percent}
+          />
+          {draft.dashboard.progress.stats.map((item, index) => (
+            <TextField
+              error={validation.pairErrors[String(index)]}
+              key={`${item.label}-${index}`}
+              label={item.label}
+              onChange={(nextValue) => updateProgressStat(index, nextValue)}
+              value={item.value}
+            />
+          ))}
+        </div>
+      </div>
+
       <SCurveEditor
         draft={draft}
         errors={validation.sCurveErrors}
@@ -335,66 +349,75 @@ export function FinancialProjectForm({
         rows={draft.dashboard.contractRows}
         title="اطلاعات قرارداد"
       />
-      <FormGrid>
-        <NumberField
-          label={draft.dashboard.budgetEquivalent[0]}
-          onChange={(value) =>
-            patchDraft((next) => {
-              next.dashboard.budgetEquivalent[1] = value
-                ? `${formatNumericText(value)} ریال`
-                : "";
-            })
-          }
-          unit="ریال"
-          value={draft.dashboard.budgetEquivalent[1]}
-        />
-        <NumberField
-          label={draft.dashboard.budgetRemaining[0]}
-          onChange={(value) =>
-            patchDraft((next) => {
-              next.dashboard.budgetRemaining[1] = value
-                ? `${formatNumericText(value)} ریال`
-                : "";
-            })
-          }
-          unit="ریال"
-          value={draft.dashboard.budgetRemaining[1]}
-        />
-        <NumberField
-          error={validation.fieldErrors.costSpent}
-          label="مقدار هزینه شده در نمودار هزینه/بودجه"
-          onChange={(value) =>
-            patchDraft((next) => {
-              next.dashboard.costToBudgetChart.data[0] = parseNumber(value);
-            })
-          }
-          value={draft.dashboard.costToBudgetChart.data[0]}
-        />
-        <NumberField
-          error={validation.fieldErrors.costRemaining}
-          label="مقدار باقی‌مانده در نمودار هزینه/بودجه"
-          onChange={(value) =>
-            patchDraft((next) => {
-              next.dashboard.costToBudgetChart.data[1] = parseNumber(value);
-            })
-          }
-          value={draft.dashboard.costToBudgetChart.data[1]}
-        />
-        <NumberField
-          error={validation.fieldErrors.budgetUsage}
-          label="درصد بودجه مصرف شده"
-          onChange={(value) =>
-            patchDraft((next) => {
-              next.dashboard.budgetUsageChart.data[0] = parseNumber(value);
-              next.dashboard.budgetUsageChart.data[1] = Math.max(
-                0,
-                100 - parseNumber(value),
-              );
-            })
-          }
-          value={draft.dashboard.budgetUsageChart.data[0]}
-        />
-      </FormGrid>
+      <div
+        className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+        data-report-title
+        data-reportable-card="true"
+      >
+        <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">
+          مقادیر محاسباتی بودجه و نمودارها
+        </h3>
+        <FormGrid>
+          <NumberField
+            label="معادل ریالی کل بودجه"
+            onChange={(value) =>
+              patchDraft((next) => {
+                next.dashboard.budgetEquivalent[1] = value
+                  ? `${formatNumericText(value)} ریال`
+                  : "";
+              })
+            }
+            unit="ریال"
+            value={draft.dashboard.budgetEquivalent[1]}
+          />
+          <NumberField
+            label="باقی‌مانده بودجه"
+            onChange={(value) =>
+              patchDraft((next) => {
+                next.dashboard.budgetRemaining[1] = value
+                  ? `${formatNumericText(value)} ریال`
+                  : "";
+              })
+            }
+            unit="ریال"
+            value={draft.dashboard.budgetRemaining[1]}
+          />
+          <NumberField
+            error={validation.fieldErrors.costSpent}
+            label="مقدار هزینه شده در نمودار هزینه/بودجه"
+            onChange={(value) =>
+              patchDraft((next) => {
+                next.dashboard.costToBudgetChart.data[0] = parseNumber(value);
+              })
+            }
+            value={draft.dashboard.costToBudgetChart.data[0]}
+          />
+          <NumberField
+            error={validation.fieldErrors.costRemaining}
+            label="مقدار باقی‌مانده در نمودار هزینه/بودجه"
+            onChange={(value) =>
+              patchDraft((next) => {
+                next.dashboard.costToBudgetChart.data[1] = parseNumber(value);
+              })
+            }
+            value={draft.dashboard.costToBudgetChart.data[1]}
+          />
+          <NumberField
+            error={validation.fieldErrors.budgetUsage}
+            label="درصد بودجه مصرف شده"
+            onChange={(value) =>
+              patchDraft((next) => {
+                next.dashboard.budgetUsageChart.data[0] = parseNumber(value);
+                next.dashboard.budgetUsageChart.data[1] = Math.max(
+                  0,
+                  100 - parseNumber(value),
+                );
+              })
+            }
+            value={draft.dashboard.budgetUsageChart.data[0]}
+          />
+        </FormGrid>
+      </div>
     </div>
   );
 }
