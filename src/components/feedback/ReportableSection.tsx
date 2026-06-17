@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import html2canvas from "html2canvas";
 import { BugIcon } from "../icons";
-import { BugReportFilterContext } from "../../types/dashboard";
+import type { BugReportFilterContext } from "../../types/dashboard";
 
 interface ReportableSectionProps {
   area: "dashboard" | "reporting" | "admin";
@@ -12,7 +12,7 @@ interface ReportableSectionProps {
   sectionId: string;
   sectionTitle: string;
   dateRangeLabel?: string;
-  filtersSummary?: Array<{ label: string; values: string[] }>;
+  filtersSummary?: BugReportFilterContext[];
   projectNames?: string[];
   onOpenBugReport: (draft: {
     area: "dashboard" | "reporting" | "admin";
@@ -21,18 +21,17 @@ interface ReportableSectionProps {
     screenshotDataUrl: string;
     sectionId: string;
     sectionTitle: string;
-
-    dateRangeLabel;
-    filtersSummary;
-    projectNames;
+    dateRangeLabel?: string;
+    filtersSummary?: BugReportFilterContext[];
+    projectNames?: string[];
   }) => void;
 }
 
 const OKLAB_COLOR_PATTERN = /oklab\(([^)]+)\)/gi;
 const OKLCH_COLOR_PATTERN = /oklch\(([^)]+)\)/gi;
 const UNSUPPORTED_COLOR_PATTERN = /okl(?:ab|ch)\(/i;
-const INTERNAL_REPORT_BUTTON_CLASS =
-  "absolute left-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-lg shadow-slate-950/10 backdrop-blur transition hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-[#132136]/95 dark:text-slate-400 dark:shadow-black/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300";
+const REPORT_BUTTON_CLASS =
+  "absolute left-3 -top-4 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-lg shadow-slate-950/10 backdrop-blur transition hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-[#132136]/95 dark:text-slate-400 dark:shadow-black/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300";
 const INTERNAL_REPORT_BUTTON_ICON = `
   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M8 2l1.88 1.88" />
@@ -244,34 +243,6 @@ function normalizeUnsupportedColorsForHtml2Canvas(documentClone: Document) {
   }
 }
 
-function isReportableInternalCard(
-  element: HTMLElement,
-  rootElement: HTMLElement,
-) {
-  if (element === rootElement) return false;
-  if (element.dataset.reportButtonInjected === "true") return false;
-  if (element.closest("button, input, select, textarea")) return false;
-  if (element.querySelector(":scope > [data-internal-report-button='true']"))
-    return false;
-
-  const className = element.className.toString();
-  const hasCardShape =
-    className.includes("rounded-lg") && className.includes("border");
-  const hasCardSpacing =
-    className.includes("p-3") ||
-    className.includes("p-4") ||
-    className.includes("sm:p-4") ||
-    className.includes("min-h-");
-  const rectangle = element.getBoundingClientRect();
-
-  return (
-    hasCardShape &&
-    hasCardSpacing &&
-    rectangle.width >= 180 &&
-    rectangle.height >= 70
-  );
-}
-
 function getInternalCardTitle(element: HTMLElement, fallbackTitle: string) {
   const titleElement = element.querySelector("h1, h2, h3, [data-report-title]");
   const title = titleElement?.textContent?.trim();
@@ -283,19 +254,17 @@ export function ReportableSection({
   area,
   children,
   className = "",
-
   dateRangeLabel,
   filtersSummary,
   projectNames,
-
   projectId,
   projectName,
-
   sectionId,
   sectionTitle,
   onOpenBugReport,
 }: ReportableSectionProps) {
   const sectionRef = useRef<HTMLDivElement | null>(null);
+  const shouldShowReportButtons = area !== "admin";
 
   async function openBugReportForElement(
     targetElement: HTMLElement,
@@ -323,22 +292,27 @@ export function ReportableSection({
   }
 
   useEffect(() => {
+    if (!shouldShowReportButtons) return;
+
     const rootElement = sectionRef.current;
     if (!rootElement) return;
 
     const cleanupCallbacks: Array<() => void> = [];
     const candidateCards = Array.from(
-      rootElement.querySelectorAll<HTMLElement>(".rounded-lg.border"),
+      rootElement.querySelectorAll<HTMLElement>('[data-reportable-card="true"]'),
     );
 
     candidateCards.forEach((cardElement, index) => {
-      if (!isReportableInternalCard(cardElement, rootElement)) return;
+      if (cardElement === rootElement) return;
+      if (cardElement.dataset.reportButtonInjected === "true") return;
+      if (cardElement.querySelector(':scope > [data-internal-report-button="true"]'))
+        return;
 
       cardElement.dataset.reportButtonInjected = "true";
-      cardElement.classList.add("relative");
+      cardElement.classList.add("relative", "mt-3");
 
       const buttonElement = document.createElement("button");
-      buttonElement.className = INTERNAL_REPORT_BUTTON_CLASS;
+      buttonElement.className = REPORT_BUTTON_CLASS;
       buttonElement.dataset.internalReportButton = "true";
       buttonElement.innerHTML = INTERNAL_REPORT_BUTTON_ICON;
       buttonElement.title = "گزارش باگ همین کارت";
@@ -368,7 +342,7 @@ export function ReportableSection({
     return () => {
       cleanupCallbacks.forEach((cleanup) => cleanup());
     };
-  }, [sectionId, sectionTitle]);
+  }, [sectionId, sectionTitle, shouldShowReportButtons]);
 
   async function handleReportClick() {
     if (!sectionRef.current) return;
@@ -378,14 +352,16 @@ export function ReportableSection({
 
   return (
     <div className={`relative min-w-0 ${className}`} ref={sectionRef}>
-      <button
-        className={INTERNAL_REPORT_BUTTON_CLASS}
-        onClick={handleReportClick}
-        title="گزارش باگ کل بخش"
-        type="button"
-      >
-        <BugIcon className="h-4 w-4" />
-      </button>
+      {shouldShowReportButtons ? (
+        <button
+          className={REPORT_BUTTON_CLASS}
+          onClick={handleReportClick}
+          title="گزارش باگ کل بخش"
+          type="button"
+        >
+          <BugIcon className="h-4 w-4" />
+        </button>
+      ) : null}
       {children}
     </div>
   );
