@@ -55,15 +55,21 @@ export function appendBugReport(
   message: string,
   attachments: BugReportAttachment[],
 ): DashboardData {
+  const projectNames = (draft.projectNames ?? []).filter(Boolean);
+  const projectName =
+    projectNames.length > 1 ? projectNames.join("، ") : draft.projectName;
+
   const nextReport: BugReportItem = {
     area: draft.area,
     attachments,
     createdAt: new Date().toISOString(),
+    dateRangeLabel: draft.dateRangeLabel,
+    filtersSummary: draft.filtersSummary,
     id: `bug-${Date.now()}`,
     message,
     projectId: draft.projectId,
-    projectName: draft.projectName,
-    projectNames: draft.projectNames,
+    projectName,
+    projectNames,
     screenshotDataUrl: draft.screenshotDataUrl,
     sectionId: draft.sectionId,
     sectionTitle: draft.sectionTitle,
