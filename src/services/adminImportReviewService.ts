@@ -377,6 +377,7 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
   const managers = afterData.filters.projectManagers ?? [];
   const costCenters = afterData.filters.costCenterCodes ?? [];
   const clientTypeMap = getClientTypeMap(afterData);
+  const beforeById = new Map(beforeData.projects.map((project) => [project.id, project]));
 
   validateUniqueRequiredList(allIssues, "clientTypes", "نوع کارفرما", clientTypes);
   validateUniqueRequiredList(allIssues, "clients", "کارفرما", clients);
@@ -421,6 +422,12 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
   afterData.projects.forEach((project, index) => {
     const id = normalizedText(project.id);
     if (id) projectIds.set(id, (projectIds.get(id) ?? 0) + 1);
+
+    const beforeProject = id ? beforeById.get(id) : undefined;
+    const isUnchangedExistingProject =
+      beforeProject && projectMasterSignature(beforeProject) === projectMasterSignature(project);
+
+    if (isUnchangedExistingProject) return;
 
     validateProjectRequiredFields(allIssues, project, index, beforeData);
     validateProjectReferences(allIssues, project, {
