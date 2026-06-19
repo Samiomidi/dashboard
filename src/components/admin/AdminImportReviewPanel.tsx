@@ -127,7 +127,7 @@ function projectIssues(review: AdminImportReview, project: ProjectRecord): Admin
 }
 
 function referenceIssues(review: AdminImportReview): ReferenceFixItem[] {
-  return [...review.errors, ...review.warnings]
+  const issues = [...review.errors, ...review.warnings]
     .filter((issue) => issue.section !== "projects")
     .map((issue) => {
       const value = String(issue.value ?? "").trim();
@@ -141,6 +141,8 @@ function referenceIssues(review: AdminImportReview): ReferenceFixItem[] {
         value,
       };
     });
+
+  return Array.from(new Map(issues.map((issue) => [issue.key, issue])).values());
 }
 
 function issueFields(issues: AdminImportIssue[]) {
@@ -186,59 +188,97 @@ function sCurveFieldIsResolved(currentIssueFields: Set<string>, label: string) {
   return !currentIssueFields.has(label);
 }
 
-function ReferenceFixBox({
+function referenceTitle(section: string) {
+  if (section === "clientTypes") return "نوع کارفرما";
+  if (section === "clients") return "کارفرما";
+  if (section === "statuses") return "وضعیت پروژه";
+  if (section === "managers") return "مدیر پروژه";
+  if (section === "costCenters") return "کد مرکز هزینه";
+  return "مقدار مرجع";
+}
+
+function OrderedReferenceFixBox({
   clientTypeOptions,
-  data,
   currentKeys,
-  item,
+  data,
+  items,
   onClientTypeForClientChange,
   onReferenceValueChange,
 }: {
   clientTypeOptions: string[];
   currentKeys: Set<string>;
   data: DashboardData;
-  item: ReferenceFixItem;
+  items: ReferenceFixItem[];
   onClientTypeForClientChange: (client: string, clientType: string) => void;
   onReferenceValueChange: (section: string, value: string, nextValue: string) => void;
 }) {
-  const isResolved = !currentKeys.has(item.key);
   const clientTypeMap = data.filters.clientTypesByClient ?? {};
-  const isClientTypeFix = item.section === "clients" && item.field === "clientType" && item.value;
+  const clientTypeItems = items.filter((item) => item.section === "clientTypes");
+  const clientItems = items.filter((item) => item.section === "clients");
+  const clientsNeedingType = clientItems.filter((item) => item.field === "clientType" && item.value);
+  const newClients = clientItems.filter((item) => item.field !== "clientType" && item.value);
+  const otherItems = items.filter((item) => !["clientTypes", "clients"].includes(item.section));
+
+  if (!items.length) return null;
 
   return (
-    <div className="rounded-xl border border-orange-200 bg-orange-50/80 p-3 dark:border-orange-400/30 dark:bg-orange-500/10">
-      <div className="text-sm font-black text-orange-800 dark:text-orange-200">اصلاح اطلاعات مرجع</div>
-      <div className="mt-2 rounded-lg bg-white/80 p-3 text-xs font-bold leading-6 text-slate-700 dark:bg-[#0b1626]/80 dark:text-slate-200">
-        <div className={item.severity === "error" ? "text-rose-700 dark:text-rose-200" : "text-orange-700 dark:text-orange-200"}>{item.message}</div>
-        {item.suggestion ? <div className="mt-1 text-emerald-700 dark:text-emerald-300">پیشنهاد اصلاح: {item.suggestion}</div> : null}
-      </div>
-      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {isClientTypeFix ? (
-          <SelectField
-            isResolved={isResolved}
-            label={`نوع کارفرما برای «${item.value}»`}
-            onChange={(value) => onClientTypeForClientChange(item.value, value)}
-            options={clientTypeOptions}
-            value={clientTypeMap[item.value] ?? ""}
-          />
-        ) : item.value ? (
-          <InputField
-            isResolved={isResolved}
-            label="اصلاح مقدار مرجع"
-            onChange={(value) => onReferenceValueChange(item.section, item.value, value)}
-            value={item.value}
-          />
-        ) : null}
-        {item.section === "clients" && item.value && !isClientTypeFix ? (
-          <SelectField
-            isResolved={Boolean(clientTypeMap[item.value])}
-            label={`نوع کارفرما برای «${item.value}»`}
-            onChange={(value) => onClientTypeForClientChange(item.value, value)}
-            options={clientTypeOptions}
-            value={clientTypeMap[item.value] ?? ""}
-          />
-        ) : null}
-      </div>
+    <div className="rounded-xl border border-orange-300 bg-orange-50/90 p-4 dark:border-orange-400/40 dark:bg-orange-500/10">
+      <div className="text-base font-black text-orange-900 dark:text-orange-100">اصلاح مرحله‌ای اطلاعات مرجع</div>
+      <p className="mt-2 text-xs font-bold leading-6 text-orange-800 dark:text-orange-100/80">
+        ابتدا مقادیر مرجع جدید را بررسی کنید. سپس برای کارفرماهای جدید یا بدون نوع، نوع کارفرما را انتخاب کنید. تمام اصلاحات همین‌جا روی پیش‌نمایش اعمال و دوباره کنترل می‌شوند.
+      </p>
+
+      {clientTypeItems.length ? (
+        <div className="mt-4 rounded-lg border border-orange-200 bg-white/70 p-3 dark:border-orange-400/20 dark:bg-[#0b1626]/70">
+          <div className="text-sm font-black text-slate-900 dark:text-white">۱) بررسی نوع کارفرماهای جدید</div>
+          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {clientTypeItems.map((item) => (
+              <InputField
+                isResolved={!currentKeys.has(item.key)}
+                key={item.key}
+                label="نوع کارفرما"
+                onChange={(value) => onReferenceValueChange(item.section, item.value, value)}
+                value={item.value}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {clientsNeedingType.length || newClients.length ? (
+        <div className="mt-4 rounded-lg border border-orange-200 bg-white/70 p-3 dark:border-orange-400/20 dark:bg-[#0b1626]/70">
+          <div className="text-sm font-black text-slate-900 dark:text-white">۲) تعیین نوع کارفرما برای کارفرماهای جدید یا بدون نوع</div>
+          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {[...clientsNeedingType, ...newClients].map((item) => (
+              <SelectField
+                isResolved={Boolean(clientTypeMap[item.value]) && !currentKeys.has(item.key)}
+                key={item.key}
+                label={`نوع کارفرما برای «${item.value}»`}
+                onChange={(value) => onClientTypeForClientChange(item.value, value)}
+                options={clientTypeOptions}
+                value={clientTypeMap[item.value] ?? ""}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {otherItems.length ? (
+        <div className="mt-4 rounded-lg border border-orange-200 bg-white/70 p-3 dark:border-orange-400/20 dark:bg-[#0b1626]/70">
+          <div className="text-sm font-black text-slate-900 dark:text-white">۳) اصلاح سایر مقادیر مرجع</div>
+          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {otherItems.map((item) => (
+              <InputField
+                isResolved={!currentKeys.has(item.key)}
+                key={item.key}
+                label={referenceTitle(item.section)}
+                onChange={(value) => onReferenceValueChange(item.section, item.value, value)}
+                value={item.value}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -412,18 +452,15 @@ export function AdminImportReviewPanel({
       </div>
 
       {referenceFixes.length ? (
-        <div className="mt-3 grid gap-3">
-          {referenceFixes.map((item) => (
-            <ReferenceFixBox
-              clientTypeOptions={clientTypeOptions}
-              currentKeys={currentReferenceKeys}
-              data={data}
-              item={item}
-              key={item.key}
-              onClientTypeForClientChange={onClientTypeForClientChange}
-              onReferenceValueChange={onReferenceValueChange}
-            />
-          ))}
+        <div className="mt-3">
+          <OrderedReferenceFixBox
+            clientTypeOptions={clientTypeOptions}
+            currentKeys={currentReferenceKeys}
+            data={data}
+            items={referenceFixes}
+            onClientTypeForClientChange={onClientTypeForClientChange}
+            onReferenceValueChange={onReferenceValueChange}
+          />
         </div>
       ) : null}
 
