@@ -42,6 +42,11 @@ interface ImportedReferenceOptions {
   statuses: string[];
 }
 
+interface ImportMode {
+  mode: "full" | "section";
+  section?: string;
+}
+
 const CONTRACT_TYPES = ["ریالی", "ارزی", "ریالی، ارزی"] as const;
 const CURRENCY_TYPES = ["دلار", "یورو", "پوند", "یوان", "درهم"] as const;
 const PERSIAN_DATE_PATTERN = /^\d{4}\/\d{2}\/\d{2}$/;
@@ -119,22 +124,6 @@ function projectMasterSignature(project: ProjectRecord) {
   );
 }
 
-function duplicateIds(data: DashboardData) {
-  const counts = new Map<string, number>();
-  data.projects.forEach((project) => {
-    const id = normalizedText(project.id);
-    if (!id) return;
-    counts.set(id, (counts.get(id) ?? 0) + 1);
-  });
-  return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([id]) => id));
-}
-
-function isUnchangedExistingProject(beforeData: DashboardData, project: ProjectRecord) {
-  if (!project.id) return false;
-  const beforeProject = beforeData.projects.find((item) => item.id === project.id);
-  return Boolean(beforeProject && projectMasterSignature(beforeProject) === projectMasterSignature(project));
-}
-
 function explicitReferences(data: DashboardData): ImportedReferenceOptions {
   const imported = (data as any).__importReferenceOptions as ImportedReferenceOptions | undefined;
   if (imported) return imported;
@@ -147,6 +136,10 @@ function explicitReferences(data: DashboardData): ImportedReferenceOptions {
     managers: data.filters.projectManagers ?? [],
     statuses: getFilterOptions(data, "status"),
   };
+}
+
+function importMode(data: DashboardData): ImportMode {
+  return ((data as any).__importMode as ImportMode | undefined) ?? { mode: "full" };
 }
 
 function toSet(values: string[]) {
@@ -165,19 +158,14 @@ function nearestOption(value: string, options: string[]) {
   });
 }
 
-function suggestProjectId(data: DashboardData) {
-  const ids = data.projects.map((project) => normalizedText(project.id)).filter(Boolean);
-  const parsed = ids
-    .map((id) => {
-      const match = toEnglishDigits(id).match(/^(.*?)(\d+)$/);
-      if (!match) return null;
-      return { number: Number(match[2]), padding: match[2].length, prefix: match[1] };
-    })
-    .filter(Boolean) as Array<{ number: number; padding: number; prefix: string }>;
-
-  if (!parsed.length) return `PRJ-${String(data.projects.length + 1).padStart(3, "0")}`;
-  const latest = parsed.reduce((best, item) => (item.number > best.number ? item : best), parsed[0]);
-  return `${latest.prefix}${String(latest.number + 1).padStart(latest.padding, "0")}`;
+function duplicateIds(data: DashboardData) {
+  const counts = new Map<string, number>();
+  data.projects.forEach((project) => {
+    const id = normalizedText(project.id);
+    if (!id) return;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  });
+  return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([id]) => id));
 }
 
 function diffList(title: string, before: string[], after: string[]) {
@@ -222,16 +210,6 @@ function pushIssue(issues: AdminImportIssue[], issue: Omit<AdminImportIssue, "id
   });
 }
 
-function projectHasBlockingFieldIssue(issues: AdminImportIssue[], project: ProjectRecord) {
-  const issueProjectKey = project.id || project.name;
-  return issues.some((issue) => {
-    if (issue.section !== "projects" || issue.severity !== "error") return false;
-    if (issue.projectId && issue.projectId === project.id) return true;
-    if (issue.projectName && issue.projectName === project.name) return true;
-    return Boolean(issueProjectKey && issue.message.includes(issueProjectKey));
-  });
-}
-
 function validateUniqueRequiredList(
   issues: AdminImportIssue[],
   section: string,
@@ -247,7 +225,7 @@ function validateUniqueRequiredList(
         message: `${title} در ردیف ${index + 1} خالی است.`,
         section,
         severity: "error",
-        suggestion: "این مقدار را تکمیل کنید یا ردیف خالی را حذف کنید.",
+        suggestion: "این مقدار را در فایل اکسل همین تب تکمیل کنید یا ردیف خالی را حذف کنید.",
       });
       return;
     }
@@ -261,19 +239,20 @@ function validateUniqueRequiredList(
         message: `${title} «${value}» ${count} بار تکرار شده است.`,
         section,
         severity: "error",
-        suggestion: "مقادیر تکراری را یکی کنید یا عنوان متفاوت بگذارید.",
+        suggestion: "مقادیر تکراری را در اکسل همین تب یکی کنید یا عنوان متفاوت بگذارید.",
         value,
       });
     }
   });
 }
 
-function warnNewReferenceValues(
+function blockUnexpectedAdditions(
   issues: AdminImportIssue[],
   section: string,
   title: string,
   beforeValues: string[],
   afterValues: string[],
+  currentMode: ImportMode,
 ) {
   const beforeSet = toSet(beforeValues);
   afterValues
@@ -281,12 +260,18 @@ function warnNewReferenceValues(
     .filter(Boolean)
     .filter((value) => !beforeSet.has(value))
     .forEach((value) => {
+      const allowedSection = currentMode.mode === "section" && currentMode.section === section;
+      if (allowedSection) return;
+
       pushIssue(issues, {
         field: title,
-        message: `${title} جدید «${value}» از فایل اکسل اضافه شده است.`,
+        message: `${title} جدید «${value}» در این نوع import مجاز نیست.`,
         section,
-        severity: "warning",
-        suggestion: "اگر این مقدار واقعاً باید به لیست مرجع اضافه شود، پس از بررسی ثبت نهایی را انجام دهید.",
+        severity: "error",
+        suggestion:
+          currentMode.mode === "full"
+            ? `ابتدا از تب «${title}» همین صفحه، قالب همان بخش را خروجی بگیرید و این مقدار را از طریق ورود اکسل همان تب به سیستم اضافه کنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.`
+            : `این مقدار باید قبل از import این بخش، از تب مربوط به «${title}» در سیستم ثبت شده باشد.`,
         value,
       });
     });
@@ -297,12 +282,7 @@ function zodIssueToPersian(field: string, label: string, projectLabel: string) {
   return `${label} برای پروژه «${projectLabel}» خالی است.`;
 }
 
-function validateProjectRequiredFields(
-  issues: AdminImportIssue[],
-  project: ProjectRecord,
-  index: number,
-  beforeData: DashboardData,
-) {
+function validateProjectRequiredFields(issues: AdminImportIssue[], project: ProjectRecord, index: number) {
   const label = project.name || project.id || `ردیف ${index + 1}`;
   const result = ProjectImportSchema.safeParse({
     client: normalizedText(project.client),
@@ -338,7 +318,7 @@ function validateProjectRequiredFields(
         projectName: project.name,
         section: "projects",
         severity: "error",
-        suggestion: field === "id" ? `کد پیشنهادی: ${suggestProjectId(beforeData)}` : `${fieldLabel} را در تب پروژه‌ها تکمیل کنید.`,
+        suggestion: `${fieldLabel} را در اکسل همین تب تکمیل کنید. اگر مقدار هنوز در سیستم نیست، ابتدا از تب مربوطه آن را اضافه کنید.`,
         value: normalizedText((project as any)[field]),
       });
     });
@@ -352,7 +332,7 @@ function validateProjectRequiredFields(
       projectName: project.name,
       section: "projects",
       severity: "error",
-      suggestion: "برای قرارداد ارزی یا ریالی، ارزی باید نوع ارز انتخاب شود.",
+      suggestion: "برای قرارداد ارزی یا ریالی، ارزی باید نوع ارز از مقادیر مجاز سیستم انتخاب شود.",
     });
   }
 }
@@ -360,55 +340,31 @@ function validateProjectRequiredFields(
 function validateProjectReferences(
   issues: AdminImportIssue[],
   project: ProjectRecord,
-  beforeData: DashboardData,
   reference: ImportedReferenceOptions,
 ) {
   const label = project.name || project.id || "پروژه بدون نام";
-  const referenceChecks: Array<[keyof ProjectRecord, string, string[]]> = [
-    ["status", "وضعیت پروژه", reference.statuses],
-    ["clientType", "نوع کارفرما", reference.clientTypes],
-    ["client", "کارفرما", reference.clients],
-    ["manager", "مدیر پروژه", reference.managers],
-    ["costCenterCode", "کد مرکز هزینه", reference.costCenters],
+  const referenceChecks: Array<[keyof ProjectRecord, string, string[], string]> = [
+    ["status", "وضعیت پروژه", reference.statuses, "وضعیت‌ها"],
+    ["clientType", "نوع کارفرما", reference.clientTypes, "نوع کارفرما"],
+    ["client", "کارفرما", reference.clients, "کارفرماها"],
+    ["manager", "مدیر پروژه", reference.managers, "مدیران پروژه"],
+    ["costCenterCode", "کد مرکز هزینه", reference.costCenters, "مراکز هزینه"],
   ];
 
-  referenceChecks.forEach(([field, title, options]) => {
+  referenceChecks.forEach(([field, title, options, tabTitle]) => {
     const value = normalizedText(project[field]);
     if (!value || options.includes(value)) return;
     pushIssue(issues, {
       field,
-      message: `${title} «${value}» برای پروژه «${label}» در لیست مرجع وجود ندارد.`,
+      message: `${title} «${value}» برای پروژه «${label}» در سیستم ثبت نشده است.`,
       projectId: project.id,
       projectName: project.name,
       section: "projects",
       severity: "error",
-      suggestion: nearestOption(value, options)
-        ? `مقدار پیشنهادی: ${nearestOption(value, options)}`
-        : `ابتدا ${title} را در شیت مرجع اضافه کنید یا مقدار پروژه را اصلاح کنید.`,
+      suggestion: `ابتدا این مقدار را از تب «${tabTitle}» همین صفحه و از طریق ورود اکسل همان تب به سیستم اضافه کنید، سپس فایل پروژه‌ها یا اطلاعات کامل را import کنید.`,
       value,
     });
   });
-
-  const expectedClientType = reference.clientTypeMap[project.client];
-  if (
-    !projectHasBlockingFieldIssue(issues, project) &&
-    !isUnchangedExistingProject(beforeData, project) &&
-    project.client &&
-    project.clientType &&
-    expectedClientType &&
-    project.clientType !== expectedClientType
-  ) {
-    pushIssue(issues, {
-      field: "client",
-      message: `کارفرمای پروژه «${label}» با نوع کارفرمای انتخاب‌شده هم‌خوان نیست.`,
-      projectId: project.id,
-      projectName: project.name,
-      section: "projects",
-      severity: "warning",
-      suggestion: `نوع ثبت‌شده برای این کارفرما در شیت کارفرماها «${expectedClientType}» است. کارفرما را تغییر دهید یا نوع کارفرما را مطابق شیت کارفرماها اصلاح کنید.`,
-      value: project.client,
-    });
-  }
 }
 
 function validateProjectEnumsAndTypes(issues: AdminImportIssue[], project: ProjectRecord) {
@@ -422,7 +378,7 @@ function validateProjectEnumsAndTypes(issues: AdminImportIssue[], project: Proje
       projectName: project.name,
       section: "projects",
       severity: "error",
-      suggestion: `یکی از این مقادیر را انتخاب کنید: ${CONTRACT_TYPES.join("، ")}`,
+      suggestion: `نوع مالی قرارداد باید یکی از این مقادیر مجاز باشد: ${CONTRACT_TYPES.join("، ")}`,
       value: project.contractFinancialType,
     });
   }
@@ -435,7 +391,7 @@ function validateProjectEnumsAndTypes(issues: AdminImportIssue[], project: Proje
       projectName: project.name,
       section: "projects",
       severity: "error",
-      suggestion: `یکی از این مقادیر را انتخاب کنید: ${CURRENCY_TYPES.join("، ")}`,
+      suggestion: `نوع ارز باید یکی از این مقادیر مجاز باشد: ${CURRENCY_TYPES.join("، ")}`,
       value: project.currencyType,
     });
   }
@@ -486,29 +442,51 @@ function validateProjectNumericFields(issues: AdminImportIssue[], project: Proje
   });
 }
 
+function validateProjectAdditions(
+  issues: AdminImportIssue[],
+  beforeData: DashboardData,
+  afterData: DashboardData,
+  currentMode: ImportMode,
+) {
+  const beforeIds = new Set(beforeData.projects.map((project) => project.id).filter(Boolean));
+  afterData.projects.forEach((project) => {
+    const isNew = project.id ? !beforeIds.has(project.id) : Boolean(project.name);
+    if (!isNew) return;
+    if (currentMode.mode === "section" && currentMode.section === "projects") return;
+
+    pushIssue(issues, {
+      field: "id",
+      message: `پروژه جدید «${project.name || project.id || "بدون نام"}» از طریق این import مجاز نیست.`,
+      projectId: project.id,
+      projectName: project.name,
+      section: "projects",
+      severity: "error",
+      suggestion: "برای افزودن پروژه جدید، ابتدا از تب «پروژه‌ها و تخصیص‌ها» قالب همان بخش را خروجی بگیرید و پروژه را از طریق ورود اکسل همان تب یا فرم همان تب به سیستم اضافه کنید؛ سپس import اطلاعات کامل را انجام دهید.",
+      value: project.id,
+    });
+  });
+}
+
 export function reviewAdminImport(beforeData: DashboardData, afterData: DashboardData): AdminImportReview {
   const allIssues: AdminImportIssue[] = [];
+  const currentMode = importMode(afterData);
   const importedReferences = explicitReferences(afterData);
   const beforeReferences = explicitReferences(beforeData);
-  const clientTypes = importedReferences.clientTypes;
-  const clients = importedReferences.clients;
-  const statuses = importedReferences.statuses;
-  const managers = importedReferences.managers;
-  const costCenters = importedReferences.costCenters;
+  const projectReference = currentMode.mode === "full" || currentMode.section === "projects" ? beforeReferences : importedReferences;
 
-  validateUniqueRequiredList(allIssues, "clientTypes", "نوع کارفرما", clientTypes);
-  validateUniqueRequiredList(allIssues, "clients", "کارفرما", clients);
-  validateUniqueRequiredList(allIssues, "statuses", "وضعیت پروژه", statuses);
-  validateUniqueRequiredList(allIssues, "managers", "مدیر پروژه", managers);
-  validateUniqueRequiredList(allIssues, "costCenters", "کد مرکز هزینه", costCenters);
+  validateUniqueRequiredList(allIssues, "clientTypes", "نوع کارفرما", importedReferences.clientTypes);
+  validateUniqueRequiredList(allIssues, "clients", "کارفرما", importedReferences.clients);
+  validateUniqueRequiredList(allIssues, "statuses", "وضعیت پروژه", importedReferences.statuses);
+  validateUniqueRequiredList(allIssues, "managers", "مدیر پروژه", importedReferences.managers);
+  validateUniqueRequiredList(allIssues, "costCenters", "کد مرکز هزینه", importedReferences.costCenters);
 
-  warnNewReferenceValues(allIssues, "clients", "کارفرما", beforeReferences.clients, clients);
-  warnNewReferenceValues(allIssues, "clientTypes", "نوع کارفرما", beforeReferences.clientTypes, clientTypes);
-  warnNewReferenceValues(allIssues, "statuses", "وضعیت پروژه", beforeReferences.statuses, statuses);
-  warnNewReferenceValues(allIssues, "managers", "مدیر پروژه", beforeReferences.managers, managers);
-  warnNewReferenceValues(allIssues, "costCenters", "کد مرکز هزینه", beforeReferences.costCenters, costCenters);
+  blockUnexpectedAdditions(allIssues, "clients", "کارفرماها", beforeReferences.clients, importedReferences.clients, currentMode);
+  blockUnexpectedAdditions(allIssues, "clientTypes", "نوع کارفرما", beforeReferences.clientTypes, importedReferences.clientTypes, currentMode);
+  blockUnexpectedAdditions(allIssues, "statuses", "وضعیت‌ها", beforeReferences.statuses, importedReferences.statuses, currentMode);
+  blockUnexpectedAdditions(allIssues, "managers", "مدیران پروژه", beforeReferences.managers, importedReferences.managers, currentMode);
+  blockUnexpectedAdditions(allIssues, "costCenters", "مراکز هزینه", beforeReferences.costCenters, importedReferences.costCenters, currentMode);
 
-  clients.forEach((client) => {
+  importedReferences.clients.forEach((client) => {
     const type = importedReferences.clientTypeMap[client];
     if (!type) {
       pushIssue(allIssues, {
@@ -516,33 +494,33 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
         message: `نوع کارفرما برای «${client}» مشخص نشده است.`,
         section: "clients",
         severity: "error",
-        suggestion: "در تب کارفرماها، نوع کارفرما را از لیست انتخاب کنید.",
+        suggestion: "نوع کارفرمای هر کارفرما باید از قبل در تب «کارفرماها» مشخص شده باشد. فایل همین تب را اصلاح و دوباره import کنید.",
         value: client,
       });
       return;
     }
 
-    if (!clientTypes.includes(type)) {
+    if (!beforeReferences.clientTypes.includes(type) && !(currentMode.mode === "section" && currentMode.section === "clientTypes")) {
       pushIssue(allIssues, {
         field: "clientType",
-        message: `نوع کارفرمای «${type}» برای کارفرمای «${client}» در لیست نوع کارفرما وجود ندارد.`,
+        message: `نوع کارفرمای «${type}» برای کارفرمای «${client}» هنوز در سیستم ثبت نشده است.`,
         section: "clients",
         severity: "error",
-        suggestion: nearestOption(type, clientTypes)
-          ? `مقدار پیشنهادی: ${nearestOption(type, clientTypes)}`
-          : "این نوع کارفرما را به شیت نوع کارفرما اضافه کنید یا مقدار را اصلاح کنید.",
+        suggestion: "ابتدا نوع کارفرما را از تب «نوع کارفرما» اضافه کنید، سپس کارفرماها یا اطلاعات کامل را import کنید.",
         value: client,
       });
     }
   });
+
+  validateProjectAdditions(allIssues, beforeData, afterData, currentMode);
 
   const projectIds = new Map<string, number>();
   afterData.projects.forEach((project, index) => {
     const id = normalizedText(project.id);
     if (id) projectIds.set(id, (projectIds.get(id) ?? 0) + 1);
 
-    validateProjectRequiredFields(allIssues, project, index, beforeData);
-    validateProjectReferences(allIssues, project, beforeData, importedReferences);
+    validateProjectRequiredFields(allIssues, project, index);
+    validateProjectReferences(allIssues, project, projectReference);
     validateProjectEnumsAndTypes(allIssues, project);
     validateProjectNumericFields(allIssues, project);
   });
@@ -554,7 +532,7 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
         message: `کد پروژه «${id}» ${count} بار تکرار شده است.`,
         section: "projects",
         severity: "error",
-        suggestion: "کد پروژه باید یکتا باشد.",
+        suggestion: "کد پروژه باید یکتا باشد. اگر پروژه جدید است، آن را فقط از تب «پروژه‌ها و تخصیص‌ها» اضافه کنید.",
         value: id,
       });
     }
@@ -562,11 +540,11 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
 
   const summary = [
     projectSummary(beforeData, afterData),
-    diffList("کارفرماها", beforeReferences.clients, clients),
-    diffList("نوع کارفرما", beforeReferences.clientTypes, clientTypes),
-    diffList("وضعیت‌های پروژه", beforeReferences.statuses, statuses),
-    diffList("مدیران پروژه", beforeReferences.managers, managers),
-    diffList("مراکز هزینه", beforeReferences.costCenters, costCenters),
+    diffList("کارفرماها", beforeReferences.clients, importedReferences.clients),
+    diffList("نوع کارفرما", beforeReferences.clientTypes, importedReferences.clientTypes),
+    diffList("وضعیت‌های پروژه", beforeReferences.statuses, importedReferences.statuses),
+    diffList("مدیران پروژه", beforeReferences.managers, importedReferences.managers),
+    diffList("مراکز هزینه", beforeReferences.costCenters, importedReferences.costCenters),
   ].filter((item) => item.added.length || item.changed.length || item.removed.length);
 
   const errors = allIssues.filter((issue) => issue.severity === "error");
