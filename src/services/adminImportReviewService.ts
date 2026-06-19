@@ -64,6 +64,17 @@ function normalizedText(value: unknown) {
   return String(value ?? "").trim();
 }
 
+function isBlank(value: unknown) {
+  return value === null || value === undefined || normalizedText(value) === "";
+}
+
+function isNumericLike(value: unknown) {
+  if (isBlank(value)) return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  const text = normalizedText(value).replace(/,/g, "");
+  return text !== "" && Number.isFinite(Number(text));
+}
+
 function projectMasterSignature(project: ProjectRecord) {
   return JSON.stringify(
     Object.fromEntries(
@@ -384,6 +395,31 @@ function validateProjectEnumsAndTypes(issues: AdminImportIssue[], project: Proje
   });
 }
 
+function validateProjectNumericFields(issues: AdminImportIssue[], project: ProjectRecord) {
+  const label = project.name || project.id || "پروژه بدون نام";
+  const numericChecks: Array<[string, unknown]> = [["پیشرفت کل", project.dashboard.progress.percent]];
+
+  project.dashboard.sCurveChart.datasets.forEach((dataset) => {
+    dataset.data.forEach((value, index) => {
+      numericChecks.push([`S-Curve - ${dataset.label} - ${project.dashboard.sCurveChart.labels[index] ?? index + 1}`, value]);
+    });
+  });
+
+  numericChecks.forEach(([field, value]) => {
+    if (isNumericLike(value)) return;
+    pushIssue(issues, {
+      field,
+      message: `${field} برای پروژه «${label}» باید عددی باشد.`,
+      projectId: project.id,
+      projectName: project.name,
+      section: "projects",
+      severity: "error",
+      suggestion: "مقدار را به عدد معتبر تبدیل کنید یا سلول را خالی بگذارید.",
+      value: normalizedText(value),
+    });
+  });
+}
+
 export function reviewAdminImport(beforeData: DashboardData, afterData: DashboardData): AdminImportReview {
   const allIssues: AdminImportIssue[] = [];
   const clientTypes = getFilterOptions(afterData, "clientType");
@@ -447,6 +483,7 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
       statuses,
     });
     validateProjectEnumsAndTypes(allIssues, project);
+    validateProjectNumericFields(allIssues, project);
   });
 
   [...projectIds.entries()].forEach(([id, count]) => {
