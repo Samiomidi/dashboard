@@ -112,6 +112,7 @@ function ImportProjectFixBox({
   const costCenterOptions = data.filters.costCenterCodes ?? [];
   const originalIds = new Set(originalData.projects.map((item) => item.id).filter(Boolean));
   const isNewProject = !project.id || !originalIds.has(project.id);
+  const needsCurrencyType = project.contractFinancialType === "ارزی" || project.contractFinancialType === "ریالی، ارزی";
 
   if (!isNewProject && !errors.length) return null;
 
@@ -148,7 +149,9 @@ function ImportProjectFixBox({
         <SelectField label="مدیر پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "manager", value)} options={managerOptions} value={project.manager ?? ""} />
         <SelectField label="کد مرکز هزینه" onChange={(value) => onProjectFieldChange(projectIndex, "costCenterCode", value)} options={costCenterOptions} value={project.costCenterCode ?? ""} />
         <SelectField label="نوع مالی قرارداد" onChange={(value) => onProjectFieldChange(projectIndex, "contractFinancialType", value)} options={CONTRACT_TYPES} value={project.contractFinancialType ?? ""} />
-        <SelectField label="نوع ارز" onChange={(value) => onProjectFieldChange(projectIndex, "currencyType", value)} options={CURRENCY_TYPES} value={project.currencyType ?? ""} />
+        {needsCurrencyType ? (
+          <SelectField label="نوع ارز" onChange={(value) => onProjectFieldChange(projectIndex, "currencyType", value)} options={CURRENCY_TYPES} value={project.currencyType ?? ""} />
+        ) : null}
       </div>
     </div>
   );
