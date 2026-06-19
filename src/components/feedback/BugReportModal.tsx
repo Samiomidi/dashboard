@@ -56,13 +56,13 @@ export function BugReportModal({
       setAttachments((current) => [...current, ...nextAttachments]);
       setError("");
     } catch {
-      setError("فایل ضمیمه خوانده نشد. دوباره تلاش کن.");
+      setError("فایل ضمیمه خوانده نشد. لطفاً دوباره تلاش کنید.");
     }
   }
 
   async function handleSubmit() {
     if (!message.trim()) {
-      setError("لطفا توضیح باگ یا پیشنهاد را بنویس.");
+      setError("لطفاً توضیح باگ یا پیشنهاد را وارد کنید.");
       return;
     }
 
@@ -78,7 +78,7 @@ export function BugReportModal({
       setAttachments([]);
       onClose();
     } catch {
-      setError("ثبت گزارش انجام نشد. دوباره تلاش کن.");
+      setError("ثبت گزارش انجام نشد. لطفاً دوباره تلاش کنید.");
     } finally {
       setIsSubmitting(false);
     }
@@ -115,8 +115,8 @@ export function BugReportModal({
                 {title}
               </h2>
               <p className="mt-1 text-sm leading-7 text-slate-500 dark:text-slate-400">
-                اسکرین‌شات همین بخش ثبت شده. مشکل را واضح بنویس تا بعدا در پنل
-                ادمین بررسی شود.
+                اسکرین‌شات همین بخش ثبت شده است. لطفاً موضوع را به‌صورت شفاف
+                توضیح دهید تا در پنل ادمین بررسی شود.
               </p>
             </div>
           </div>
@@ -179,7 +179,7 @@ export function BugReportModal({
                 <textarea
                   className="min-h-32 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100 dark:placeholder:text-slate-500"
                   onChange={(event) => setMessage(event.target.value)}
-                  placeholder="مثلا بگو دقیقا چه چیزی اشتباه دیده می‌شود، چه رفتاری انتظار داشتی، و اگر لازم است چطور می‌شود آن را تکرار کرد."
+                  placeholder="لطفاً توضیح دهید دقیقاً چه موردی نادرست نمایش داده می‌شود، رفتار مورد انتظار چیست و در صورت نیاز، مراحل تکرار مشکل را وارد کنید."
                   value={message}
                 />
               </label>
@@ -211,7 +211,9 @@ export function BugReportModal({
                           className="shrink-0 text-rose-500 transition hover:text-rose-600"
                           onClick={() =>
                             setAttachments((current) =>
-                              current.filter((item) => item.id !== attachment.id),
+                              current.filter(
+                                (item) => item.id !== attachment.id,
+                              ),
                             )
                           }
                           type="button"

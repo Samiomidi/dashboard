@@ -83,13 +83,17 @@ export default function ReportingScreen({
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const calculatedDraft = useMemo(() => deriveProject(draft), [deriveProject, draft]);
+  const calculatedDraft = useMemo(
+    () => deriveProject(draft),
+    [deriveProject, draft],
+  );
   const reportingValidation = useMemo(
     () => validateReportingProject(draft),
     [draft],
   );
   const savedProjectForDraft =
-    data.projects.find((project) => project.id === draft.id) ?? data.projects[0];
+    data.projects.find((project) => project.id === draft.id) ??
+    data.projects[0];
   const hasUnsavedChanges =
     JSON.stringify(draft) !== JSON.stringify(clone(savedProjectForDraft));
 
@@ -120,7 +124,8 @@ export default function ReportingScreen({
 
   function resetDraftToSavedProject() {
     const savedProject =
-      data.projects.find((project) => project.id === draft.id) ?? data.projects[0];
+      data.projects.find((project) => project.id === draft.id) ??
+      data.projects[0];
     setDraft(clone(savedProject));
     setIsGeneralEditing(false);
     setMessage("");
@@ -132,7 +137,8 @@ export default function ReportingScreen({
 
   function selectProject(projectId: string) {
     const nextProject = clone(
-      data.projects.find((project) => project.id === projectId) ?? data.projects[0],
+      data.projects.find((project) => project.id === projectId) ??
+        data.projects[0],
     );
     setDraft(nextProject);
     setMessage("");
@@ -150,10 +156,10 @@ export default function ReportingScreen({
     openConfirm({
       confirmLabel: "تغییر پروژه",
       description:
-        "اگر پروژه را عوض کنی، تغییرات ذخیره‌نشده پروژه فعلی از بین می‌رود و اطلاعات پروژه جدید باز می‌شود.",
+        "در صورت تغییر پروژه، تغییرات ذخیره‌نشده پروژه فعلی از بین می‌رود و اطلاعات پروژه جدید نمایش داده می‌شود.",
       isDanger: true,
       onConfirm: () => selectProject(projectId),
-      title: "از تغییر پروژه مطمئنی؟",
+      title: "آیا از تغییر پروژه اطمینان دارید؟",
     });
   }
 
@@ -168,13 +174,13 @@ export default function ReportingScreen({
     openConfirm({
       confirmLabel: "تغییر تب",
       description:
-        "اگر تب را عوض کنی، تغییرات ذخیره‌نشده این پروژه از بین می‌رود و تب جدید با آخرین اطلاعات ثبت‌شده باز می‌شود.",
+        "در صورت تغییر تب، تغییرات ذخیره‌نشده این پروژه از بین می‌رود و تب جدید با آخرین اطلاعات ثبت‌شده نمایش داده می‌شود.",
       isDanger: true,
       onConfirm: () => {
         resetDraftToSavedProject();
         setProjectTab(nextTab);
       },
-      title: "از تغییر تب مطمئنی؟",
+      title: "آیا از تغییر تب اطمینان دارید؟",
     });
   }
 
@@ -187,10 +193,10 @@ export default function ReportingScreen({
     openConfirm({
       confirmLabel: "خروج از صفحه",
       description:
-        "اگر از این صفحه خارج شوی، تغییرات ذخیره‌نشده از بین می‌رود و به خانه برمی‌گردی.",
+        "در صورت خروج از این صفحه، تغییرات ذخیره‌نشده از بین می‌رود و صفحه اصلی نمایش داده می‌شود.",
       isDanger: true,
       onConfirm: onBackHome,
-      title: "از خروج از صفحه مطمئنی؟",
+      title: "آیا از خروج از صفحه اطمینان دارید؟",
     });
   }
 
@@ -198,7 +204,7 @@ export default function ReportingScreen({
     if (reportingValidation.isValid) return true;
 
     setMessage(
-      "بعضی فیلدها هنوز خطا دارند. پیام قرمز کنار هر فیلد را ببین و همان مورد را اصلاح کن.",
+      "برخی فیلدها هنوز دارای خطا هستند. لطفاً پیام قرمز کنار هر فیلد را بررسی و مورد مربوطه را اصلاح کنید.",
     );
     return false;
   }
@@ -289,7 +295,9 @@ export default function ReportingScreen({
                     <div className="flex flex-wrap gap-2">
                       <button
                         className="h-10 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-black text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-                        onClick={() => downloadTabExcel(calculatedDraft, projectTab)}
+                        onClick={() =>
+                          downloadTabExcel(calculatedDraft, projectTab)
+                        }
                         type="button"
                       >
                         خروجی اکسل همین تب
@@ -325,11 +333,20 @@ export default function ReportingScreen({
                 )}
 
                 {projectTab === "general" && (
-                  <ReportableSection area="reporting" onOpenBugReport={onOpenBugReport} projectId={draft.id} projectName={draft.name} sectionId="reporting-general" sectionTitle="اطلاعات کلی پروژه">
+                  <ReportableSection
+                    area="reporting"
+                    onOpenBugReport={onOpenBugReport}
+                    projectId={draft.id}
+                    projectName={draft.name}
+                    sectionId="reporting-general"
+                    sectionTitle="اطلاعات کلی پروژه"
+                  >
                     <ProjectGeneralForm
                       clientOptions={getFilterOptions(data, "client")}
                       clientTypeMap={data.filters.clientTypesByClient ?? {}}
-                      contractFinancialType={draft.contractFinancialType ?? "ریالی"}
+                      contractFinancialType={
+                        draft.contractFinancialType ?? "ریالی"
+                      }
                       currencyType={draft.currencyType ?? ""}
                       draft={draft}
                       errors={reportingValidation.general}
@@ -338,7 +355,7 @@ export default function ReportingScreen({
                         openConfirm({
                           confirmLabel: "لغو تغییرات",
                           description:
-                            "اگر لغو را تایید کنی، تغییرات ذخیره‌نشده این بخش از بین می‌رود و اطلاعات به آخرین نسخه ثبت‌شده برمی‌گردد.",
+                            "در صورت تأیید لغو، تغییرات ذخیره‌نشده این بخش از بین می‌رود و اطلاعات به آخرین نسخه ثبت‌شده بازگردانده می‌شود.",
                           isDanger: true,
                           onConfirm: resetDraftToSavedProject,
                           title: "لغو و بازگشت به اطلاعات ثبت‌شده؟",
@@ -350,7 +367,7 @@ export default function ReportingScreen({
                         openConfirm({
                           confirmLabel: "ثبت اطلاعات",
                           description:
-                            "اطلاعات کلی پروژه پس از تایید ذخیره می‌شود و بعدا از همین بخش قابل مشاهده خواهد بود.",
+                            "اطلاعات کلی پروژه پس از تأیید ذخیره می‌شود و در ادامه از همین بخش قابل مشاهده خواهد بود.",
                           onConfirm: saveGeneralInfo,
                           title: "اطلاعات کلی پروژه ذخیره شود؟",
                         });
@@ -362,7 +379,14 @@ export default function ReportingScreen({
                 )}
 
                 {projectTab === "progress" && (
-                  <ReportableSection area="reporting" onOpenBugReport={onOpenBugReport} projectId={draft.id} projectName={draft.name} sectionId="reporting-progress" sectionTitle="اطلاعات پیشرفتی پروژه">
+                  <ReportableSection
+                    area="reporting"
+                    onOpenBugReport={onOpenBugReport}
+                    projectId={draft.id}
+                    projectName={draft.name}
+                    sectionId="reporting-progress"
+                    sectionTitle="اطلاعات پیشرفتی پروژه"
+                  >
                     <ProgressProjectForm
                       calculatedDraft={calculatedDraft}
                       draft={draft}
@@ -373,7 +397,14 @@ export default function ReportingScreen({
                 )}
 
                 {projectTab === "financial" && (
-                  <ReportableSection area="reporting" onOpenBugReport={onOpenBugReport} projectId={draft.id} projectName={draft.name} sectionId="reporting-financial" sectionTitle="اطلاعات مالی پروژه">
+                  <ReportableSection
+                    area="reporting"
+                    onOpenBugReport={onOpenBugReport}
+                    projectId={draft.id}
+                    projectName={draft.name}
+                    sectionId="reporting-financial"
+                    sectionTitle="اطلاعات مالی پروژه"
+                  >
                     <FinancialProjectForm
                       draft={draft}
                       patchDraft={patchDraft}
@@ -390,10 +421,10 @@ export default function ReportingScreen({
                         openConfirm({
                           confirmLabel: "لغو تغییرات",
                           description:
-                            "اگر این فرم را لغو کنی، تمام تغییرات ذخیره‌نشده تب فعلی پاک می‌شود و اطلاعات به آخرین نسخه ثبت‌شده برمی‌گردد.",
+                            "در صورت لغو این فرم، تمام تغییرات ذخیره‌نشده تب فعلی حذف می‌شود و اطلاعات به آخرین نسخه ثبت‌شده بازگردانده می‌شود.",
                           isDanger: true,
                           onConfirm: resetDraftToSavedProject,
-                          title: "از لغو تغییرات این تب مطمئنی؟",
+                          title: "آیا از لغو تغییرات این تب اطمینان دارید؟",
                         })
                       }
                       type="button"
@@ -407,7 +438,7 @@ export default function ReportingScreen({
                         openConfirm({
                           confirmLabel: "ثبت موقت و نمایش داشبورد",
                           description:
-                            "اطلاعات این تب به صورت موقت ذخیره می‌شود و نتیجه آن را بلافاصله در داشبورد می‌بینی.",
+                            "اطلاعات این تب به‌صورت موقت ذخیره می‌شود و نتیجه آن بلافاصله در داشبورد نمایش داده خواهد شد.",
                           onConfirm: () => onTemporaryPreview(calculatedDraft),
                           title: "ثبت موقت انجام شود؟",
                         });
@@ -506,7 +537,9 @@ function ProjectSelect({
         <span className="min-w-0 truncate">
           {selectedProject?.name} - {selectedProject?.id}
         </span>
-        <span className={`shrink-0 text-slate-500 transition dark:text-slate-400 ${isOpen ? "rotate-180" : ""}`}>
+        <span
+          className={`shrink-0 text-slate-500 transition dark:text-slate-400 ${isOpen ? "rotate-180" : ""}`}
+        >
           ▾
         </span>
       </button>

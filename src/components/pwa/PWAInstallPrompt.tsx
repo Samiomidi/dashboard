@@ -68,7 +68,10 @@ export function PWAInstallPrompt() {
 
     return () => {
       window.clearTimeout(timerId);
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener(
+        "beforeinstallprompt",
+        handleBeforeInstallPrompt,
+      );
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
   }, [shouldShowInstallPrompt]);
@@ -125,20 +128,22 @@ export function PWAInstallPrompt() {
         <div className="space-y-4 px-5 py-5 text-slate-700 dark:text-slate-200">
           <div className="grid gap-2 text-xs font-bold leading-6">
             <div className="rounded-2xl bg-slate-50 px-3 py-2 dark:bg-[#132136]">
-              بدون باز کردن مرورگر، مستقیم وارد داشبورد مدیریتی توربوتک شو.
+              بدون نیاز به باز کردن مرورگر، مستقیماً وارد داشبورد مدیریتی
+              توربوتک شوید.
             </div>
             <div className="rounded-2xl bg-slate-50 px-3 py-2 dark:bg-[#132136]">
-              نصب سبک است و با آیکون توربین Turbotec روی صفحه اصلی یا دسکتاپ قرار می‌گیرد.
+              نصب سبک است و با آیکون توربین Turbotec روی صفحه اصلی یا دسکتاپ
+              قرار می‌گیرد.
             </div>
           </div>
 
           {showManualInstallHelp && !deferredPrompt ? (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-3 text-xs font-bold leading-6 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
-              اگر دکمه نصب خودکار باز نشد، از منوی مرورگر گزینه
+              در صورت نمایش ندادن دکمه نصب خودکار، از منوی مرورگر گزینه
               <span className="font-black"> Add to Home screen </span>
               یا
               <span className="font-black"> Install app </span>
-              را انتخاب کن.
+              را انتخاب کنید.
             </div>
           ) : null}
 
