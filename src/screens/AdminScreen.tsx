@@ -6,7 +6,7 @@ import { Header } from "../components/layout/Header";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
 import type { AdminImportReview } from "../services/adminImportReviewService";
 import type { PendingBugReportDraft } from "../services/bugReportService";
-import type { DashboardData, ProjectRecord } from "../types/dashboard";
+import type { DashboardData } from "../types/dashboard";
 import {
   BugReportsAdminSection,
   ClientsAdminSection,
@@ -14,7 +14,7 @@ import {
   SimpleOptionsAdminSection,
 } from "./AdminScreenSections";
 
-type ImportProjectEditableField = keyof ProjectRecord | "startDate" | "finishDate";
+type ImportProjectEditableField = string;
 
 interface ConfirmState {
   cancelLabel?: string;
@@ -249,6 +249,22 @@ export default function AdminScreen({
 
     if (field === "finishDate") {
       project.dashboard.projectInfo[3][1] = value;
+      return next;
+    }
+
+    if (field === "progressPercent") {
+      project.dashboard.progress.percent = value as any;
+      return next;
+    }
+
+    if (field.startsWith("sCurve:")) {
+      const [, datasetIndexText, pointIndexText] = field.split(":");
+      const datasetIndex = Number(datasetIndexText);
+      const pointIndex = Number(pointIndexText);
+      const dataset = project.dashboard.sCurveChart.datasets[datasetIndex];
+      if (dataset && Number.isInteger(pointIndex)) {
+        dataset.data[pointIndex] = value as any;
+      }
       return next;
     }
 
