@@ -1,5 +1,5 @@
 import { initialDashboardData } from "../../data/dashboardData";
-import type { DashboardData } from "../../types/dashboard";
+import type { DashboardData, ProjectRecord } from "../../types/dashboard";
 import { clone, uniqueValues } from "../../utils/common";
 import { getFilterOptions, normalizeAdminData, setFilterOptions } from "../dashboardDataService";
 import {
@@ -89,6 +89,26 @@ function sectionRows(data: DashboardData, section: string) {
   )[section] ?? [];
 }
 
+function sameProject(left: ProjectRecord, right: ProjectRecord) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function applyProjectRowsWithoutTouchingUnchanged(data: DashboardData, rows: Record<string, any>[]) {
+  const template = data.projects[0] ?? initialDashboardData.projects[0];
+  const byId = new Map(data.projects.map((project) => [project.id, project]));
+
+  return rows.map((row) => {
+    const existing = byId.get(String(row.id ?? "").trim());
+    const imported = applyProjectRow(row, existing ?? template, existing);
+
+    if (existing && sameProject(existing, imported)) {
+      return existing;
+    }
+
+    return imported;
+  });
+}
+
 function applyClientRows(next: DashboardData, rows: Record<string, any>[]) {
   const clientTypeMap = { ...(next.filters.clientTypesByClient ?? {}) };
 
@@ -173,8 +193,7 @@ export async function importSectionExcel(file: File, section: string, data: Dash
   if (section === "costCenters") next.filters.costCenterCodes = uniqueValues(rows.map((row) => row.value));
 
   if (section === "projects") {
-    const byId = new Map(next.projects.map((project) => [project.id, project]));
-    next.projects = rows.map((row) => applyProjectRow(row, template, byId.get(row.id)));
+    next.projects = applyProjectRowsWithoutTouchingUnchanged(next, rows);
   }
 
   return normalizeAdminData(next);
@@ -222,8 +241,7 @@ export async function importAdminExcel(file: File, data: DashboardData) {
   );
 
   if (projects.length) {
-    const byId = new Map(next.projects.map((project) => [project.id, project]));
-    next.projects = projects.map((row) => applyProjectRow(row, template, byId.get(row.id)));
+    next.projects = applyProjectRowsWithoutTouchingUnchanged(next, projects);
   }
 
   return normalizeAdminData(next);
