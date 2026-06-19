@@ -36,6 +36,17 @@ export interface AdminImportReview {
 const CONTRACT_TYPES = ["ریالی", "ارزی", "ریالی، ارزی"] as const;
 const CURRENCY_TYPES = ["دلار", "یورو", "پوند", "یوان", "درهم"] as const;
 const PERSIAN_DATE_PATTERN = /^\d{4}\/\d{2}\/\d{2}$/;
+const PROJECT_MASTER_FIELDS = [
+  "id",
+  "name",
+  "status",
+  "clientType",
+  "client",
+  "manager",
+  "costCenterCode",
+  "contractFinancialType",
+  "currencyType",
+] as const;
 
 const RequiredText = z.string().trim().min(1);
 const ProjectImportSchema = z.object({
@@ -52,6 +63,14 @@ const ProjectImportSchema = z.object({
 
 function normalizedText(value: unknown) {
   return String(value ?? "").trim();
+}
+
+function projectMasterSignature(project: ProjectRecord) {
+  return JSON.stringify(
+    Object.fromEntries(
+      PROJECT_MASTER_FIELDS.map((field) => [field, normalizedText((project as any)[field])]),
+    ),
+  );
 }
 
 function toSet(values: string[]) {
@@ -112,8 +131,9 @@ function projectSummary(beforeData: DashboardData, afterData: DashboardData) {
     .map((project) => `${project.name || "بدون نام"} (${project.id})`);
   const changed = afterData.projects
     .filter((project) => {
+      if (!project.id) return false;
       const beforeProject = beforeById.get(project.id);
-      return beforeProject && JSON.stringify(beforeProject) !== JSON.stringify(project);
+      return beforeProject && projectMasterSignature(beforeProject) !== projectMasterSignature(project);
     })
     .map((project) => `${project.name || "بدون نام"} (${project.id})`);
   const newWithoutCode = afterData.projects
