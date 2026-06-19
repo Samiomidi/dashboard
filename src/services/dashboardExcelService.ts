@@ -1,5 +1,4 @@
 import ExcelJS from "exceljs";
-import * as XLSX from "xlsx";
 import { initialDashboardData } from "../data/dashboardData";
 import type { DashboardData, PairRow, ProjectRecord } from "../types/dashboard";
 import { clone, uniqueValues } from "../utils/common";
@@ -13,14 +12,52 @@ import {
 } from "./dashboardDataService";
 
 type SheetRow = Record<string, any>;
+type AdminTab = "clients" | "clientTypes" | "statuses" | "managers" | "costCenters" | "projects";
 
-const SHEETS = {
-  projects: "پروژه‌ها و تخصیص‌ها",
-  clients: "کارفرماها",
-  clientTypes: "نوع کارفرما",
-  statuses: "وضعیت‌های کلان",
-  managers: "مدیران پروژه",
-  costCenters: "مراکز هزینه",
+function fa(value: string) {
+  return new TextDecoder().decode(
+    Uint8Array.from(atob(value), (char) => char.charCodeAt(0)),
+  );
+}
+
+const T = {
+  projects: fa("2b7YsdmI2pjZh+KAjNmH2Kcg2Ygg2KrYrti124zYteKAjNmH2Kc="),
+  clients: fa("2qnYp9ix2YHYsdmF2KfZh9in"),
+  clientTypes: fa("2YbZiNi5INqp2KfYsdmB2LHZhdin"),
+  statuses: fa("2YjYtti524zYquKAjNmH2KfbjCDaqdmE2KfZhg=="),
+  managers: fa("2YXYr9uM2LHYp9mGINm+2LHZiNqY2Yc="),
+  costCenters: fa("2YXYsdin2qnYsiDZh9iy24zZhtmH"),
+  order: fa("2LHYr9uM2YE="),
+  id: fa("2qnYryDZvtix2YjamNmH"),
+  name: fa("2YbYp9mFINm+2LHZiNqY2Yc="),
+  status: fa("2YjYtti524zYqiDZvtix2YjamNmH"),
+  clientType: fa("2YbZiNi5INqp2KfYsdmB2LHZhdin"),
+  client: fa("2qnYp9ix2YHYsdmF2Kc="),
+  manager: fa("2YXYr9uM2LEg2b7YsdmI2pjZhw=="),
+  costCenterCode: fa("2qnYryDZhdix2qnYsiDZh9iy24zZhtmH"),
+  contractFinancialType: fa("2YbZiNi5INmF2KfZhNuMINmC2LHYp9ix2K/Yp9iv"),
+  currencyType: fa("2YbZiNi5INin2LHYsg=="),
+  startDate: fa("2KrYp9ix24zYriDYtNix2YjYuQ=="),
+  finishDate: fa("2KrYp9ix24zYriDZvtin24zYp9mGINio2LHZhtin2YXZh+KAjNin24w="),
+  budget: fa("2KjZiNiv2KzZhw=="),
+  definedBudget: fa("2KjZiNiv2KzZhyDYqti52LHbjNmB4oCM2LTYr9mH"),
+  actualCost: fa("2YfYstuM2YbZhyDYp9mG2KzYp9mF4oCM2LTYr9mH"),
+  costRows: fa("2YfYstuM2YbZh+KAjNmH2Kcg2Ygg2LXZiNix2KrigIzZiNi22LnbjNiq4oCM2YfYpw=="),
+  contractRows: fa("2KfYt9mE2KfYudin2Kog2YLYsdin2LHYr9in2K8="),
+  budgetEquivalent: fa("2YXYudin2K/ZhCDYsduM2KfZhNuMINqp2YQg2KjZiNiv2KzZhw=="),
+  budgetRemaining: fa("2KjYp9mC24zigIzZhdin2YbYr9mHINio2YjYr9is2Yc="),
+  costToBudgetSpent: fa("2YXZgtiv2KfYsSDZh9iy24zZhtmH4oCM2LTYr9mHINiv2LEg2YbZhdmI2K/Yp9ixINmH2LLbjNmG2Ycv2KjZiNiv2KzZhw=="),
+  costToBudgetRemaining: fa("2YXZgtiv2KfYsSDYqNin2YLbjOKAjNmF2KfZhtiv2Ycg2K/YsSDZhtmF2YjYr9in2LEg2YfYstuM2YbZhy/YqNmI2K/YrNmH"),
+  budgetUsage: fa("2K/Ysdi12K8g2KjZiNiv2KzZhyDZhdi12LHZgeKAjNi02K/Zhw=="),
+  progressPercent: fa("2b7bjNi02LHZgdiqINqp2YQ="),
+  key: fa("2qnZhNuM2K8="),
+  label: fa("2LnZhtmI2KfZhg=="),
+  value: fa("2YXZgtiv2KfYsQ=="),
+  progressReal: fa("2K/Ysdi12K8g2b7bjNi02LHZgdiqINmI2KfZgti524w="),
+  invalidValue: fa("2YXZgtiv2KfYsSDZhtin2YXYudiq2KjYsQ=="),
+  invalidMessage: fa("2YTYt9mB2KfZiyDZhdmC2K/Yp9ixINix2Kcg2KfYsiDZhNuM2LPYqiDZhdis2KfYsiDYp9mG2KrYrtin2Kgg2qnZhtuM2K8u"),
+  contractTypes: fa("2LHbjNin2YTbjCzYp9ix2LLbjCzYsduM2KfZhNuM2Iwg2KfYsdiy24w="),
+  completeFile: fa("ZGFzaGJvYXJkLWNvbXBsZXRlLWRhdGEueGxzeA=="),
 };
 
 const LEGACY_SHEETS = {
@@ -32,42 +69,233 @@ const LEGACY_SHEETS = {
   costCenters: "CostCenters",
 };
 
-const PROJECT_BASE_COLUMNS = [
-  { key: "order", header: "ردیف", width: 10 },
-  { key: "id", header: "کد پروژه", width: 18 },
-  { key: "name", header: "نام پروژه", width: 36 },
-  { key: "status", header: "وضعیت پروژه", width: 22 },
-  { key: "clientType", header: "نوع کارفرما", width: 22 },
-  { key: "client", header: "کارفرما", width: 30 },
-  { key: "manager", header: "مدیر پروژه", width: 24 },
-  { key: "costCenterCode", header: "کد مرکز هزینه", width: 22 },
-  { key: "contractFinancialType", header: "نوع مالی قرارداد", width: 22 },
-  { key: "currencyType", header: "نوع ارز", width: 16 },
-  { key: "startDate", header: "تاریخ شروع", width: 18 },
-  { key: "finishDate", header: "تاریخ پایان برنامه‌ای", width: 22 },
+const BASE_PROJECT_COLUMNS = [
+  { key: "order", header: T.order, width: 10 },
+  { key: "id", header: T.id, width: 18 },
+  { key: "name", header: T.name, width: 36 },
+  { key: "status", header: T.status, width: 22 },
+  { key: "clientType", header: T.clientType, width: 22 },
+  { key: "client", header: T.client, width: 30 },
+  { key: "manager", header: T.manager, width: 24 },
+  { key: "costCenterCode", header: T.costCenterCode, width: 22 },
+  { key: "contractFinancialType", header: T.contractFinancialType, width: 22 },
+  { key: "currencyType", header: T.currencyType, width: 16 },
+  { key: "startDate", header: T.startDate, width: 18 },
+  { key: "finishDate", header: T.finishDate, width: 22 },
 ];
 
-function appendSheet(workbook: XLSX.WorkBook, rows: any[], name: string) {
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), name);
-}
-
-function readSheet(workbook: XLSX.WorkBook, name: string): SheetRow[] {
-  const sheet = workbook.Sheets[name];
-  return sheet
-    ? (XLSX.utils.sheet_to_json(sheet, { defval: "" }) as SheetRow[])
-    : [];
-}
-
-function readFirstAvailableSheet(
-  workbook: XLSX.WorkBook,
-  sheetNames: string[],
-): SheetRow[] {
-  for (const sheetName of sheetNames) {
-    const rows = readSheet(workbook, sheetName);
-    if (rows.length) return rows;
+function cellValue(value: ExcelJS.CellValue) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") {
+    if ("text" in value) return String(value.text ?? "");
+    if ("result" in value) return String(value.result ?? "");
+    if ("richText" in value && Array.isArray(value.richText)) {
+      return value.richText.map((item) => item.text).join("");
+    }
   }
+  return String(value);
+}
 
-  return [];
+function columnHeaderMap(columns: Array<{ key: string; header: string }>) {
+  return Object.fromEntries(columns.map((column) => [column.header, column.key]));
+}
+
+function readWorksheetRows(
+  workbook: ExcelJS.Workbook,
+  sheetNames: string[],
+  headerMap: Record<string, string> = {},
+): SheetRow[] {
+  const sheet = sheetNames
+    .map((sheetName) => workbook.getWorksheet(sheetName))
+    .find(Boolean);
+
+  if (!sheet) return [];
+
+  const headerRow = sheet.getRow(1);
+  const headers = headerRow.values as ExcelJS.CellValue[];
+  const keys = headers.map((header) => {
+    const headerText = cellValue(header);
+    return headerMap[headerText] ?? headerText;
+  });
+
+  const rows: SheetRow[] = [];
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return;
+    const item: SheetRow = {};
+    let hasValue = false;
+
+    row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+      const key = keys[colNumber];
+      if (!key) return;
+      const value = cellValue(cell.value);
+      item[key] = value;
+      if (value !== "") hasValue = true;
+    });
+
+    if (hasValue) rows.push(item);
+  });
+
+  return rows;
+}
+
+async function loadWorkbook(file: File) {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load((await file.arrayBuffer()) as any);
+  return workbook;
+}
+
+async function saveWorkbook(workbook: ExcelJS.Workbook, fileName: string) {
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function setupSheet(sheet: ExcelJS.Worksheet, columns: Array<{ key: string; header: string; width: number }>) {
+  sheet.views = [{ rightToLeft: true, state: "frozen", ySplit: 1 }];
+  sheet.columns = columns;
+  sheet.getRow(1).font = { bold: true };
+  sheet.getRow(1).alignment = { horizontal: "center", vertical: "middle" };
+  sheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: 1, column: columns.length },
+  };
+}
+
+function addRowsSheet(
+  workbook: ExcelJS.Workbook,
+  name: string,
+  columns: Array<{ key: string; header: string; width: number }>,
+  rows: SheetRow[],
+) {
+  const sheet = workbook.addWorksheet(name);
+  setupSheet(sheet, columns);
+  sheet.addRows(rows);
+  return sheet;
+}
+
+function addDefinedName(workbook: ExcelJS.Workbook, name: string, range: string) {
+  workbook.definedNames.add(range, name);
+}
+
+function addDropdown(
+  sheet: ExcelJS.Worksheet,
+  columnKey: string,
+  formula: string,
+  fromRow = 2,
+  toRow = 1000,
+) {
+  const column = sheet.getColumn(columnKey);
+  for (let rowNumber = fromRow; rowNumber <= toRow; rowNumber += 1) {
+    sheet.getCell(rowNumber, Number(column.number)).dataValidation = {
+      type: "list",
+      allowBlank: true,
+      formulae: [formula],
+      showErrorMessage: true,
+      errorTitle: T.invalidValue,
+      error: T.invalidMessage,
+    };
+  }
+}
+
+function addReferenceSheets(workbook: ExcelJS.Workbook, data: DashboardData) {
+  const clientTypeRows = optionRows(getFilterOptions(data, "clientType"));
+  const statusRows = optionRows(getFilterOptions(data, "status"));
+  const clients = clientRows(data);
+  const managerRows = optionRows(data.filters.projectManagers);
+  const costCenterRows = optionRows(data.filters.costCenterCodes);
+
+  const clientTypesSheet = addRowsSheet(
+    workbook,
+    T.clientTypes,
+    [
+      { key: "order", header: T.order, width: 10 },
+      { key: "value", header: T.clientType, width: 28 },
+    ],
+    clientTypeRows,
+  );
+
+  const clientsSheet = addRowsSheet(
+    workbook,
+    T.clients,
+    [
+      { key: "order", header: T.order, width: 10 },
+      { key: "name", header: T.client, width: 36 },
+      { key: "type", header: T.clientType, width: 28 },
+    ],
+    clients,
+  );
+
+  const statusesSheet = addRowsSheet(
+    workbook,
+    T.statuses,
+    [
+      { key: "order", header: T.order, width: 10 },
+      { key: "value", header: T.status, width: 28 },
+    ],
+    statusRows,
+  );
+
+  const managersSheet = addRowsSheet(
+    workbook,
+    T.managers,
+    [
+      { key: "order", header: T.order, width: 10 },
+      { key: "value", header: T.manager, width: 30 },
+    ],
+    managerRows,
+  );
+
+  const costCentersSheet = addRowsSheet(
+    workbook,
+    T.costCenters,
+    [
+      { key: "order", header: T.order, width: 10 },
+      { key: "value", header: T.costCenterCode, width: 30 },
+    ],
+    costCenterRows,
+  );
+
+  addDefinedName(workbook, "ClientTypesList", `'${T.clientTypes}'!$B$2:$B$1048576`);
+  addDefinedName(workbook, "ClientsList", `'${T.clients}'!$B$2:$B$1048576`);
+  addDefinedName(workbook, "StatusesList", `'${T.statuses}'!$B$2:$B$1048576`);
+  addDefinedName(workbook, "ManagersList", `'${T.managers}'!$B$2:$B$1048576`);
+  addDefinedName(workbook, "CostCentersList", `'${T.costCenters}'!$B$2:$B$1048576`);
+
+  addDropdown(clientsSheet, "type", "=ClientTypesList");
+
+  return {
+    clientTypesSheet,
+    clientsSheet,
+    statusesSheet,
+    managersSheet,
+    costCentersSheet,
+  };
+}
+
+function optionRows(options: string[] = []) {
+  return uniqueValues(options).map((value, index) => ({ order: index + 1, value }));
+}
+
+function readOptions(rows: SheetRow[]) {
+  return uniqueValues(rows.map((row) => row.value ?? row.name).filter(Boolean));
+}
+
+function clientRows(data: DashboardData) {
+  const clientTypeMap = getClientTypeMap(data);
+  return getFilterOptions(data, "client").map((client, index) => ({
+    order: index + 1,
+    name: client,
+    type: clientTypeMap[client] ?? "",
+  }));
 }
 
 function pairRows(rows: PairRow[]) {
@@ -78,8 +306,8 @@ function pairRows(rows: PairRow[]) {
   }));
 }
 
-function applyPairRows(targetRows: PairRow[], importedRows: SheetRow[]) {
-  importedRows.forEach((row) => {
+function applyPairRows(targetRows: PairRow[], rows: SheetRow[]) {
+  rows.forEach((row) => {
     const index = Number(row.order) - 1;
     if (targetRows[index]) {
       targetRows[index] = [row.label || targetRows[index][0], row.value];
@@ -89,37 +317,17 @@ function applyPairRows(targetRows: PairRow[], importedRows: SheetRow[]) {
 
 function generalRows(project: ProjectRecord) {
   return [
-    { key: "name", label: "نام پروژه", value: project.name },
-    { key: "id", label: "کد پروژه", value: project.id },
-    { key: "status", label: "وضعیت پروژه", value: project.status },
-    { key: "client", label: "کارفرما", value: project.client },
-    { key: "clientType", label: "نوع کارفرما", value: project.clientType },
-    { key: "manager", label: "مدیر پروژه", value: project.manager },
-    {
-      key: "costCenterCode",
-      label: "کد مرکز هزینه",
-      value: project.costCenterCode,
-    },
-    {
-      key: "contractFinancialType",
-      label: "نوع مالی قرارداد",
-      value: project.contractFinancialType ?? "",
-    },
-    {
-      key: "currencyType",
-      label: "نوع ارز",
-      value: project.currencyType ?? "",
-    },
-    {
-      key: "startDate",
-      label: "تاریخ شروع",
-      value: project.dashboard.projectInfo[4][1],
-    },
-    {
-      key: "finishDate",
-      label: "تاریخ پایان برنامه‌ای",
-      value: project.dashboard.projectInfo[3][1],
-    },
+    { key: "name", label: T.name, value: project.name },
+    { key: "id", label: T.id, value: project.id },
+    { key: "status", label: T.status, value: project.status },
+    { key: "clientType", label: T.clientType, value: project.clientType },
+    { key: "client", label: T.client, value: project.client },
+    { key: "manager", label: T.manager, value: project.manager },
+    { key: "costCenterCode", label: T.costCenterCode, value: project.costCenterCode },
+    { key: "contractFinancialType", label: T.contractFinancialType, value: project.contractFinancialType ?? "" },
+    { key: "currencyType", label: T.currencyType, value: project.currencyType ?? "" },
+    { key: "startDate", label: T.startDate, value: project.dashboard.projectInfo[4]?.[1] ?? "" },
+    { key: "finishDate", label: T.finishDate, value: project.dashboard.projectInfo[3]?.[1] ?? "" },
   ];
 }
 
@@ -143,47 +351,11 @@ function applyGeneralRows(project: ProjectRecord, rows: SheetRow[]) {
     project.manager = values.manager;
     project.dashboard.projectInfo[2][1] = values.manager;
   }
-  if (values.costCenterCode !== undefined)
-    project.costCenterCode = values.costCenterCode;
-  if (values.contractFinancialType !== undefined) {
-    project.contractFinancialType = values.contractFinancialType;
-  }
-  if (values.currencyType !== undefined) {
-    project.currencyType = values.currencyType;
-  }
-  if (values.startDate !== undefined) {
-    project.dashboard.projectInfo[4][1] = values.startDate;
-  }
-  if (values.finishDate !== undefined) {
-    project.dashboard.projectInfo[3][1] = values.finishDate;
-  }
-}
-
-function optionRows(options: string[] = []) {
-  return options.map((value, index) => ({ order: index + 1, value }));
-}
-
-function readOptionsFromRows(rows: SheetRow[]): string[] {
-  return rows.map((row) => row.value ?? row.name).filter(Boolean);
-}
-
-function readOptions(workbook: XLSX.WorkBook, sheetName: string): string[] {
-  return readSheet(workbook, sheetName)
-    .map((row) => row.value)
-    .filter(Boolean);
-}
-
-function clientRows(data: DashboardData) {
-  const clientTypeMap = getClientTypeMap(data);
-  return getFilterOptions(data, "client").map((client, index) => ({
-    order: index + 1,
-    name: client,
-    type: clientTypeMap[client] ?? "",
-  }));
-}
-
-function safeValue(value: unknown) {
-  return value ?? "";
+  if (values.costCenterCode !== undefined) project.costCenterCode = values.costCenterCode;
+  if (values.contractFinancialType !== undefined) project.contractFinancialType = values.contractFinancialType;
+  if (values.currencyType !== undefined) project.currencyType = values.currencyType;
+  if (values.startDate !== undefined) project.dashboard.projectInfo[4][1] = values.startDate;
+  if (values.finishDate !== undefined) project.dashboard.projectInfo[3][1] = values.finishDate;
 }
 
 function makePairColumnKey(prefix: string, index: number) {
@@ -203,63 +375,31 @@ function makeSCurveColumnHeader(datasetLabel: string, month: string) {
 }
 
 function getProjectSheetColumns(template: ProjectRecord) {
-  const columns = [...PROJECT_BASE_COLUMNS];
+  const columns = [...BASE_PROJECT_COLUMNS];
 
   template.dashboard.budgetRows.forEach(([label], index) => {
-    columns.push({
-      key: makePairColumnKey("budgetRows", index),
-      header: makePairColumnHeader("بودجه", label),
-      width: 28,
-    });
+    columns.push({ key: makePairColumnKey("budgetRows", index), header: makePairColumnHeader(T.budget, label), width: 28 });
   });
-
   template.dashboard.definedCosts.forEach(([label], index) => {
-    columns.push({
-      key: makePairColumnKey("definedCosts", index),
-      header: makePairColumnHeader("بودجه تعریف‌شده", label),
-      width: 28,
-    });
+    columns.push({ key: makePairColumnKey("definedCosts", index), header: makePairColumnHeader(T.definedBudget, label), width: 28 });
   });
-
   template.dashboard.actualCosts.forEach(([label], index) => {
-    columns.push({
-      key: makePairColumnKey("actualCosts", index),
-      header: makePairColumnHeader("هزینه انجام‌شده", label),
-      width: 28,
-    });
+    columns.push({ key: makePairColumnKey("actualCosts", index), header: makePairColumnHeader(T.actualCost, label), width: 28 });
   });
-
   template.dashboard.costRows.forEach(([label], index) => {
-    columns.push({
-      key: makePairColumnKey("costRows", index),
-      header: makePairColumnHeader("هزینه‌ها و صورت‌وضعیت‌ها", label),
-      width: 32,
-    });
+    columns.push({ key: makePairColumnKey("costRows", index), header: makePairColumnHeader(T.costRows, label), width: 32 });
   });
-
   template.dashboard.contractRows.forEach(([label], index) => {
-    columns.push({
-      key: makePairColumnKey("contractRows", index),
-      header: makePairColumnHeader("اطلاعات قرارداد", label),
-      width: 32,
-    });
+    columns.push({ key: makePairColumnKey("contractRows", index), header: makePairColumnHeader(T.contractRows, label), width: 32 });
   });
 
   columns.push(
-    { key: "budgetEquivalent", header: "معادل ریالی کل بودجه", width: 26 },
-    { key: "budgetRemaining", header: "باقی‌مانده بودجه", width: 26 },
-    {
-      key: "costToBudgetSpent",
-      header: "مقدار هزینه‌شده در نمودار هزینه/بودجه",
-      width: 34,
-    },
-    {
-      key: "costToBudgetRemaining",
-      header: "مقدار باقی‌مانده در نمودار هزینه/بودجه",
-      width: 34,
-    },
-    { key: "budgetUsage", header: "درصد بودجه مصرف‌شده", width: 24 },
-    { key: "progressPercent", header: "پیشرفت کل", width: 18 },
+    { key: "budgetEquivalent", header: T.budgetEquivalent, width: 26 },
+    { key: "budgetRemaining", header: T.budgetRemaining, width: 26 },
+    { key: "costToBudgetSpent", header: T.costToBudgetSpent, width: 34 },
+    { key: "costToBudgetRemaining", header: T.costToBudgetRemaining, width: 34 },
+    { key: "budgetUsage", header: T.budgetUsage, width: 24 },
+    { key: "progressPercent", header: T.progressPercent, width: 18 },
   );
 
   template.dashboard.sCurveChart.datasets.forEach((dataset, datasetIndex) => {
@@ -275,7 +415,7 @@ function getProjectSheetColumns(template: ProjectRecord) {
   return columns;
 }
 
-function projectToFullExcelRow(project: ProjectRecord, index: number) {
+function projectToFullRow(project: ProjectRecord, index: number) {
   const row: SheetRow = {
     order: index + 1,
     id: project.id,
@@ -297,26 +437,21 @@ function projectToFullExcelRow(project: ProjectRecord, index: number) {
     progressPercent: project.dashboard.progress?.percent ?? "",
   };
 
-  project.dashboard.budgetRows.forEach(([, value], itemIndex) => {
-    row[makePairColumnKey("budgetRows", itemIndex)] = value;
+  project.dashboard.budgetRows.forEach(([, value], index) => {
+    row[makePairColumnKey("budgetRows", index)] = value;
   });
-
-  project.dashboard.definedCosts.forEach(([, value], itemIndex) => {
-    row[makePairColumnKey("definedCosts", itemIndex)] = value;
+  project.dashboard.definedCosts.forEach(([, value], index) => {
+    row[makePairColumnKey("definedCosts", index)] = value;
   });
-
-  project.dashboard.actualCosts.forEach(([, value], itemIndex) => {
-    row[makePairColumnKey("actualCosts", itemIndex)] = value;
+  project.dashboard.actualCosts.forEach(([, value], index) => {
+    row[makePairColumnKey("actualCosts", index)] = value;
   });
-
-  project.dashboard.costRows.forEach(([, value], itemIndex) => {
-    row[makePairColumnKey("costRows", itemIndex)] = value;
+  project.dashboard.costRows.forEach(([, value], index) => {
+    row[makePairColumnKey("costRows", index)] = value;
   });
-
-  project.dashboard.contractRows.forEach(([, value], itemIndex) => {
-    row[makePairColumnKey("contractRows", itemIndex)] = value;
+  project.dashboard.contractRows.forEach(([, value], index) => {
+    row[makePairColumnKey("contractRows", index)] = value;
   });
-
   project.dashboard.sCurveChart.datasets.forEach((dataset, datasetIndex) => {
     project.dashboard.sCurveChart.labels.forEach((_, monthIndex) => {
       row[makeSCurveColumnKey(datasetIndex, monthIndex)] =
@@ -327,192 +462,231 @@ function projectToFullExcelRow(project: ProjectRecord, index: number) {
   return row;
 }
 
-function applyFullExcelRowToProject(
-  row: SheetRow,
-  template: ProjectRecord,
-  existingProject?: ProjectRecord,
-) {
-  const project = buildAdminProject(row, existingProject ?? template);
+function applyFullRowToProject(row: SheetRow, template: ProjectRecord, existing?: ProjectRecord) {
+  const project = buildAdminProject(row, existing ?? template);
 
-  function applyPairSection(
-    sectionKey:
-      | "budgetRows"
-      | "definedCosts"
-      | "actualCosts"
-      | "costRows"
-      | "contractRows",
-    prefix: string,
+  function applySection(
+    sectionKey: "budgetRows" | "definedCosts" | "actualCosts" | "costRows" | "contractRows",
   ) {
     project.dashboard[sectionKey] = project.dashboard[sectionKey].map(
       ([label, currentValue], index) => {
-        const nextValue = row[makePairColumnKey(prefix, index)];
-        return [
-          label,
-          nextValue !== undefined ? String(nextValue ?? "") : currentValue,
-        ];
+        const value = row[makePairColumnKey(sectionKey, index)];
+        return [label, value !== undefined ? String(value ?? "") : currentValue];
       },
     );
   }
 
-  applyPairSection("budgetRows", "budgetRows");
-  applyPairSection("definedCosts", "definedCosts");
-  applyPairSection("actualCosts", "actualCosts");
-  applyPairSection("costRows", "costRows");
-  applyPairSection("contractRows", "contractRows");
+  applySection("budgetRows");
+  applySection("definedCosts");
+  applySection("actualCosts");
+  applySection("costRows");
+  applySection("contractRows");
 
-  if (row.budgetEquivalent !== undefined) {
-    project.dashboard.budgetEquivalent[1] = String(row.budgetEquivalent ?? "");
-  }
-
-  if (row.budgetRemaining !== undefined) {
-    project.dashboard.budgetRemaining[1] = String(row.budgetRemaining ?? "");
-  }
-
-  if (row.costToBudgetSpent !== undefined) {
-    project.dashboard.costToBudgetChart.data[0] =
-      Number(row.costToBudgetSpent) || 0;
-  }
-
-  if (row.costToBudgetRemaining !== undefined) {
-    project.dashboard.costToBudgetChart.data[1] =
-      Number(row.costToBudgetRemaining) || 0;
-  }
-
+  if (row.budgetEquivalent !== undefined) project.dashboard.budgetEquivalent[1] = String(row.budgetEquivalent ?? "");
+  if (row.budgetRemaining !== undefined) project.dashboard.budgetRemaining[1] = String(row.budgetRemaining ?? "");
+  if (row.costToBudgetSpent !== undefined) project.dashboard.costToBudgetChart.data[0] = Number(row.costToBudgetSpent) || 0;
+  if (row.costToBudgetRemaining !== undefined) project.dashboard.costToBudgetChart.data[1] = Number(row.costToBudgetRemaining) || 0;
   if (row.budgetUsage !== undefined) {
     project.dashboard.budgetUsageChart.data[0] = Number(row.budgetUsage) || 0;
-    project.dashboard.budgetUsageChart.data[1] = Math.max(
-      0,
-      100 - project.dashboard.budgetUsageChart.data[0],
-    );
+    project.dashboard.budgetUsageChart.data[1] = Math.max(0, 100 - project.dashboard.budgetUsageChart.data[0]);
   }
+  if (row.progressPercent !== undefined) project.dashboard.progress.percent = Number(row.progressPercent) || 0;
 
-  if (row.progressPercent !== undefined) {
-    project.dashboard.progress.percent = Number(row.progressPercent) || 0;
-  }
-
-  project.dashboard.sCurveChart.datasets =
-    project.dashboard.sCurveChart.datasets.map((dataset, datasetIndex) => ({
+  project.dashboard.sCurveChart.datasets = project.dashboard.sCurveChart.datasets.map(
+    (dataset, datasetIndex) => ({
       ...dataset,
       data: project.dashboard.sCurveChart.labels.map((_, monthIndex) => {
         const value = row[makeSCurveColumnKey(datasetIndex, monthIndex)];
-        return value === "" || value === undefined || value === null
-          ? null
-          : Number(value);
+        return value === "" || value === undefined || value === null ? null : Number(value);
       }),
-    }));
+    }),
+  );
 
   return deriveProject(project);
 }
 
-function projectMasterRows(data: DashboardData) {
-  return data.projects.map(projectToFullExcelRow);
-}
-
-function scopedPairRows(
-  projects: ProjectRecord[],
-  sectionKey: keyof ProjectRecord["dashboard"],
-) {
-  return projects.flatMap((project) =>
-    ((project.dashboard[sectionKey] as PairRow[]) ?? []).map(
-      ([label, value], index) => ({
-        projectId: project.id,
-        order: index + 1,
-        label,
-        value,
-      }),
-    ),
+function addProjectSheet(workbook: ExcelJS.Workbook, data: DashboardData, projects = data.projects) {
+  const template = projects[0] ?? data.projects[0] ?? initialDashboardData.projects[0];
+  const columns = getProjectSheetColumns(template);
+  const sheet = addRowsSheet(
+    workbook,
+    T.projects,
+    columns,
+    projects.map(projectToFullRow),
   );
+
+  addDropdown(sheet, "status", "=StatusesList");
+  addDropdown(sheet, "clientType", "=ClientTypesList");
+  addDropdown(sheet, "client", "=ClientsList");
+  addDropdown(sheet, "manager", "=ManagersList");
+  addDropdown(sheet, "costCenterCode", "=CostCentersList");
+  addDropdown(sheet, "contractFinancialType", `"${T.contractTypes}"`);
+
+  return { sheet, columns };
 }
 
-function summaryRows(projects: ProjectRecord[]) {
-  return projects.flatMap((project) => [
-    {
-      projectId: project.id,
-      key: "budgetEquivalent",
-      label: project.dashboard.budgetEquivalent[0],
-      value: project.dashboard.budgetEquivalent[1],
-    },
-    {
-      projectId: project.id,
-      key: "budgetRemaining",
-      label: project.dashboard.budgetRemaining[0],
-      value: project.dashboard.budgetRemaining[1],
-    },
-    {
-      projectId: project.id,
-      key: "projectStatus",
-      label: "وضعیت پروژه در داشبورد",
-      value: project.dashboard.projectStatus,
-    },
-  ]);
+function referenceDataForProject(project: ProjectRecord): DashboardData {
+  const data = normalizeAdminData(clone(initialDashboardData));
+  data.projects = uniqueValues([project.id]).length ? uniqueProjects([project, ...data.projects]) : data.projects;
+  return normalizeAdminData(data);
 }
 
-function applyScopedPairRows(
-  project: ProjectRecord,
-  rows: SheetRow[],
-  sectionKey: keyof ProjectRecord["dashboard"],
-) {
-  const projectRows = rows.filter((row) => row.projectId === project.id);
-  if (!projectRows.length) return;
-  (project.dashboard[sectionKey] as PairRow[]) = projectRows
-    .sort((a, b) => Number(a.order) - Number(b.order))
-    .map((row) => [row.label, row.value]);
+function uniqueProjects(projects: ProjectRecord[]) {
+  const map = new Map<string, ProjectRecord>();
+  projects.forEach((project) => map.set(project.id, project));
+  return Array.from(map.values());
 }
 
-export function buildAdminProject(
-  row: Record<string, any>,
-  template?: ProjectRecord,
-) {
-  const baseTemplate = template ?? initialDashboardData.projects[0];
-  const project = clone(baseTemplate);
+function addGeneralDropdowns(sheet: ExcelJS.Worksheet) {
+  const keyColumn = sheet.getColumn("key");
+  const valueColumn = sheet.getColumn("value");
+  for (let rowNumber = 2; rowNumber <= 80; rowNumber += 1) {
+    const key = String(sheet.getCell(rowNumber, Number(keyColumn.number)).value ?? "");
+    const valueCell = sheet.getCell(rowNumber, Number(valueColumn.number));
+    if (key === "status") valueCell.dataValidation = listValidation("=StatusesList");
+    if (key === "clientType") valueCell.dataValidation = listValidation("=ClientTypesList");
+    if (key === "client") valueCell.dataValidation = listValidation("=ClientsList");
+    if (key === "manager") valueCell.dataValidation = listValidation("=ManagersList");
+    if (key === "costCenterCode") valueCell.dataValidation = listValidation("=CostCentersList");
+    if (key === "contractFinancialType") valueCell.dataValidation = listValidation(`"${T.contractTypes}"`);
+  }
+}
 
-  project.id = row.id || baseTemplate.id;
-  project.name = row.name || baseTemplate.name;
-  project.status = row.status || baseTemplate.status;
-  project.clientType = row.clientType || baseTemplate.clientType;
-  project.client = row.client || baseTemplate.client;
-  project.manager = row.manager || baseTemplate.manager;
-  project.costCenterCode = row.costCenterCode || baseTemplate.costCenterCode;
-  project.contractFinancialType =
-    row.contractFinancialType || baseTemplate.contractFinancialType || "ریالی";
-  project.currencyType = row.currencyType || baseTemplate.currencyType || "";
+function listValidation(formula: string) {
+  return {
+    type: "list",
+    allowBlank: true,
+    formulae: [formula],
+    showErrorMessage: true,
+    errorTitle: T.invalidValue,
+    error: T.invalidMessage,
+  };
+}\n
+function sectionRows(data: DashboardData, section: string) {
+  const rows: Record<string, SheetRow[]> = {
+    clients: clientRows(data),
+    clientTypes: optionRows(getFilterOptions(data, "clientType")),
+    statuses: optionRows(getFilterOptions(data, "status")),
+    managers: optionRows(data.filters.projectManagers),
+    costCenters: optionRows(data.filters.costCenterCodes),
+    projects: data.projects.map(projectToFullRow),
+  };
+  return rows[section] ?? [];
+}
 
+function sectionSheetName(section: string) {
+  const map: Record<string, string> = {
+    clients: T.clients,
+    clientTypes: T.clientTypes,
+    statuses: T.statuses,
+    managers: T.managers,
+    costCenters: T.costCenters,
+    projects: T.projects,
+  };
+  return map[section] ?? section;
+}
+
+function sectionColumns(section: string, template: ProjectRecord) {
+  if (section === "clients") {
+    return [
+      { key: "order", header: T.order, width: 10 },
+      { key: "name", header: T.client, width: 36 },
+      { key: "type", header: T.clientType, width: 28 },
+    ];
+  }
+  if (section === "clientTypes") {
+    return [
+      { key: "order", header: T.order, width: 10 },
+      { key: "value", header: T.clientType, width: 28 },
+    ];
+  }
+  if (section === "statuses") {
+    return [
+      { key: "order", header: T.order, width: 10 },
+      { key: "value", header: T.status, width: 28 },
+    ];
+  }
+  if (section === "managers") {
+    return [
+      { key: "order", header: T.order, width: 10 },
+      { key: "value", header: T.manager, width: 30 },
+    ];
+  }
+  if (section === "costCenters") {
+    return [
+      { key: "order", header: T.order, width: 10 },
+      { key: "value", header: T.costCenterCode, width: 30 },
+    ];
+  }
+  return getProjectSheetColumns(template);
+}
+
+export function buildAdminProject(row: Record<string, any>, template?: ProjectRecord) {
+  const base = template ?? initialDashboardData.projects[0];
+  const project = clone(base);
+  project.id = row.id || base.id;
+  project.name = row.name || base.name;
+  project.status = row.status || base.status;
+  project.clientType = row.clientType || base.clientType;
+  project.client = row.client || base.client;
+  project.manager = row.manager || base.manager;
+  project.costCenterCode = row.costCenterCode || base.costCenterCode;
+  project.contractFinancialType = row.contractFinancialType || base.contractFinancialType || "";
+  project.currencyType = row.currencyType || base.currencyType || "";
   project.dashboard.projectInfo[0][1] = project.client;
   project.dashboard.projectInfo[1][1] = project.id;
   project.dashboard.projectInfo[2][1] = project.manager;
-  project.dashboard.projectInfo[3][1] =
-    row.finishDate || project.dashboard.projectInfo[3][1];
-  project.dashboard.projectInfo[4][1] =
-    row.startDate || project.dashboard.projectInfo[4][1];
+  project.dashboard.projectInfo[3][1] = row.finishDate || project.dashboard.projectInfo[3][1];
+  project.dashboard.projectInfo[4][1] = row.startDate || project.dashboard.projectInfo[4][1];
   project.dashboard.projectStatus = project.status;
-
   return project;
 }
 
-export function downloadTabExcel(
+export async function downloadTabExcel(
   project: ProjectRecord,
   tab: "general" | "progress" | "financial",
 ) {
-  const workbook = XLSX.utils.book_new();
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "Turbotec Dashboard";
+  const referenceData = referenceDataForProject(project);
 
   if (tab === "general") {
-    appendSheet(workbook, generalRows(project), "General");
+    addReferenceSheets(workbook, referenceData);
+    const sheet = addRowsSheet(
+      workbook,
+      "General",
+      [
+        { key: "key", header: T.key, width: 24 },
+        { key: "label", header: T.label, width: 32 },
+        { key: "value", header: T.value, width: 36 },
+      ],
+      generalRows(project),
+    );
+    addGeneralDropdowns(sheet);
   }
 
   if (tab === "progress") {
-    appendSheet(
+    addRowsSheet(
       workbook,
-      [
-        {
-          key: "progressPercent",
-          label: "درصد پیشرفت واقعی",
-          value: project.dashboard.progress.percent,
-        },
-      ],
       "Progress",
+      [
+        { key: "key", header: T.key, width: 28 },
+        { key: "label", header: T.label, width: 32 },
+        { key: "value", header: T.value, width: 20 },
+      ],
+      [{ key: "progressPercent", label: T.progressReal, value: project.dashboard.progress.percent }],
     );
-    appendSheet(
+    addRowsSheet(
       workbook,
+      "SCurve",
+      [
+        { key: "label", header: T.label, width: 28 },
+        ...project.dashboard.sCurveChart.labels.map((month) => ({
+          key: month,
+          header: month,
+          width: 18,
+        })),
+      ],
       project.dashboard.sCurveChart.datasets.map((dataset) => ({
         label: dataset.label,
         ...Object.fromEntries(
@@ -522,62 +696,42 @@ export function downloadTabExcel(
           ]),
         ),
       })),
-      "SCurve",
     );
   }
 
   if (tab === "financial") {
-    appendSheet(workbook, pairRows(project.dashboard.budgetRows), "BudgetRows");
-    appendSheet(
+    addRowsSheet(workbook, "BudgetRows", pairColumns(), pairRows(project.dashboard.budgetRows));
+    addRowsSheet(workbook, "DefinedCosts", pairColumns(), pairRows(project.dashboard.definedCosts));
+    addRowsSheet(workbook, "ActualCosts", pairColumns(), pairRows(project.dashboard.actualCosts));
+    addRowsSheet(workbook, "CostRows", pairColumns(), pairRows(project.dashboard.costRows));
+    addRowsSheet(workbook, "ContractRows", pairColumns(), pairRows(project.dashboard.contractRows));
+    addRowsSheet(
       workbook,
-      pairRows(project.dashboard.definedCosts),
-      "DefinedCosts",
-    );
-    appendSheet(
-      workbook,
-      pairRows(project.dashboard.actualCosts),
-      "ActualCosts",
-    );
-    appendSheet(workbook, pairRows(project.dashboard.costRows), "CostRows");
-    appendSheet(
-      workbook,
-      pairRows(project.dashboard.contractRows),
-      "ContractRows",
-    );
-    appendSheet(
-      workbook,
-      [
-        {
-          key: "budgetEquivalent",
-          label: project.dashboard.budgetEquivalent[0],
-          value: project.dashboard.budgetEquivalent[1],
-        },
-        {
-          key: "budgetRemaining",
-          label: project.dashboard.budgetRemaining[0],
-          value: project.dashboard.budgetRemaining[1],
-        },
-        {
-          key: "costToBudgetSpent",
-          label: "مقدار هزینه شده در نمودار هزینه/بودجه",
-          value: project.dashboard.costToBudgetChart.data[0],
-        },
-        {
-          key: "costToBudgetRemaining",
-          label: "مقدار باقی‌مانده در نمودار هزینه/بودجه",
-          value: project.dashboard.costToBudgetChart.data[1],
-        },
-        {
-          key: "budgetUsage",
-          label: "درصد بودجه مصرف شده",
-          value: project.dashboard.budgetUsageChart.data[0],
-        },
-      ],
       "Summary",
+      [
+        { key: "key", header: T.key, width: 30 },
+        { key: "label", header: T.label, width: 42 },
+        { key: "value", header: T.value, width: 26 },
+      ],
+      [
+        { key: "budgetEquivalent", label: project.dashboard.budgetEquivalent[0], value: project.dashboard.budgetEquivalent[1] },
+        { key: "budgetRemaining", label: project.dashboard.budgetRemaining[0], value: project.dashboard.budgetRemaining[1] },
+        { key: "costToBudgetSpent", label: T.costToBudgetSpent, value: project.dashboard.costToBudgetChart.data[0] },
+        { key: "costToBudgetRemaining", label: T.costToBudgetRemaining, value: project.dashboard.costToBudgetChart.data[1] },
+        { key: "budgetUsage", label: T.budgetUsage, value: project.dashboard.budgetUsageChart.data[0] },
+      ],
     );
   }
 
-  XLSX.writeFile(workbook, `${project.id}-${tab}.xlsx`);
+  await saveWorkbook(workbook, `${project.id}-${tab}.xlsx`);
+}
+
+function pairColumns() {
+  return [
+    { key: "order", header: T.order, width: 10 },
+    { key: "label", header: T.label, width: 38 },
+    { key: "value", header: T.value, width: 28 },
+  ];
 }
 
 export async function importTabExcel(
@@ -585,142 +739,75 @@ export async function importTabExcel(
   tab: "general" | "progress" | "financial",
   project: ProjectRecord,
 ) {
-  const workbook = XLSX.read(await file.arrayBuffer());
+  const workbook = await loadWorkbook(file);
   const next = clone(project);
 
-  if (tab === "general") applyGeneralRows(next, readSheet(workbook, "General"));
+  if (tab === "general") {
+    const rows = readWorksheetRows(workbook, ["General"], {
+      [T.key]: "key",
+      [T.label]: "label",
+      [T.value]: "value",
+    });
+    applyGeneralRows(next, rows);
+  }
 
   if (tab === "progress") {
-    const progressRows = readSheet(workbook, "Progress");
-    const progressPercent = progressRows.find(
-      (row) => row.key === "progressPercent",
-    )?.value;
-    if (progressPercent !== undefined) {
-      next.dashboard.progress.percent = Number(progressPercent) || 0;
-    }
+    const progressRows = readWorksheetRows(workbook, ["Progress"], {
+      [T.key]: "key",
+      [T.label]: "label",
+      [T.value]: "value",
+    });
+    const progressPercent = progressRows.find((row) => row.key === "progressPercent")?.value;
+    if (progressPercent !== undefined) next.dashboard.progress.percent = Number(progressPercent) || 0;
 
-    const sCurveRows = readSheet(workbook, "SCurve");
+    const sCurveRows = readWorksheetRows(workbook, ["SCurve"]);
     if (sCurveRows.length) {
-      next.dashboard.sCurveChart.datasets =
-        next.dashboard.sCurveChart.datasets.map((dataset) => {
-          const row = sCurveRows.find((item) => item.label === dataset.label);
-          return row
-            ? {
-                ...dataset,
-                data: next.dashboard.sCurveChart.labels.map((month) =>
-                  row[month] === "" ? null : Number(row[month]),
-                ),
-              }
-            : dataset;
-        });
+      next.dashboard.sCurveChart.datasets = next.dashboard.sCurveChart.datasets.map((dataset) => {
+        const row = sCurveRows.find((item) => item.label === dataset.label || item[T.label] === dataset.label);
+        return row
+          ? {
+              ...dataset,
+              data: next.dashboard.sCurveChart.labels.map((month) =>
+                row[month] === "" ? null : Number(row[month]),
+              ),
+            }
+          : dataset;
+      });
     }
   }
 
   if (tab === "financial") {
-    applyPairRows(next.dashboard.budgetRows, readSheet(workbook, "BudgetRows"));
-    applyPairRows(
-      next.dashboard.definedCosts,
-      readSheet(workbook, "DefinedCosts"),
-    );
-    applyPairRows(
-      next.dashboard.actualCosts,
-      readSheet(workbook, "ActualCosts"),
-    );
-    applyPairRows(next.dashboard.costRows, readSheet(workbook, "CostRows"));
-    applyPairRows(
-      next.dashboard.contractRows,
-      readSheet(workbook, "ContractRows"),
-    );
+    applyPairRows(next.dashboard.budgetRows, readWorksheetRows(workbook, ["BudgetRows"], pairHeaderMap()));
+    applyPairRows(next.dashboard.definedCosts, readWorksheetRows(workbook, ["DefinedCosts"], pairHeaderMap()));
+    applyPairRows(next.dashboard.actualCosts, readWorksheetRows(workbook, ["ActualCosts"], pairHeaderMap()));
+    applyPairRows(next.dashboard.costRows, readWorksheetRows(workbook, ["CostRows"], pairHeaderMap()));
+    applyPairRows(next.dashboard.contractRows, readWorksheetRows(workbook, ["ContractRows"], pairHeaderMap()));
 
-    const summary = readSheet(workbook, "Summary");
-    const byKey = Object.fromEntries(
-      summary.map((row) => [row.key, row.value]),
-    );
-    if (byKey.budgetEquivalent !== undefined) {
-      next.dashboard.budgetEquivalent[1] = byKey.budgetEquivalent;
-    }
-    if (byKey.budgetRemaining !== undefined) {
-      next.dashboard.budgetRemaining[1] = byKey.budgetRemaining;
-    }
-    if (byKey.costToBudgetSpent !== undefined) {
-      next.dashboard.costToBudgetChart.data[0] =
-        Number(byKey.costToBudgetSpent) || 0;
-    }
-    if (byKey.costToBudgetRemaining !== undefined) {
-      next.dashboard.costToBudgetChart.data[1] =
-        Number(byKey.costToBudgetRemaining) || 0;
-    }
+    const summary = readWorksheetRows(workbook, ["Summary"], {
+      [T.key]: "key",
+      [T.label]: "label",
+      [T.value]: "value",
+    });
+    const byKey = Object.fromEntries(summary.map((row) => [row.key, row.value]));
+    if (byKey.budgetEquivalent !== undefined) next.dashboard.budgetEquivalent[1] = byKey.budgetEquivalent;
+    if (byKey.budgetRemaining !== undefined) next.dashboard.budgetRemaining[1] = byKey.budgetRemaining;
+    if (byKey.costToBudgetSpent !== undefined) next.dashboard.costToBudgetChart.data[0] = Number(byKey.costToBudgetSpent) || 0;
+    if (byKey.costToBudgetRemaining !== undefined) next.dashboard.costToBudgetChart.data[1] = Number(byKey.costToBudgetRemaining) || 0;
     if (byKey.budgetUsage !== undefined) {
       next.dashboard.budgetUsageChart.data[0] = Number(byKey.budgetUsage) || 0;
-      next.dashboard.budgetUsageChart.data[1] = Math.max(
-        0,
-        100 - next.dashboard.budgetUsageChart.data[0],
-      );
+      next.dashboard.budgetUsageChart.data[1] = Math.max(0, 100 - next.dashboard.budgetUsageChart.data[0]);
     }
   }
 
   return deriveProject(next);
 }
 
-function addOptionSheet(
-  workbook: ExcelJS.Workbook,
-  sheetName: string,
-  rows: Array<Record<string, any>>,
-  columns: Array<{ header: string; key: string; width: number }>,
-) {
-  const sheet = workbook.addWorksheet(sheetName, {
-    views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }],
-  });
-
-  sheet.columns = columns;
-  sheet.addRows(rows);
-
-  const headerRow = sheet.getRow(1);
-  headerRow.font = { bold: true };
-  headerRow.alignment = { horizontal: "center", vertical: "middle" };
-
-  sheet.autoFilter = {
-    from: { row: 1, column: 1 },
-    to: { row: 1, column: columns.length },
+function pairHeaderMap() {
+  return {
+    [T.order]: "order",
+    [T.label]: "label",
+    [T.value]: "value",
   };
-
-  return sheet;
-}
-
-function addDropdownValidation(
-  sheet: ExcelJS.Worksheet,
-  columnKey: string,
-  formulaName: string,
-  fromRow = 2,
-  toRow = 1000,
-) {
-  const column = sheet.getColumn(columnKey);
-  for (let rowNumber = fromRow; rowNumber <= toRow; rowNumber += 1) {
-    const cell = sheet.getCell(rowNumber, Number(column.number));
-    cell.dataValidation = {
-      type: "list",
-      allowBlank: true,
-      formulae: [`=${formulaName}`],
-      showErrorMessage: true,
-      errorTitle: "مقدار نامعتبر",
-      error: "لطفاً مقدار را از لیست مجاز انتخاب کنید.",
-    };
-  }
-}
-
-async function writeExcelJsFile(workbook: ExcelJS.Workbook, fileName: string) {
-  const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
 
 export async function downloadAdminExcel(data: DashboardData) {
@@ -729,107 +816,54 @@ export async function downloadAdminExcel(data: DashboardData) {
   workbook.created = new Date();
   workbook.modified = new Date();
 
-  const clientTypeRows = optionRows(getFilterOptions(data, "clientType"));
-  const statusRows = optionRows(getFilterOptions(data, "status"));
-  const clients = clientRows(data);
-  const managerRows = optionRows(data.filters.projectManagers);
-  const costCenterRows = optionRows(data.filters.costCenterCodes);
+  addReferenceSheets(workbook, data);
+  addProjectSheet(workbook, data);
 
-  addOptionSheet(workbook, SHEETS.clientTypes, clientTypeRows, [
-    { header: "ردیف", key: "order", width: 10 },
-    { header: "نوع کارفرما", key: "value", width: 28 },
-  ]);
-
-  const clientsSheet = addOptionSheet(workbook, SHEETS.clients, clients, [
-    { header: "ردیف", key: "order", width: 10 },
-    { header: "کارفرما", key: "name", width: 36 },
-    { header: "نوع کارفرما", key: "type", width: 28 },
-  ]);
-
-  addOptionSheet(workbook, SHEETS.statuses, statusRows, [
-    { header: "ردیف", key: "order", width: 10 },
-    { header: "وضعیت کلان", key: "value", width: 28 },
-  ]);
-
-  addOptionSheet(workbook, SHEETS.managers, managerRows, [
-    { header: "ردیف", key: "order", width: 10 },
-    { header: "مدیر پروژه", key: "value", width: 30 },
-  ]);
-
-  addOptionSheet(workbook, SHEETS.costCenters, costCenterRows, [
-    { header: "ردیف", key: "order", width: 10 },
-    { header: "مرکز هزینه", key: "value", width: 30 },
-  ]);
-
-  const template = data.projects[0] ?? initialDashboardData.projects[0];
-  const projectsSheet = workbook.addWorksheet(SHEETS.projects, {
-    views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }],
-  });
-
-  projectsSheet.columns = getProjectSheetColumns(template);
-  projectsSheet.addRows(projectMasterRows(data));
-
-  const projectHeader = projectsSheet.getRow(1);
-  projectHeader.font = { bold: true };
-  projectHeader.alignment = { horizontal: "center", vertical: "middle" };
-
-  projectsSheet.autoFilter = {
-    from: { row: 1, column: 1 },
-    to: { row: 1, column: projectsSheet.columns.length },
-  };
-
-  workbook.definedNames.add(
-    "ClientTypesList",
-    `'${SHEETS.clientTypes}'!$B$2:$B$1048576`,
-  );
-  workbook.definedNames.add(
-    "ClientsList",
-    `'${SHEETS.clients}'!$B$2:$B$1048576`,
-  );
-  workbook.definedNames.add(
-    "StatusesList",
-    `'${SHEETS.statuses}'!$B$2:$B$1048576`,
-  );
-  workbook.definedNames.add(
-    "ManagersList",
-    `'${SHEETS.managers}'!$B$2:$B$1048576`,
-  );
-  workbook.definedNames.add(
-    "CostCentersList",
-    `'${SHEETS.costCenters}'!$B$2:$B$1048576`,
-  );
-  workbook.definedNames.add(
-    "ContractFinancialTypesList",
-    `"ریالی,ارزی,ریالی، ارزی"`,
-  );
-
-  addDropdownValidation(clientsSheet, "type", "ClientTypesList");
-  addDropdownValidation(projectsSheet, "status", "StatusesList");
-  addDropdownValidation(projectsSheet, "clientType", "ClientTypesList");
-  addDropdownValidation(projectsSheet, "client", "ClientsList");
-  addDropdownValidation(projectsSheet, "manager", "ManagersList");
-  addDropdownValidation(projectsSheet, "costCenterCode", "CostCentersList");
-  addDropdownValidation(
-    projectsSheet,
-    "contractFinancialType",
-    "ContractFinancialTypesList",
-  );
-
-  await writeExcelJsFile(workbook, "dashboard-complete-data.xlsx");
+  await saveWorkbook(workbook, T.completeFile);
 }
 
-export function downloadSectionExcel(data: DashboardData, section: string) {
-  const workbook = XLSX.utils.book_new();
-  const sectionRows: Record<string, any[]> = {
-    clients: clientRows(data),
-    clientTypes: optionRows(getFilterOptions(data, "clientType")),
-    statuses: optionRows(getFilterOptions(data, "status")),
-    managers: optionRows(data.filters.projectManagers),
-    costCenters: optionRows(data.filters.costCenterCodes),
-    projects: projectMasterRows(data),
-  };
-  appendSheet(workbook, sectionRows[section] ?? [], section);
-  XLSX.writeFile(workbook, `${section}-admin-data.xlsx`);
+export async function downloadSectionExcel(data: DashboardData, section: string) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "Turbotec Dashboard";
+
+  const template = data.projects[0] ?? initialDashboardData.projects[0];
+
+  if (section === "projects") {
+    addReferenceSheets(workbook, data);
+  }
+
+  if (section === "clients") {
+    addRowsSheet(
+      workbook,
+      T.clientTypes,
+      [
+        { key: "order", header: T.order, width: 10 },
+        { key: "value", header: T.clientType, width: 28 },
+      ],
+      optionRows(getFilterOptions(data, "clientType")),
+    );
+    addDefinedName(workbook, "ClientTypesList", `'${T.clientTypes}'!$B$2:$B$1048576`);
+  }
+
+  const columns = sectionColumns(section, template);
+  const sheet = addRowsSheet(
+    workbook,
+    sectionSheetName(section),
+    columns,
+    sectionRows(data, section),
+  );
+
+  if (section === "clients") addDropdown(sheet, "type", "=ClientTypesList");
+  if (section === "projects") {
+    addDropdown(sheet, "status", "=StatusesList");
+    addDropdown(sheet, "clientType", "=ClientTypesList");
+    addDropdown(sheet, "client", "=ClientsList");
+    addDropdown(sheet, "manager", "=ManagersList");
+    addDropdown(sheet, "costCenterCode", "=CostCentersList");
+    addDropdown(sheet, "contractFinancialType", `"${T.contractTypes}"`);
+  }
+
+  await saveWorkbook(workbook, `${section}-admin-data.xlsx`);
 }
 
 export async function importSectionExcel(
@@ -837,182 +871,154 @@ export async function importSectionExcel(
   section: string,
   data: DashboardData,
 ) {
-  const workbook = XLSX.read(await file.arrayBuffer());
-  const rows = readSheet(workbook, section);
+  const workbook = await loadWorkbook(file);
   const next = clone(data);
+  const template = next.projects[0] ?? initialDashboardData.projects[0];
+  const rows = readWorksheetRows(workbook, [sectionSheetName(section), section], columnHeaderMap(sectionColumns(section, template)));
   if (!rows.length) return next;
 
   if (section === "clients") {
     const clientTypeMap = { ...(next.filters.clientTypesByClient ?? {}) };
     rows.forEach((row) => {
-      if (row.name)
-        clientTypeMap[row.name] = row.type ?? clientTypeMap[row.name] ?? "";
+      if (row.name) clientTypeMap[row.name] = row.type ?? clientTypeMap[row.name] ?? "";
     });
     next.filters.clientTypesByClient = clientTypeMap;
     setFilterOptions(next, "client", Object.keys(clientTypeMap));
-    setFilterOptions(
-      next,
-      "clientType",
-      uniqueValues([
-        ...getFilterOptions(next, "clientType"),
-        ...Object.values(clientTypeMap),
-      ]),
-    );
+    setFilterOptions(next, "clientType", uniqueValues([...getFilterOptions(next, "clientType"), ...Object.values(clientTypeMap)]));
   }
-  if (section === "statuses")
-    setFilterOptions(
-      next,
-      "status",
-      rows.map((row) => row.value),
-    );
-  if (section === "clientTypes") {
-    setFilterOptions(
-      next,
-      "clientType",
-      rows.map((row) => row.value),
-    );
-  }
-  if (section === "managers") {
-    next.filters.projectManagers = uniqueValues(rows.map((row) => row.value));
-  }
-  if (section === "costCenters") {
-    next.filters.costCenterCodes = uniqueValues(rows.map((row) => row.value));
-  }
+
+  if (section === "statuses") setFilterOptions(next, "status", rows.map((row) => row.value));
+  if (section === "clientTypes") setFilterOptions(next, "clientType", rows.map((row) => row.value));
+  if (section === "managers") next.filters.projectManagers = uniqueValues(rows.map((row) => row.value));
+  if (section === "costCenters") next.filters.costCenterCodes = uniqueValues(rows.map((row) => row.value));
+
   if (section === "projects") {
-    const template = next.projects[0] ?? initialDashboardData.projects[0];
     const byId = new Map(next.projects.map((project) => [project.id, project]));
-    next.projects = rows.map((row) =>
-      applyFullExcelRowToProject(row, template, byId.get(row.id)),
-    );
+    next.projects = rows.map((row) => applyFullRowToProject(row, template, byId.get(row.id)));
   }
 
   return normalizeAdminData(next);
 }
 
 export async function importAdminExcel(file: File, data: DashboardData) {
-  const workbook = XLSX.read(await file.arrayBuffer());
+  const workbook = await loadWorkbook(file);
   const next = clone(data);
-
-  const projectRows = readFirstAvailableSheet(workbook, [
-    SHEETS.projects,
-    LEGACY_SHEETS.projects,
-  ]);
   const template = next.projects[0] ?? initialDashboardData.projects[0];
 
-  const statusRows = readFirstAvailableSheet(workbook, [
-    SHEETS.statuses,
-    LEGACY_SHEETS.statuses,
-  ]);
-  const clientTypeRows = readFirstAvailableSheet(workbook, [
-    SHEETS.clientTypes,
-    LEGACY_SHEETS.clientTypes,
-  ]);
-  const clientSheetRows = readFirstAvailableSheet(workbook, [
-    SHEETS.clients,
-    LEGACY_SHEETS.clients,
-  ]);
-  const managerRows = readFirstAvailableSheet(workbook, [
-    SHEETS.managers,
-    LEGACY_SHEETS.managers,
-  ]);
-  const costCenterRows = readFirstAvailableSheet(workbook, [
-    SHEETS.costCenters,
-    LEGACY_SHEETS.costCenters,
-  ]);
+  const statusRows = readWorksheetRows(workbook, [T.statuses, LEGACY_SHEETS.statuses], {
+    [T.order]: "order",
+    [T.status]: "value",
+    value: "value",
+  });
+  const clientTypeRows = readWorksheetRows(workbook, [T.clientTypes, LEGACY_SHEETS.clientTypes], {
+    [T.order]: "order",
+    [T.clientType]: "value",
+    value: "value",
+  });
+  const clientRowsData = readWorksheetRows(workbook, [T.clients, LEGACY_SHEETS.clients], {
+    [T.order]: "order",
+    [T.client]: "name",
+    [T.clientType]: "type",
+    name: "name",
+    type: "type",
+    value: "name",
+  });
+  const managerRows = readWorksheetRows(workbook, [T.managers, LEGACY_SHEETS.managers], {
+    [T.order]: "order",
+    [T.manager]: "value",
+    value: "value",
+  });
+  const costCenterRows = readWorksheetRows(workbook, [T.costCenters, LEGACY_SHEETS.costCenters], {
+    [T.order]: "order",
+    [T.costCenterCode]: "value",
+    value: "value",
+  });
 
-  if (statusRows.length) {
-    setFilterGroupOptions(
-      next.filters,
-      "status",
-      readOptionsFromRows(statusRows),
-    );
-  }
+  if (statusRows.length) setFilterGroupOptions(next.filters, "status", readOptions(statusRows));
+  if (clientTypeRows.length) setFilterGroupOptions(next.filters, "clientType", readOptions(clientTypeRows));
 
-  if (clientTypeRows.length) {
-    setFilterGroupOptions(
-      next.filters,
-      "clientType",
-      readOptionsFromRows(clientTypeRows),
-    );
-  }
-
-  if (clientSheetRows.length) {
+  if (clientRowsData.length) {
     const clientTypeMap = { ...(next.filters.clientTypesByClient ?? {}) };
-    clientSheetRows.forEach((row) => {
+    clientRowsData.forEach((row) => {
       const clientName = row.name ?? row.value;
-      if (clientName) {
-        clientTypeMap[clientName] = row.type ?? clientTypeMap[clientName] ?? "";
-      }
+      if (clientName) clientTypeMap[clientName] = row.type ?? clientTypeMap[clientName] ?? "";
     });
     next.filters.clientTypesByClient = clientTypeMap;
     setFilterOptions(next, "client", Object.keys(clientTypeMap));
-    setFilterOptions(
-      next,
-      "clientType",
-      uniqueValues([
-        ...getFilterOptions(next, "clientType"),
-        ...Object.values(clientTypeMap),
-      ]),
-    );
+    setFilterOptions(next, "clientType", uniqueValues([...getFilterOptions(next, "clientType"), ...Object.values(clientTypeMap)]));
   }
 
-  if (managerRows.length) {
-    next.filters.projectManagers = uniqueValues(
-      readOptionsFromRows(managerRows),
-    );
-  }
+  if (managerRows.length) next.filters.projectManagers = readOptions(managerRows);
+  if (costCenterRows.length) next.filters.costCenterCodes = readOptions(costCenterRows);
 
-  if (costCenterRows.length) {
-    next.filters.costCenterCodes = uniqueValues(
-      readOptionsFromRows(costCenterRows),
-    );
-  }
+  const projectColumns = getProjectSheetColumns(template);
+  const projectRows = readWorksheetRows(
+    workbook,
+    [T.projects, LEGACY_SHEETS.projects],
+    columnHeaderMap(projectColumns),
+  );
 
   if (projectRows.length) {
     const byId = new Map(next.projects.map((project) => [project.id, project]));
-    next.projects = projectRows.map((row) =>
-      applyFullExcelRowToProject(row, template, byId.get(row.id)),
-    );
+    next.projects = projectRows.map((row) => applyFullRowToProject(row, template, byId.get(row.id)));
   }
 
-  const legacySectionSheets: Array<[string, keyof ProjectRecord["dashboard"]]> =
-    [
-      ["BudgetRows", "budgetRows"],
-      ["DefinedCosts", "definedCosts"],
-      ["ActualCosts", "actualCosts"],
-      ["CostRows", "costRows"],
-      ["ContractRows", "contractRows"],
-    ];
-  const importedSections = legacySectionSheets.map(
-    ([sheetName, sectionKey]) =>
-      [readSheet(workbook, sheetName), sectionKey] as const,
-  );
-  const summary = readSheet(workbook, "Summary");
-
-  if (importedSections.some(([rows]) => rows.length) || summary.length) {
-    next.projects = next.projects.map((project) => {
-      const updated = clone(project);
-      importedSections.forEach(([rows, sectionKey]) =>
-        applyScopedPairRows(updated, rows, sectionKey),
-      );
-
-      summary
-        .filter((row) => row.projectId === updated.id)
-        .forEach((row) => {
-          if (row.key === "budgetEquivalent") {
-            updated.dashboard.budgetEquivalent[1] = row.value;
-          }
-          if (row.key === "budgetRemaining") {
-            updated.dashboard.budgetRemaining[1] = row.value;
-          }
-          if (row.key === "projectStatus") {
-            updated.dashboard.projectStatus = row.value;
-          }
-        });
-
-      return deriveProject(updated);
-    });
-  }
+  applyLegacySections(workbook, next);
 
   return normalizeAdminData(next);
+}
+
+function applyLegacySections(workbook: ExcelJS.Workbook, data: DashboardData) {
+  const sectionSheets: Array<[string, keyof ProjectRecord["dashboard"]]> = [
+    ["BudgetRows", "budgetRows"],
+    ["DefinedCosts", "definedCosts"],
+    ["ActualCosts", "actualCosts"],
+    ["CostRows", "costRows"],
+    ["ContractRows", "contractRows"],
+  ];
+
+  const importedSections = sectionSheets.map(([sheetName, sectionKey]) => [
+    readWorksheetRows(workbook, [sheetName], {
+      projectId: "projectId",
+      [T.order]: "order",
+      order: "order",
+      [T.label]: "label",
+      label: "label",
+      [T.value]: "value",
+      value: "value",
+    }),
+    sectionKey,
+  ] as const);
+
+  const summary = readWorksheetRows(workbook, ["Summary"], {
+    projectId: "projectId",
+    key: "key",
+    [T.key]: "key",
+    value: "value",
+    [T.value]: "value",
+  });
+
+  if (!importedSections.some(([rows]) => rows.length) && !summary.length) return;
+
+  data.projects = data.projects.map((project) => {
+    const updated = clone(project);
+
+    importedSections.forEach(([rows, sectionKey]) => {
+      const projectRows = rows.filter((row) => row.projectId === updated.id);
+      if (!projectRows.length) return;
+      (updated.dashboard[sectionKey] as PairRow[]) = projectRows
+        .sort((a, b) => Number(a.order) - Number(b.order))
+        .map((row) => [row.label, row.value]);
+    });
+
+    summary
+      .filter((row) => row.projectId === updated.id)
+      .forEach((row) => {
+        if (row.key === "budgetEquivalent") updated.dashboard.budgetEquivalent[1] = row.value;
+        if (row.key === "budgetRemaining") updated.dashboard.budgetRemaining[1] = row.value;
+        if (row.key === "projectStatus") updated.dashboard.projectStatus = row.value;
+      });
+
+    return deriveProject(updated);
+  });
 }
