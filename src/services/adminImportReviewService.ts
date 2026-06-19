@@ -1,3 +1,4 @@
+import * as z from "zod";
 import type { DashboardData, ProjectRecord } from "../types/dashboard";
 import { adminChangeSummary } from "./dashboardChangeSummary";
 import { getClientTypeMap, getFilterOptions } from "./dashboardDataService";
@@ -32,9 +33,21 @@ export interface AdminImportReview {
   warnings: AdminImportIssue[];
 }
 
-const CONTRACT_TYPES = ["ریالی", "ارزی", "ریالی، ارزی"];
-const CURRENCY_TYPES = ["دلار", "یورو", "پوند", "یوان", "درهم"];
+const CONTRACT_TYPES = ["ریالی", "ارزی", "ریالی، ارزی"] as const;
+const CURRENCY_TYPES = ["دلار", "یورو", "پوند", "یوان", "درهم"] as const;
 const PERSIAN_DATE_PATTERN = /^\d{4}\/\d{2}\/\d{2}$/;
+
+const RequiredText = z.string().trim().min(1);
+const OptionalText = z.string().trim();
+const ProjectImportSchema = z.object({
+  client: RequiredText,
+  costCenterCode: RequiredText,
+  currencyType: OptionalText,
+  id: RequiredText,
+  manager: RequiredText,
+  name: RequiredText,
+  status: RequiredText,
+});
 
 function normalizedText(value: unknown) {
   return String(value ?? "").trim();
@@ -58,6 +71,26 @@ function nearestOption(value: string, options: string[]) {
   });
 }
 
+function suggestProjectId(data: DashboardData) {
+  const ids = data.projects.map((project) => normalizedText(project.id)).filter(Boolean);
+  const parsed = ids
+    .map((id) => {
+      const match = id.match(/^(.*?)(\d+)$/);
+      if (!match) return null;
+      return {
+        number: Number(match[2]),
+        padding: match[2].length,
+        prefix: match[1],
+      };
+    })
+    .filter(Boolean) as Array<{ number: number; padding: number; prefix: string }>;
+
+  if (!parsed.length) return `PRJ-${String(data.projects.length + 1).padStart(3, "0")}`;
+
+  const latest = parsed.reduce((best, item) => (item.number > best.number ? item : best), parsed[0]);
+  return `${latest.prefix}${String(latest.number + 1).padStart(latest.padding, "0")}`;
+}
+
 function diffList(title: string, before: string[], after: string[]) {
   const beforeSet = toSet(before);
   const afterSet = toSet(after);
@@ -77,19 +110,23 @@ function projectSummary(beforeData: DashboardData, afterData: DashboardData) {
   const afterById = new Map(afterData.projects.map((project) => [project.id, project]));
 
   const added = afterData.projects
-    .filter((project) => !beforeById.has(project.id))
-    .map((project) => `${project.name} (${project.id})`);
+    .filter((project) => project.id && !beforeById.has(project.id))
+    .map((project) => `${project.name || "بدون نام"} (${project.id})`);
   const removed = beforeData.projects
-    .filter((project) => !afterById.has(project.id))
-    .map((project) => `${project.name} (${project.id})`);
+    .filter((project) => project.id && !afterById.has(project.id))
+    .map((project) => `${project.name || "بدون نام"} (${project.id})`);
   const changed = afterData.projects
     .filter((project) => {
       const beforeProject = beforeById.get(project.id);
       return beforeProject && JSON.stringify(beforeProject) !== JSON.stringify(project);
     })
-    .map((project) => `${project.name} (${project.id})`);
+    .map((project) => `${project.name || "بدون نام"} (${project.id})`);
 
-  return { added, changed, removed, title: "پروژه‌ها" };
+  const newWithoutCode = afterData.projects
+    .filter((project) => !project.id && project.name)
+    .map((project) => `${project.name} (بدون کد پروژه)`);
+
+  return { added: [...added, ...newWithoutCode], changed, removed, title: "پروژه‌ها" };
 }
 
 function pushIssue(
@@ -140,43 +177,96 @@ function validateUniqueRequiredList(
   });
 }
 
-function validateProject(
+function warnNewReferenceValues(
+  issues: AdminImportIssue[],
+  section: string,
+  title: string,
+  beforeValues: string[],
+  afterValues: string[],
+) {
+  const beforeSet = toSet(beforeValues);
+  afterValues
+    .map(normalizedText)
+    .filter(Boolean)
+    .filter((value) => !beforeSet.has(value))
+    .forEach((value) => {
+      pushIssue(issues, {
+        field: title,
+        message: `${title} جدید «${value}» از فایل اکسل اضافه شده است.`,
+        section,
+        severity: "warning",
+        suggestion: "اگر این مقدار واقعاً باید به لیست مرجع اضافه شود، پس از بررسی ثبت نهایی را انجام دهید.",
+        value,
+      });
+    });
+}
+
+function zodIssueToPersian(field: string, label: string, projectLabel: string) {
+  if (field === "id") {
+    return `کد پروژه برای پروژه «${projectLabel}» خالی است.`;
+  }
+  return `${label} برای پروژه «${projectLabel}» خالی است.`;
+}
+
+function validateProjectRequiredFields(
   issues: AdminImportIssue[],
   project: ProjectRecord,
   index: number,
+  beforeData: DashboardData,
+) {
+  const label = project.name || project.id || `ردیف ${index + 1}`;
+  const result = ProjectImportSchema.safeParse({
+    client: normalizedText(project.client),
+    costCenterCode: normalizedText(project.costCenterCode),
+    currencyType: normalizedText(project.currencyType),
+    id: normalizedText(project.id),
+    manager: normalizedText(project.manager),
+    name: normalizedText(project.name),
+    status: normalizedText(project.status),
+  });
+
+  if (result.success) return;
+
+  const fieldLabels: Record<string, string> = {
+    client: "کارفرما",
+    costCenterCode: "کد مرکز هزینه",
+    id: "کد پروژه",
+    manager: "مدیر پروژه",
+    name: "نام پروژه",
+    status: "وضعیت کلان",
+  };
+
+  result.error.issues.forEach((issue) => {
+    const field = String(issue.path[0] ?? "");
+    const fieldLabel = fieldLabels[field] ?? field;
+    pushIssue(issues, {
+      field,
+      message: zodIssueToPersian(field, fieldLabel, label),
+      projectId: project.id,
+      projectName: project.name,
+      section: "projects",
+      severity: "error",
+      suggestion:
+        field === "id"
+          ? `کد پیشنهادی: ${suggestProjectId(beforeData)}`
+          : `${fieldLabel} را در تب پروژه‌ها تکمیل کنید.`,
+      value: normalizedText((project as any)[field]),
+    });
+  });
+}
+
+function validateProjectReferences(
+  issues: AdminImportIssue[],
+  project: ProjectRecord,
   reference: {
     clients: string[];
-    clientTypes: string[];
     costCenters: string[];
     managers: string[];
     statuses: string[];
     clientTypeMap: Record<string, string>;
   },
 ) {
-  const label = project.name || project.id || `ردیف ${index + 1}`;
-  const requiredFields: Array<[keyof ProjectRecord, string]> = [
-    ["id", "کد پروژه"],
-    ["name", "نام پروژه"],
-    ["status", "وضعیت کلان"],
-    ["client", "کارفرما"],
-    ["manager", "مدیر پروژه"],
-    ["costCenterCode", "کد مرکز هزینه"],
-  ];
-
-  requiredFields.forEach(([field, title]) => {
-    if (!normalizedText(project[field])) {
-      pushIssue(issues, {
-        field,
-        message: `${title} برای پروژه «${label}» خالی است.`,
-        projectId: project.id,
-        projectName: project.name,
-        section: "projects",
-        severity: "error",
-        suggestion: `${title} را در تب پروژه‌ها تکمیل کنید.`,
-      });
-    }
-  });
-
+  const label = project.name || project.id || "پروژه بدون نام";
   const referenceChecks: Array<[keyof ProjectRecord, string, string[]]> = [
     ["status", "وضعیت کلان", reference.statuses],
     ["client", "کارفرما", reference.clients],
@@ -215,8 +305,12 @@ function validateProject(
       value: project.clientType,
     });
   }
+}
 
-  if (project.contractFinancialType && !CONTRACT_TYPES.includes(project.contractFinancialType)) {
+function validateProjectEnumsAndTypes(issues: AdminImportIssue[], project: ProjectRecord) {
+  const label = project.name || project.id || "پروژه بدون نام";
+
+  if (project.contractFinancialType && !CONTRACT_TYPES.includes(project.contractFinancialType as any)) {
     pushIssue(issues, {
       field: "contractFinancialType",
       message: `نوع مالی قرارداد «${project.contractFinancialType}» برای پروژه «${label}» معتبر نیست.`,
@@ -241,7 +335,7 @@ function validateProject(
     });
   }
 
-  if (project.currencyType && !CURRENCY_TYPES.includes(project.currencyType)) {
+  if (project.currencyType && !CURRENCY_TYPES.includes(project.currencyType as any)) {
     pushIssue(issues, {
       field: "currencyType",
       message: `نوع ارز «${project.currencyType}» برای پروژه «${label}» معتبر نیست.`,
@@ -273,19 +367,6 @@ function validateProject(
       });
     }
   });
-
-  if (Number.isNaN(Number(project.dashboard.progress.percent))) {
-    pushIssue(issues, {
-      field: "progressPercent",
-      message: `درصد پیشرفت پروژه «${label}» عددی نیست.`,
-      projectId: project.id,
-      projectName: project.name,
-      section: "projects",
-      severity: "error",
-      suggestion: "یک عدد بین 0 تا 100 وارد کنید.",
-      value: String(project.dashboard.progress.percent),
-    });
-  }
 }
 
 export function reviewAdminImport(beforeData: DashboardData, afterData: DashboardData): AdminImportReview {
@@ -302,6 +383,12 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
   validateUniqueRequiredList(allIssues, "statuses", "وضعیت کلان", statuses);
   validateUniqueRequiredList(allIssues, "managers", "مدیر پروژه", managers);
   validateUniqueRequiredList(allIssues, "costCenters", "کد مرکز هزینه", costCenters);
+
+  warnNewReferenceValues(allIssues, "clients", "کارفرما", getFilterOptions(beforeData, "client"), clients);
+  warnNewReferenceValues(allIssues, "clientTypes", "نوع کارفرما", getFilterOptions(beforeData, "clientType"), clientTypes);
+  warnNewReferenceValues(allIssues, "statuses", "وضعیت کلان", getFilterOptions(beforeData, "status"), statuses);
+  warnNewReferenceValues(allIssues, "managers", "مدیر پروژه", beforeData.filters.projectManagers ?? [], managers);
+  warnNewReferenceValues(allIssues, "costCenters", "کد مرکز هزینه", beforeData.filters.costCenterCodes ?? [], costCenters);
 
   clients.forEach((client) => {
     const type = clientTypeMap[client];
@@ -334,14 +421,16 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
   afterData.projects.forEach((project, index) => {
     const id = normalizedText(project.id);
     if (id) projectIds.set(id, (projectIds.get(id) ?? 0) + 1);
-    validateProject(allIssues, project, index, {
+
+    validateProjectRequiredFields(allIssues, project, index, beforeData);
+    validateProjectReferences(allIssues, project, {
       clients,
       clientTypeMap,
-      clientTypes,
       costCenters,
       managers,
       statuses,
     });
+    validateProjectEnumsAndTypes(allIssues, project);
   });
 
   [...projectIds.entries()].forEach(([id, count]) => {
