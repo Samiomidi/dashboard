@@ -41,16 +41,18 @@ export function useDashboardData({
 
   function saveProject(nextProject: ProjectRecord) {
     const calculated = deriveProject(nextProject);
+
     setDashboardData((current) => {
-      const nextData = {
+      const normalized = normalizeAdminData({
         ...current,
         projects: current.projects.map((project) =>
           project.id === calculated.id ? calculated : project,
         ),
-      };
-      persistData(nextData);
-      return nextData;
+      });
+      writeDashboardData(normalized).catch(() => {});
+      return normalized;
     });
+
     setSelectedProjectId(calculated.id);
     return calculated;
   }
