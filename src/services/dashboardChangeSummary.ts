@@ -19,6 +19,15 @@ function rowValue(row: SheetRow | undefined, key: string) {
   return row?.[key] ?? "";
 }
 
+function duplicateIds(data: DashboardData) {
+  const counts = new Map<string, number>();
+  data.projects.forEach((project) => {
+    if (!project.id) return;
+    counts.set(project.id, (counts.get(project.id) ?? 0) + 1);
+  });
+  return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([id]) => id));
+}
+
 function projectMasterRows(data: DashboardData) {
   return data.projects.map((project, index) => ({
     order: index + 1,
@@ -48,12 +57,13 @@ function scopedPairRows(projects: DashboardData["projects"], sectionKey: string)
 }
 
 function projectChanges(beforeData: DashboardData, afterData: DashboardData) {
+  const duplicateProjectIds = duplicateIds(afterData);
   const beforeRows = projectMasterRows(beforeData);
-  const afterRows = projectMasterRows(afterData);
+  const afterRows = projectMasterRows(afterData).filter((row) => !duplicateProjectIds.has(row.id));
   const beforeById = new Map(beforeRows.map((row) => [row.id, row]));
   const afterById = new Map(afterRows.map((row) => [row.id, row]));
   const added = afterRows.filter((row) => !beforeById.has(row.id)).map((row) => row.name || row.id || "پروژه بدون کد");
-  const removed = beforeRows.filter((row) => !afterById.has(row.id)).map((row) => row.name || row.id);
+  const removed = beforeRows.filter((row) => !afterById.has(row.id) && !duplicateProjectIds.has(row.id)).map((row) => row.name || row.id);
   const changedFields = ["name", "status", "clientType", "client", "manager", "costCenterCode", "contractFinancialType", "currencyType", "startDate", "finishDate"];
   const updated = afterRows
     .filter((row) => row.id && beforeById.has(row.id))
@@ -69,9 +79,12 @@ function projectChanges(beforeData: DashboardData, afterData: DashboardData) {
 }
 
 function sectionChanges(beforeData: DashboardData, afterData: DashboardData, label: string, sectionKey: string) {
+  const duplicateProjectIds = duplicateIds(afterData);
   const beforeProjectIds = new Set(beforeData.projects.map((project) => project.id).filter(Boolean));
   const beforeRows = scopedPairRows(beforeData.projects, sectionKey);
-  const afterRows = scopedPairRows(afterData.projects, sectionKey).filter((row) => beforeProjectIds.has(row.projectId));
+  const afterRows = scopedPairRows(afterData.projects, sectionKey).filter(
+    (row) => beforeProjectIds.has(row.projectId) && !duplicateProjectIds.has(row.projectId),
+  );
   const beforeMap = new Map<string, any>(beforeRows.map((row) => [`${row.projectId}-${row.order}`, row]));
   const changed = afterRows.filter((row) => {
     const previous = beforeMap.get(`${row.projectId}-${row.order}`);
