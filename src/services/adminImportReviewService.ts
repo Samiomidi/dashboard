@@ -195,6 +195,16 @@ function pushIssue(issues: AdminImportIssue[], issue: Omit<AdminImportIssue, "id
   });
 }
 
+function projectHasBlockingFieldIssue(issues: AdminImportIssue[], project: ProjectRecord) {
+  const issueProjectKey = project.id || project.name;
+  return issues.some((issue) => {
+    if (issue.section !== "projects" || issue.severity !== "error") return false;
+    if (issue.projectId && issue.projectId === project.id) return true;
+    if (issue.projectName && issue.projectName === project.name) return true;
+    return issueProjectKey && issue.message.includes(issueProjectKey);
+  });
+}
+
 function validateUniqueRequiredList(
   issues: AdminImportIssue[],
   section: string,
@@ -354,20 +364,22 @@ function validateProjectReferences(
 
   const expectedClientType = reference.clientTypeMap[project.client];
   if (
+    !projectHasBlockingFieldIssue(issues, project) &&
     !isUnchangedExistingProject(beforeData, project) &&
     project.client &&
+    project.clientType &&
     expectedClientType &&
     project.clientType !== expectedClientType
   ) {
     pushIssue(issues, {
-      field: "clientType",
-      message: `نوع کارفرمای پروژه «${label}» با شیت کارفرماها هم‌خوان نیست.`,
+      field: "client",
+      message: `کارفرمای پروژه «${label}» با نوع کارفرمای انتخاب‌شده هم‌خوان نیست.`,
       projectId: project.id,
       projectName: project.name,
       section: "projects",
       severity: "warning",
-      suggestion: `مقدار پیشنهادی: ${expectedClientType}`,
-      value: project.clientType,
+      suggestion: `نوع ثبت‌شده برای این کارفرما در شیت کارفرماها «${expectedClientType}» است. کارفرما را تغییر دهید یا نوع کارفرما را مطابق شیت کارفرماها اصلاح کنید.`,
+      value: project.client,
     });
   }
 }
