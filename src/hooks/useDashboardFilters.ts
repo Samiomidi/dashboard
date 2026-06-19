@@ -9,25 +9,28 @@ import {
 } from "@tanstack/react-table";
 import {
   buildDashboardDropdowns,
+  type DateRangeState,
+  type FilterSelections,
   projectMatchesDateRange,
   projectValueByFilter,
   sanitizeSelections,
 } from "../services/dashboardFilterService";
 import type { DashboardData, ProjectRecord } from "../types/dashboard";
 
-type DateRange = {
-  monthRange: [number, number];
-  yearRange: [number, number];
-};
-
 type UseDashboardFiltersOptions = {
   dashboardData: DashboardData;
-  dateRange: DateRange;
-  filterSelections: ReturnType<typeof sanitizeSelections>;
+  dateRange: DateRangeState;
+  filterSelections: FilterSelections;
   selectedProject: ProjectRecord;
   selectedProjectId?: string;
-  setFilterSelections: (nextSelections: ReturnType<typeof sanitizeSelections>) => void;
+  setFilterSelections: (nextSelections: FilterSelections) => void;
   setSelectedProjectId: (projectId: string) => void;
+};
+
+const arrayIncludesSome: FilterFn<ProjectRecord> = (row, columnId, filterValue) => {
+  const values = Array.isArray(filterValue) ? filterValue : [];
+  if (!values.length) return true;
+  return values.includes(row.getValue(columnId));
 };
 
 export function useDashboardFilters({
@@ -56,12 +59,6 @@ export function useDashboardFilters({
       ),
     [dashboardData.projects, dateRange],
   );
-
-  const arrayIncludesSome: FilterFn<ProjectRecord> = (row, columnId, filterValue) => {
-    const values = Array.isArray(filterValue) ? filterValue : [];
-    if (!values.length) return true;
-    return values.includes(row.getValue(columnId));
-  };
 
   const columnDefinitions = useMemo<ColumnDef<ProjectRecord>[]>(
     () => [
