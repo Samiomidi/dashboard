@@ -58,7 +58,7 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   const income = parseNumber(next.dashboard.costRows[2]?.[1]);
 
   const cpi = planned ? spentProgress / planned : 0;
-  const spi = planned ? actual / planned : 0;
+  const spi = actual ? actual / planned : 0;
   const financial = totalCost ? income / totalCost : 0;
 
   next.dashboard.progress.percent = Math.round(actual);
@@ -127,11 +127,14 @@ export function setFilterGroupOptions(
 }
 
 export function getClientTypeMap(data: DashboardData): Record<string, string> {
-  return Object.fromEntries(
-    data.projects
-      .map((project) => [normalizeText(project.client), normalizeText(project.clientType)])
-      .filter(([client, clientType]) => client && clientType),
-  );
+  return {
+    ...(data.filters.clientTypesByClient ?? {}),
+    ...Object.fromEntries(
+      data.projects
+        .map((project) => [normalizeText(project.client), normalizeText(project.clientType)])
+        .filter(([client, clientType]) => client && clientType),
+    ),
+  };
 }
 
 export function normalizeAdminData(data: DashboardData): DashboardData {
@@ -139,6 +142,14 @@ export function normalizeAdminData(data: DashboardData): DashboardData {
   if (!next.projects?.length) {
     next.projects = clone(initialDashboardData.projects);
   }
+
+  const existingProjectOptions = getFilterOptions(next, "projects");
+  const existingStatusOptions = getFilterOptions(next, "status");
+  const existingClientTypeOptions = getFilterOptions(next, "clientType");
+  const existingClientOptions = getFilterOptions(next, "client");
+  const existingManagerOptions = next.filters.projectManagers ?? [];
+  const existingCostCenterOptions = next.filters.costCenterCodes ?? [];
+  const existingClientTypeMap = next.filters.clientTypesByClient ?? {};
 
   next.projects = next.projects.map((project) => ({
     ...project,
@@ -164,35 +175,40 @@ export function normalizeAdminData(data: DashboardData): DashboardData {
     },
   }));
 
-  const clientTypeMap = getClientTypeMap(next);
+  const clientTypeMap = {
+    ...existingClientTypeMap,
+    ...getClientTypeMap(next),
+  };
   next.filters.clientTypesByClient = clientTypeMap;
 
   setFilterOptions(
     next,
     "projects",
-    next.projects.map((project) => project.name),
+    [...existingProjectOptions, ...next.projects.map((project) => project.name)],
   );
   setFilterOptions(
     next,
     "status",
-    next.projects.map((project) => project.status),
+    [...existingStatusOptions, ...next.projects.map((project) => project.status)],
   );
   setFilterOptions(
     next,
     "clientType",
-    Object.values(clientTypeMap),
+    [...existingClientTypeOptions, ...Object.values(clientTypeMap)],
   );
   setFilterOptions(
     next,
     "client",
-    Object.keys(clientTypeMap),
+    [...existingClientOptions, ...Object.keys(clientTypeMap)],
   );
-  next.filters.projectManagers = uniqueValues(
-    next.projects.map((project) => String(project.manager ?? "").trim()),
-  );
-  next.filters.costCenterCodes = uniqueValues(
-    next.projects.map((project) => String(project.costCenterCode ?? "").trim()),
-  );
+  next.filters.projectManagers = uniqueValues([
+    ...existingManagerOptions,
+    ...next.projects.map((project) => String(project.manager ?? "").trim()),
+  ]);
+  next.filters.costCenterCodes = uniqueValues([
+    ...existingCostCenterOptions,
+    ...next.projects.map((project) => String(project.costCenterCode ?? "").trim()),
+  ]);
 
   return next;
 }
