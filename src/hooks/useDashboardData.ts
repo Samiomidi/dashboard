@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import { deriveProject, normalizeAdminData } from "../services/dashboardDataService";
+import { DASHBOARD_DATA_API, writeDashboardData } from "../services/dashboardStorage";
+import type { DashboardData, ProjectRecord } from "../types/dashboard";
+
+type UseDashboardDataOptions = {
+  initialData: DashboardData;
+  onRemoteDataLoaded?: (data: DashboardData) => void;
+};
+
+export function useDashboardData({
+  initialData,
+  onRemoteDataLoaded,
+}: UseDashboardDataOptions) {
+  const [dashboardData, setDashboardData] = useState(initialData);
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    () => initialData.projects[0]?.id,
+  );
+  const [pendingDraft, setPendingDraft] = useState<ProjectRecord | null>(null);
+
+  useEffect(() => {
+    fetch(DASHBOARD_DATA_API)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((remoteData) => {
+        if (!remoteData) return;
+        const normalized = normalizeAdminData(remoteData);
+        setDashboardData(normalized);
+        setSelectedProjectId(normalized.projects[0]?.id);
+        onRemoteDataLoaded?.(normalized);
+      })
+      .catch(() => {});
+  }, [onRemoteDataLoaded]);
+
+  function persistData(nextData: DashboardData) {
+    const normalized = normalizeAdminData(nextData);
+    setDashboardData(normalized);
+    setSelectedProjectId(normalized.projects[0]?.id);
+    writeDashboardData(normalized).catch(() => {});
+    return normalized;
+  }
+
+  function saveProject(nextProject: ProjectRecord) {
+    const calculated = deriveProject(nextProject);
+    setDashboardData((current) => {
+      const nextData = {
+        ...current,
+        projects: current.projects.map((project) =>
+          project.id === calculated.id ? calculated : project,
+        ),
+      };
+      persistData(nextData);
+      return nextData;
+    });
+    setSelectedProjectId(calculated.id);
+    return calculated;
+  }
+
+  return {
+    dashboardData,
+    pendingDraft,
+    persistData,
+    saveProject,
+    selectedProjectId,
+    setPendingDraft,
+    setSelectedProjectId,
+  };
+}
