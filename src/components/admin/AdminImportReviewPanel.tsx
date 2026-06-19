@@ -1,13 +1,20 @@
 import type { ReactNode } from "react";
 import type { AdminImportReview } from "../../services/adminImportReviewService";
+import type { DashboardData, ProjectRecord } from "../../types/dashboard";
 
 type AdminImportReviewPanelProps = {
+  data: DashboardData;
   hasUnsavedFixes: boolean;
+  originalData: DashboardData;
   onCancel: () => void;
   onConfirm: () => void;
   onApplyFixes: () => void;
+  onProjectFieldChange: (projectIndex: number, field: keyof ProjectRecord, value: string) => void;
   review: AdminImportReview;
 };
+
+const CONTRACT_TYPES = ["ریالی", "ارزی", "ریالی، ارزی"];
+const CURRENCY_TYPES = ["دلار", "یورو", "پوند", "یوان", "درهم"];
 
 function StatCard({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -18,15 +25,151 @@ function StatCard({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
+function filterOptions(data: DashboardData, id: string) {
+  return data.filters.filterGroups.find((group) => group.id === id)?.options ?? [];
+}
+
+function InputField({
+  label,
+  onChange,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  return (
+    <label className="grid gap-1 text-right">
+      <span className="text-xs font-black text-slate-500 dark:text-slate-400">{label}</span>
+      <input
+        className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-100"
+        onChange={(event) => onChange(event.target.value)}
+        value={value ?? ""}
+      />
+    </label>
+  );
+}
+
+function SelectField({
+  label,
+  onChange,
+  options,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  options: string[];
+  value: string;
+}) {
+  const normalizedOptions = [...new Set(options.filter(Boolean))];
+
+  return (
+    <label className="grid gap-1 text-right">
+      <span className="text-xs font-black text-slate-500 dark:text-slate-400">{label}</span>
+      <select
+        className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-100"
+        onChange={(event) => onChange(event.target.value)}
+        value={value ?? ""}
+      >
+        <option value="">انتخاب کنید</option>
+        {normalizedOptions.map((option) => (
+          <option key={option} value={option}>{option}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function projectErrorMessages(review: AdminImportReview, project: ProjectRecord) {
+  return review.errors.filter((issue) => {
+    if (issue.section !== "projects") return false;
+    if (project.id && issue.projectId === project.id) return true;
+    if (project.name && issue.projectName === project.name) return true;
+    return !project.id && project.name && issue.message.includes(project.name);
+  });
+}
+
+function ImportProjectFixBox({
+  data,
+  originalData,
+  onProjectFieldChange,
+  project,
+  projectIndex,
+  review,
+}: {
+  data: DashboardData;
+  originalData: DashboardData;
+  onProjectFieldChange: (projectIndex: number, field: keyof ProjectRecord, value: string) => void;
+  project: ProjectRecord;
+  projectIndex: number;
+  review: AdminImportReview;
+}) {
+  const errors = projectErrorMessages(review, project);
+  const statusOptions = filterOptions(data, "status");
+  const clientTypeOptions = filterOptions(data, "clientType");
+  const clientOptions = filterOptions(data, "client");
+  const managerOptions = data.filters.projectManagers ?? [];
+  const costCenterOptions = data.filters.costCenterCodes ?? [];
+  const originalIds = new Set(originalData.projects.map((item) => item.id).filter(Boolean));
+  const isNewProject = !project.id || !originalIds.has(project.id);
+
+  if (!isNewProject && !errors.length) return null;
+
+  return (
+    <div className="rounded-xl border border-cyan-200 bg-cyan-50/80 p-3 dark:border-cyan-400/30 dark:bg-cyan-500/10">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="text-sm font-black text-cyan-900 dark:text-cyan-100">
+            تکمیل اطلاعات پروژه: {project.name || project.id || `ردیف ${projectIndex + 1}`}
+          </div>
+          <p className="mt-1 text-xs font-bold leading-6 text-cyan-800 dark:text-cyan-200/80">
+            این اصلاحات فقط روی پیش‌نمایش فایل اعمال می‌شود. بعد از تکمیل، دکمه «اعمال اصلاحات روی پیش‌نمایش» را بزن تا خطاها دوباره محاسبه شوند.
+          </p>
+        </div>
+        <span className="w-fit rounded-full bg-white px-3 py-1 text-xs font-black text-cyan-700 dark:bg-[#0b1626] dark:text-cyan-300">
+          {isNewProject ? "پروژه جدید" : "نیازمند اصلاح"}
+        </span>
+      </div>
+
+      {errors.length ? (
+        <div className="mt-3 grid gap-1 rounded-lg border border-rose-200 bg-white/80 p-3 text-xs font-bold leading-6 text-rose-700 dark:border-rose-400/30 dark:bg-[#0b1626]/80 dark:text-rose-200">
+          {errors.map((issue) => (
+            <div key={issue.id}>• {issue.message}{issue.suggestion ? ` — ${issue.suggestion}` : ""}</div>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <InputField label="کد پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "id", value)} value={project.id ?? ""} />
+        <InputField label="نام پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "name", value)} value={project.name ?? ""} />
+        <SelectField label="وضعیت پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "status", value)} options={statusOptions} value={project.status ?? ""} />
+        <SelectField label="نوع کارفرما" onChange={(value) => onProjectFieldChange(projectIndex, "clientType", value)} options={clientTypeOptions} value={project.clientType ?? ""} />
+        <SelectField label="کارفرما" onChange={(value) => onProjectFieldChange(projectIndex, "client", value)} options={clientOptions} value={project.client ?? ""} />
+        <SelectField label="مدیر پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "manager", value)} options={managerOptions} value={project.manager ?? ""} />
+        <SelectField label="کد مرکز هزینه" onChange={(value) => onProjectFieldChange(projectIndex, "costCenterCode", value)} options={costCenterOptions} value={project.costCenterCode ?? ""} />
+        <SelectField label="نوع مالی قرارداد" onChange={(value) => onProjectFieldChange(projectIndex, "contractFinancialType", value)} options={CONTRACT_TYPES} value={project.contractFinancialType ?? ""} />
+        <SelectField label="نوع ارز" onChange={(value) => onProjectFieldChange(projectIndex, "currencyType", value)} options={CURRENCY_TYPES} value={project.currencyType ?? ""} />
+      </div>
+    </div>
+  );
+}
+
 export function AdminImportReviewPanel({
+  data,
   hasUnsavedFixes,
   onApplyFixes,
   onCancel,
   onConfirm,
+  onProjectFieldChange,
+  originalData,
   review,
 }: AdminImportReviewPanelProps) {
   const hasErrors = review.errors.length > 0;
   const canConfirm = !hasErrors && review.changes.length > 0 && !hasUnsavedFixes;
+  const originalIds = new Set(originalData.projects.map((project) => project.id).filter(Boolean));
+  const projectFixes = data.projects
+    .map((project, index) => ({ project, index }))
+    .filter(({ project }) => !project.id || !originalIds.has(project.id) || projectErrorMessages(review, project).length > 0);
 
   return (
     <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-400/30 dark:bg-amber-500/10">
@@ -60,6 +203,22 @@ export function AdminImportReviewPanel({
         <StatCard label="موارد اضافه‌شده" value={review.additionsCount} />
         <StatCard label="موارد حذف‌شده" value={review.removalsCount} />
       </div>
+
+      {projectFixes.length ? (
+        <div className="mt-3 grid gap-3">
+          {projectFixes.map(({ project, index }) => (
+            <ImportProjectFixBox
+              data={data}
+              key={`${project.id || project.name || "new"}-${index}`}
+              onProjectFieldChange={onProjectFieldChange}
+              originalData={originalData}
+              project={project}
+              projectIndex={index}
+              review={review}
+            />
+          ))}
+        </div>
+      ) : null}
 
       {hasUnsavedFixes ? (
         <div className="mt-3 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-xs font-bold leading-6 text-cyan-800 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-200">
