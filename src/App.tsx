@@ -27,6 +27,7 @@ import {
   getMonthOptions,
 } from "./services/dashboardFilterService";
 import { loadDashboardData } from "./services/dashboardStorage";
+import { reviewAdminImport } from "./services/adminImportReviewService";
 import {
   appendBugReport,
   type PendingBugReportDraft,
@@ -269,6 +270,7 @@ export default function App() {
               initialDashboardData,
               matchesSearch,
               normalizeAdminData,
+              reviewAdminImport,
               setDraftFilterOptions,
             }}
           />
