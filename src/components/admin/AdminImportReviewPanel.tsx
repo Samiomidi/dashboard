@@ -1,0 +1,167 @@
+import type { ReactNode } from "react";
+import type { AdminImportReview } from "../../services/adminImportReviewService";
+
+type AdminImportReviewPanelProps = {
+  hasUnsavedFixes: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+  onApplyFixes: () => void;
+  review: AdminImportReview;
+};
+
+function StatCard({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="rounded-lg bg-white/75 p-3 dark:bg-[#0b1626]/75">
+      <div className="text-xs font-black text-slate-500 dark:text-slate-400">{label}</div>
+      <div className="mt-1 text-xl font-black text-slate-900 dark:text-white">{value}</div>
+    </div>
+  );
+}
+
+export function AdminImportReviewPanel({
+  hasUnsavedFixes,
+  onApplyFixes,
+  onCancel,
+  onConfirm,
+  review,
+}: AdminImportReviewPanelProps) {
+  const hasErrors = review.errors.length > 0;
+  const canConfirm = !hasErrors && review.changes.length > 0 && !hasUnsavedFixes;
+
+  return (
+    <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-400/30 dark:bg-amber-500/10">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <div className="text-sm font-black text-amber-900 dark:text-amber-100">
+            گزارش کنترل فایل اکسل قبل از ثبت نهایی
+          </div>
+          <p className="mt-2 text-xs font-bold leading-6 text-amber-800 dark:text-amber-100/80">
+            داده‌های فایل ابتدا فقط به‌صورت پیش‌نمایش خوانده شده‌اند. تا زمانی که ثبت نهایی را تأیید نکنید، هیچ تغییری در سیستم ذخیره نمی‌شود.
+          </p>
+        </div>
+        {hasErrors ? (
+          <span className="w-fit rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
+            ثبت نهایی تا رفع خطاها غیرفعال است
+          </span>
+        ) : review.warnings.length ? (
+          <span className="w-fit rounded-full bg-orange-100 px-3 py-1 text-xs font-black text-orange-700 dark:bg-orange-500/20 dark:text-orange-200">
+            دارای هشدار قابل بررسی
+          </span>
+        ) : (
+          <span className="w-fit rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200">
+            آماده ثبت نهایی
+          </span>
+        )}
+      </div>
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="خطاهای مانع ثبت" value={review.errors.length} />
+        <StatCard label="هشدارها" value={review.warnings.length} />
+        <StatCard label="موارد اضافه‌شده" value={review.additionsCount} />
+        <StatCard label="موارد حذف‌شده" value={review.removalsCount} />
+      </div>
+
+      {hasUnsavedFixes ? (
+        <div className="mt-3 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-xs font-bold leading-6 text-cyan-800 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-200">
+          شما بخشی از داده‌های پیش‌نمایش را دستی اصلاح کرده‌اید. برای محاسبه مجدد خطاها و گزارش تغییرات، ابتدا دکمه «اعمال اصلاحات روی پیش‌نمایش» را بزنید.
+        </div>
+      ) : null}
+
+      {review.errors.length ? (
+        <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-400/30 dark:bg-rose-500/10">
+          <div className="text-xs font-black text-rose-700 dark:text-rose-200">خطاهای لازم‌الاصلاح</div>
+          <div className="mt-2 grid gap-2">
+            {review.errors.map((issue) => (
+              <div className="rounded-lg bg-white/80 p-3 text-xs font-bold leading-6 text-slate-700 dark:bg-[#0b1626]/80 dark:text-slate-200" key={issue.id}>
+                <div className="font-black text-rose-700 dark:text-rose-200">{issue.message}</div>
+                {issue.suggestion ? <div className="mt-1 text-emerald-700 dark:text-emerald-300">پیشنهاد اصلاح: {issue.suggestion}</div> : null}
+                {issue.projectName ? <div className="mt-1 text-slate-500 dark:text-slate-400">پروژه: {issue.projectName}</div> : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {review.warnings.length ? (
+        <div className="mt-3 rounded-lg border border-orange-200 bg-orange-50 p-3 dark:border-orange-400/30 dark:bg-orange-500/10">
+          <div className="text-xs font-black text-orange-700 dark:text-orange-200">هشدارها</div>
+          <div className="mt-2 grid gap-2">
+            {review.warnings.map((issue) => (
+              <div className="rounded-lg bg-white/80 p-3 text-xs font-bold leading-6 text-slate-700 dark:bg-[#0b1626]/80 dark:text-slate-200" key={issue.id}>
+                <div className="font-black text-orange-700 dark:text-orange-200">{issue.message}</div>
+                {issue.suggestion ? <div className="mt-1 text-emerald-700 dark:text-emerald-300">پیشنهاد اصلاح: {issue.suggestion}</div> : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-3 grid gap-2">
+        {review.summary.length ? (
+          review.summary.map((item) => (
+            <div className="rounded-lg bg-white/75 p-3 dark:bg-[#0b1626]/75" key={item.title}>
+              <div className="text-xs font-black text-slate-900 dark:text-white">{item.title}</div>
+              <div className="mt-2 grid gap-2 text-xs font-bold leading-6 text-slate-600 dark:text-slate-300 md:grid-cols-3">
+                <div>
+                  <div className="font-black text-emerald-700 dark:text-emerald-300">اضافه‌شده</div>
+                  {item.added.length ? item.added.slice(0, 12).map((value) => <div key={value}>+ {value}</div>) : <div>ندارد</div>}
+                </div>
+                <div>
+                  <div className="font-black text-cyan-700 dark:text-cyan-300">تغییریافته</div>
+                  {item.changed.length ? item.changed.slice(0, 12).map((value) => <div key={value}>• {value}</div>) : <div>ندارد</div>}
+                </div>
+                <div>
+                  <div className="font-black text-rose-700 dark:text-rose-300">حذف‌شده</div>
+                  {item.removed.length ? item.removed.slice(0, 12).map((value) => <div key={value}>- {value}</div>) : <div>ندارد</div>}
+                </div>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="rounded-lg bg-white/75 p-3 text-xs font-bold text-slate-600 dark:bg-[#0b1626]/75 dark:text-slate-300">
+            هیچ مورد اضافه‌شده، حذف‌شده یا تغییریافته‌ای برای ثبت پیدا نشد.
+          </div>
+        )}
+      </div>
+
+      <div className="mt-3 grid gap-2">
+        {review.changes.length ? (
+          review.changes.map((group: any) => (
+            <div className="rounded-lg bg-white/75 p-3 dark:bg-[#0b1626]/75" key={group.title}>
+              <div className="text-xs font-black text-slate-900 dark:text-white">{group.title}</div>
+              <ul className="mt-2 grid gap-1 text-xs font-bold leading-6 text-slate-600 dark:text-slate-300">
+                {group.rows.map((row: string) => <li key={row}>{row}</li>)}
+              </ul>
+            </div>
+          ))
+        ) : null}
+      </div>
+
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <button
+          className="h-10 rounded-lg border border-rose-200 bg-rose-50 px-4 text-sm font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+          onClick={onCancel}
+          type="button"
+        >
+          لغو بررسی فایل
+        </button>
+        <button
+          className="h-10 rounded-lg border border-cyan-200 bg-cyan-50 px-4 text-sm font-black text-cyan-700 transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-300 dark:hover:bg-cyan-500/20"
+          disabled={!hasUnsavedFixes}
+          onClick={onApplyFixes}
+          type="button"
+        >
+          اعمال اصلاحات روی پیش‌نمایش
+        </button>
+        <button
+          className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950"
+          disabled={!canConfirm}
+          onClick={onConfirm}
+          type="button"
+        >
+          تأیید و ثبت نهایی
+        </button>
+      </div>
+    </div>
+  );
+}
