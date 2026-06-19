@@ -28,7 +28,7 @@ export default function HomeScreen({
             سامانه مدیریت و گزارش‌دهی
           </h1>
           <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">
-            مسیر موردنظر را انتخاب کن.
+            لطفاً مسیر موردنظر را انتخاب کنید.
           </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
