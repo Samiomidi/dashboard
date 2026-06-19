@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { AdminImportReview } from "../../services/adminImportReviewService";
+import type { AdminImportIssue, AdminImportReview } from "../../services/adminImportReviewService";
 import type { DashboardData, ProjectRecord } from "../../types/dashboard";
 
 type AdminImportReviewPanelProps = {
@@ -80,8 +80,8 @@ function SelectField({
   );
 }
 
-function projectErrorMessages(review: AdminImportReview, project: ProjectRecord) {
-  return review.errors.filter((issue) => {
+function projectIssues(review: AdminImportReview, project: ProjectRecord): AdminImportIssue[] {
+  return [...review.errors, ...review.warnings].filter((issue) => {
     if (issue.section !== "projects") return false;
     if (project.id && issue.projectId === project.id) return true;
     if (project.name && issue.projectName === project.name) return true;
@@ -104,7 +104,7 @@ function ImportProjectFixBox({
   projectIndex: number;
   review: AdminImportReview;
 }) {
-  const errors = projectErrorMessages(review, project);
+  const issues = projectIssues(review, project);
   const statusOptions = filterOptions(data, "status");
   const clientTypeOptions = filterOptions(data, "clientType");
   const clientOptions = filterOptions(data, "client");
@@ -114,7 +114,7 @@ function ImportProjectFixBox({
   const isNewProject = !project.id || !originalIds.has(project.id);
   const needsCurrencyType = project.contractFinancialType === "ارزی" || project.contractFinancialType === "ریالی، ارزی";
 
-  if (!isNewProject && !errors.length) return null;
+  if (!issues.length) return null;
 
   return (
     <div className="rounded-xl border border-cyan-200 bg-cyan-50/80 p-3 dark:border-cyan-400/30 dark:bg-cyan-500/10">
@@ -132,13 +132,11 @@ function ImportProjectFixBox({
         </span>
       </div>
 
-      {errors.length ? (
-        <div className="mt-3 grid gap-1 rounded-lg border border-rose-200 bg-white/80 p-3 text-xs font-bold leading-6 text-rose-700 dark:border-rose-400/30 dark:bg-[#0b1626]/80 dark:text-rose-200">
-          {errors.map((issue) => (
-            <div key={issue.id}>• {issue.message}{issue.suggestion ? ` — ${issue.suggestion}` : ""}</div>
-          ))}
-        </div>
-      ) : null}
+      <div className="mt-3 grid gap-1 rounded-lg border border-rose-200 bg-white/80 p-3 text-xs font-bold leading-6 text-rose-700 dark:border-rose-400/30 dark:bg-[#0b1626]/80 dark:text-rose-200">
+        {issues.map((issue) => (
+          <div key={issue.id}>• {issue.message}{issue.suggestion ? ` — ${issue.suggestion}` : ""}</div>
+        ))}
+      </div>
 
       <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <InputField label="کد پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "id", value)} value={project.id ?? ""} />
@@ -169,10 +167,9 @@ export function AdminImportReviewPanel({
 }: AdminImportReviewPanelProps) {
   const hasErrors = review.errors.length > 0;
   const canConfirm = !hasErrors && review.summary.length > 0 && !hasUnsavedFixes;
-  const originalIds = new Set(originalData.projects.map((project) => project.id).filter(Boolean));
   const projectFixes = data.projects
     .map((project, index) => ({ project, index }))
-    .filter(({ project }) => !project.id || !originalIds.has(project.id) || projectErrorMessages(review, project).length > 0);
+    .filter(({ project }) => projectIssues(review, project).length > 0);
 
   return (
     <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-400/30 dark:bg-amber-500/10">
@@ -212,7 +209,7 @@ export function AdminImportReviewPanel({
           {projectFixes.map(({ project, index }) => (
             <ImportProjectFixBox
               data={data}
-              key={`${project.id || project.name || "new"}-${index}`}
+              key={`${project.id || project.name || "issue"}-${index}`}
               onProjectFieldChange={onProjectFieldChange}
               originalData={originalData}
               project={project}
