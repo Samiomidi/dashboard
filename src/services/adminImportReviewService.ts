@@ -47,6 +47,8 @@ interface ImportMode {
   section?: string;
 }
 
+type ApprovedBaseAdditions = Record<string, string[]>;
+
 const CONTRACT_TYPES = ["ریالی", "ارزی", "ریالی، ارزی"] as const;
 const CURRENCY_TYPES = ["دلار", "یورو", "پوند", "یوان", "درهم"] as const;
 const PERSIAN_DATE_PATTERN = /^\d{4}\/\d{2}\/\d{2}$/;
@@ -105,20 +107,16 @@ function importMode(data: DashboardData): ImportMode {
   return ((data as any).__importMode as ImportMode | undefined) ?? { mode: "full" };
 }
 
-function toSet(values: string[]) {
-  return new Set(values.map(normalizedText).filter(Boolean));
+function approvedBaseAdditions(data: DashboardData): ApprovedBaseAdditions {
+  return ((data as any).__approvedBaseAdditions as ApprovedBaseAdditions | undefined) ?? {};
 }
 
-function nearestOption(value: string, options: string[]) {
-  const normalized = normalizedText(value);
-  if (!normalized || !options.length) return undefined;
-  const exact = options.find((option) => normalizedText(option) === normalized);
-  if (exact) return exact;
-  const lower = normalized.toLowerCase();
-  return options.find((option) => {
-    const candidate = normalizedText(option).toLowerCase();
-    return candidate.includes(lower) || lower.includes(candidate);
-  });
+function isApproved(data: DashboardData, section: string, value: string) {
+  return Boolean(value && (approvedBaseAdditions(data)[section] ?? []).includes(value));
+}
+
+function toSet(values: string[]) {
+  return new Set(values.map(normalizedText).filter(Boolean));
 }
 
 function duplicateIds(data: DashboardData) {
@@ -181,27 +179,27 @@ function validateUniqueRequiredList(issues: AdminImportIssue[], section: string,
   });
 }
 
-function blockUnexpectedAdditions(issues: AdminImportIssue[], section: string, title: string, beforeValues: string[], afterValues: string[], currentMode: ImportMode) {
+function blockUnexpectedAdditions(issues: AdminImportIssue[], afterData: DashboardData, section: string, title: string, beforeValues: string[], afterValues: string[], currentMode: ImportMode) {
   const beforeSet = toSet(beforeValues);
   afterValues.map(normalizedText).filter(Boolean).filter((value) => !beforeSet.has(value)).forEach((value) => {
     const allowedSection = currentMode.mode === "section" && currentMode.section === section;
-    if (allowedSection) return;
+    if (allowedSection || isApproved(afterData, section, value)) return;
     pushIssue(issues, {
       field: `base:${section}`,
       message: `${title} جدید «${value}» در این نوع import مجاز نیست.`,
       section,
       severity: "error",
       suggestion: currentMode.mode === "full"
-        ? `ابتدا از تب «${sectionLabel(section)}» همین صفحه، این مقدار را به سیستم اضافه کنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.`
+        ? `این مورد در تب «${sectionLabel(section)}» پایین صفحه با کادر زرد نمایش داده شده است. اگر درست است، دکمه «تأیید و ثبت» همان ردیف را بزنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.`
         : `این مقدار باید قبل از import این بخش، از تب «${sectionLabel(section)}» در سیستم ثبت شده باشد.`,
       value,
     });
   });
 }
 
-function pushMissingBaseProjectReference(issues: AdminImportIssue[], project: ProjectRecord, field: keyof ProjectRecord, title: string, tab: string, validOptions: string[]) {
+function pushMissingBaseProjectReference(issues: AdminImportIssue[], afterData: DashboardData, project: ProjectRecord, field: keyof ProjectRecord, title: string, tab: string, section: string, validOptions: string[]) {
   const value = normalizedText(project[field]);
-  if (!value || validOptions.includes(value)) return;
+  if (!value || validOptions.includes(value) || isApproved(afterData, section, value)) return;
   pushIssue(issues, {
     field: `base:${String(field)}`,
     message: `${title} «${value}» برای پروژه «${project.name || project.id || "بدون نام"}» هنوز در سیستم ثبت نشده است.`,
@@ -209,22 +207,23 @@ function pushMissingBaseProjectReference(issues: AdminImportIssue[], project: Pr
     projectName: project.name,
     section: "projects",
     severity: "error",
-    suggestion: `ابتدا این مقدار را از تب «${tab}» همین صفحه اضافه کنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.`,
+    suggestion: `این مورد در تب «${tab}» پایین صفحه با کادر زرد نمایش داده شده است. اگر درست است، دکمه «تأیید و ثبت» همان ردیف را بزنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.`,
     value,
   });
 }
 
 function validateFullImportBaseRecords(issues: AdminImportIssue[], beforeData: DashboardData, afterData: DashboardData, beforeReferences: ImportedReferenceOptions, importedReferences: ImportedReferenceOptions, currentMode: ImportMode) {
-  blockUnexpectedAdditions(issues, "clients", "کارفرما", beforeReferences.clients, importedReferences.clients, currentMode);
-  blockUnexpectedAdditions(issues, "clientTypes", "نوع کارفرما", beforeReferences.clientTypes, importedReferences.clientTypes, currentMode);
-  blockUnexpectedAdditions(issues, "statuses", "وضعیت", beforeReferences.statuses, importedReferences.statuses, currentMode);
-  blockUnexpectedAdditions(issues, "managers", "مدیر پروژه", beforeReferences.managers, importedReferences.managers, currentMode);
-  blockUnexpectedAdditions(issues, "costCenters", "کد مرکز هزینه", beforeReferences.costCenters, importedReferences.costCenters, currentMode);
+  blockUnexpectedAdditions(issues, afterData, "clients", "کارفرما", beforeReferences.clients, importedReferences.clients, currentMode);
+  blockUnexpectedAdditions(issues, afterData, "clientTypes", "نوع کارفرما", beforeReferences.clientTypes, importedReferences.clientTypes, currentMode);
+  blockUnexpectedAdditions(issues, afterData, "statuses", "وضعیت", beforeReferences.statuses, importedReferences.statuses, currentMode);
+  blockUnexpectedAdditions(issues, afterData, "managers", "مدیر پروژه", beforeReferences.managers, importedReferences.managers, currentMode);
+  blockUnexpectedAdditions(issues, afterData, "costCenters", "کد مرکز هزینه", beforeReferences.costCenters, importedReferences.costCenters, currentMode);
 
   const beforeIds = new Set(beforeData.projects.map((project) => project.id).filter(Boolean));
   afterData.projects.forEach((project) => {
+    const projectKey = project.id || project.name;
     const isNew = project.id ? !beforeIds.has(project.id) : Boolean(project.name);
-    if (isNew && !(currentMode.mode === "section" && currentMode.section === "projects")) {
+    if (isNew && !(currentMode.mode === "section" && currentMode.section === "projects") && !isApproved(afterData, "projects", projectKey)) {
       pushIssue(issues, {
         field: "projectAddition",
         message: `پروژه جدید «${project.name || project.id || "بدون نام"}» از طریق این import مجاز نیست.`,
@@ -232,23 +231,23 @@ function validateFullImportBaseRecords(issues: AdminImportIssue[], beforeData: D
         projectName: project.name,
         section: "projects",
         severity: "error",
-        suggestion: "ابتدا پروژه را از تب «پروژه‌ها و تخصیص‌ها» همین صفحه اضافه کنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.",
-        value: project.id,
+        suggestion: "این پروژه در تب «پروژه‌ها و تخصیص‌ها» پایین صفحه با کادر زرد نمایش داده شده است. اگر درست است، دکمه «تأیید و ثبت» همان ردیف را بزنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.",
+        value: projectKey,
       });
       return;
     }
 
-    pushMissingBaseProjectReference(issues, project, "status", "وضعیت", "وضعیت‌ها", beforeReferences.statuses);
-    pushMissingBaseProjectReference(issues, project, "client", "کارفرما", "کارفرماها", beforeReferences.clients);
-    pushMissingBaseProjectReference(issues, project, "clientType", "نوع کارفرما", "نوع کارفرما", beforeReferences.clientTypes);
-    pushMissingBaseProjectReference(issues, project, "manager", "مدیر پروژه", "مدیران پروژه", beforeReferences.managers);
-    pushMissingBaseProjectReference(issues, project, "costCenterCode", "کد مرکز هزینه", "مراکز هزینه", beforeReferences.costCenters);
+    pushMissingBaseProjectReference(issues, afterData, project, "status", "وضعیت", "وضعیت‌ها", "statuses", beforeReferences.statuses);
+    pushMissingBaseProjectReference(issues, afterData, project, "client", "کارفرما", "کارفرماها", "clients", beforeReferences.clients);
+    pushMissingBaseProjectReference(issues, afterData, project, "clientType", "نوع کارفرما", "نوع کارفرما", "clientTypes", beforeReferences.clientTypes);
+    pushMissingBaseProjectReference(issues, afterData, project, "manager", "مدیر پروژه", "مدیران پروژه", "managers", beforeReferences.managers);
+    pushMissingBaseProjectReference(issues, afterData, project, "costCenterCode", "کد مرکز هزینه", "مراکز هزینه", "costCenters", beforeReferences.costCenters);
   });
 
   importedReferences.clients.forEach((client) => {
     const type = importedReferences.clientTypeMap[client];
-    if (!type) pushIssue(issues, { field: "base:clientType", message: `نوع کارفرما برای «${client}» مشخص نشده است.`, section: "clients", severity: "error", suggestion: "ابتدا نوع کارفرمای این کارفرما را از تب «کارفرماها» مشخص کنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.", value: client });
-    else if (!beforeReferences.clientTypes.includes(type) && !(currentMode.mode === "section" && currentMode.section === "clientTypes")) pushIssue(issues, { field: "base:clientType", message: `نوع کارفرمای «${type}» برای کارفرمای «${client}» هنوز در سیستم ثبت نشده است.`, section: "clients", severity: "error", suggestion: "ابتدا نوع کارفرما را از تب «نوع کارفرما» اضافه کنید؛ سپس کارفرماها یا اطلاعات کامل را دوباره import کنید.", value: client });
+    if (!type && !isApproved(afterData, "clients", client)) pushIssue(issues, { field: "base:clientType", message: `نوع کارفرما برای «${client}» مشخص نشده است.`, section: "clients", severity: "error", suggestion: "ابتدا نوع کارفرمای این کارفرما را از تب «کارفرماها» مشخص کنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.", value: client });
+    else if (type && !beforeReferences.clientTypes.includes(type) && !(currentMode.mode === "section" && currentMode.section === "clientTypes") && !isApproved(afterData, "clientTypes", type)) pushIssue(issues, { field: "base:clientType", message: `نوع کارفرمای «${type}» برای کارفرمای «${client}» هنوز در سیستم ثبت نشده است.`, section: "clients", severity: "error", suggestion: "این نوع کارفرما در تب «نوع کارفرما» پایین صفحه با کادر زرد نمایش داده شده است. اگر درست است، دکمه «تأیید و ثبت» همان ردیف را بزنید؛ سپس فایل اطلاعات کامل را دوباره import کنید.", value: type });
   });
 }
 
@@ -302,8 +301,8 @@ function validateProjectNumericFields(issues: AdminImportIssue[], project: Proje
   });
 }
 
-function buildReview(issues: AdminImportIssue[], beforeData: DashboardData, afterData: DashboardData, beforeReferences: ImportedReferenceOptions, importedReferences: ImportedReferenceOptions): AdminImportReview {
-  const summary = [projectSummary(beforeData, afterData), diffList("کارفرماها", beforeReferences.clients, importedReferences.clients), diffList("نوع کارفرما", beforeReferences.clientTypes, importedReferences.clientTypes), diffList("وضعیت‌های پروژه", beforeReferences.statuses, importedReferences.statuses), diffList("مدیران پروژه", beforeReferences.managers, importedReferences.managers), diffList("مراکز هزینه", beforeReferences.costCenters, importedReferences.costCenters)].filter((item) => item.added.length || item.changed.length || item.removed.length);
+function buildReview(issues: AdminImportIssue[], beforeData: DashboardData, afterData: DashboardData, beforeReferences: ImportedReferenceOptions, importedReferences: ImportedReferenceOptions, hideSummary = false): AdminImportReview {
+  const summary = hideSummary ? [] : [projectSummary(beforeData, afterData), diffList("کارفرماها", beforeReferences.clients, importedReferences.clients), diffList("نوع کارفرما", beforeReferences.clientTypes, importedReferences.clientTypes), diffList("وضعیت‌های پروژه", beforeReferences.statuses, importedReferences.statuses), diffList("مدیران پروژه", beforeReferences.managers, importedReferences.managers), diffList("مراکز هزینه", beforeReferences.costCenters, importedReferences.costCenters)].filter((item) => item.added.length || item.changed.length || item.removed.length);
   const errors = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return { additionsCount: summary.reduce((total, item) => total + item.added.length, 0), changes: adminChangeSummary(beforeData, afterData), errors, removalsCount: summary.reduce((total, item) => total + item.removed.length, 0), summary, warnings };
@@ -326,7 +325,7 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
 
   const hasBlockingBaseErrors = currentMode.mode === "full" && allIssues.some((issue) => issue.severity === "error" && (issue.field?.startsWith("base:") || issue.field === "projectAddition"));
   if (hasBlockingBaseErrors) {
-    return buildReview(allIssues.filter((issue) => issue.severity === "error" && (issue.field?.startsWith("base:") || issue.field === "projectAddition")), beforeData, afterData, beforeReferences, importedReferences);
+    return buildReview(allIssues.filter((issue) => issue.severity === "error" && (issue.field?.startsWith("base:") || issue.field === "projectAddition")), beforeData, afterData, beforeReferences, importedReferences, true);
   }
 
   const projectIds = new Map<string, number>();
@@ -343,5 +342,5 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
     if (count > 1) pushIssue(allIssues, { field: "id", message: `کد پروژه «${id}» ${count} بار تکرار شده است.`, section: "projects", severity: "error", suggestion: "کد پروژه باید یکتا باشد. اگر پروژه جدید است، آن را فقط از تب «پروژه‌ها و تخصیص‌ها» اضافه کنید.", value: id });
   });
 
-  return buildReview(allIssues, beforeData, afterData, beforeReferences, importedReferences);
+  return buildReview(allIssues, beforeData, afterData, beforeReferences, importedReferences, currentMode.mode === "full");
 }
