@@ -155,7 +155,8 @@ function pairRows(rows: PairRow[]) {
 
 function pairCols(): Col[] {
   return [{ key: "order", header: T.order, width: 10 }, { key: "label", header: T.label, width: 38 }, { key: "value", header: T.value, width: 28 }];
-}\n
+}
+
 function pairMap() {
   return { [T.order]: "order", [T.label]: "label", [T.value]: "value" };
 }
