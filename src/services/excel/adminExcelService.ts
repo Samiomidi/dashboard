@@ -1,7 +1,7 @@
 import { initialDashboardData } from "../../data/dashboardData";
 import type { DashboardData, ProjectRecord } from "../../types/dashboard";
 import { clone, uniqueValues } from "../../utils/common";
-import { getFilterOptions, normalizeAdminData, setFilterOptions } from "../dashboardDataService";
+import { getFilterOptions, getClientTypeMap, normalizeAdminData, setFilterOptions } from "../dashboardDataService";
 import {
   addDefinedName,
   addDropdown,
@@ -125,6 +125,21 @@ function applyClientRows(next: DashboardData, rows: Record<string, any>[]) {
   );
 }
 
+function explicitReferencesFromData(data: DashboardData) {
+  return {
+    clients: getFilterOptions(data, "client"),
+    clientTypeMap: getClientTypeMap(data),
+    clientTypes: getFilterOptions(data, "clientType"),
+    costCenters: data.filters.costCenterCodes ?? [],
+    managers: data.filters.projectManagers ?? [],
+    statuses: getFilterOptions(data, "status"),
+  };
+}
+
+function attachExplicitReferences(data: DashboardData, references: ReturnType<typeof explicitReferencesFromData>) {
+  return Object.assign(data, { __importReferenceOptions: references });
+}
+
 export async function downloadAdminExcel(data: DashboardData) {
   const workbook = await createWorkbook();
 
@@ -196,7 +211,9 @@ export async function importSectionExcel(file: File, section: string, data: Dash
     next.projects = applyProjectRowsWithoutTouchingUnchanged(next, rows);
   }
 
-  return normalizeAdminData(next);
+  const explicitReferences = explicitReferencesFromData(next);
+  const normalized = normalizeAdminData(next);
+  return attachExplicitReferences(normalized, explicitReferences);
 }
 
 export async function importAdminExcel(file: File, data: DashboardData) {
@@ -234,6 +251,7 @@ export async function importAdminExcel(file: File, data: DashboardData) {
   if (costCenterRows.length) next.filters.costCenterCodes = readOptions(costCenterRows);
   if (clients.length) applyClientRows(next, clients);
 
+  const explicitReferences = explicitReferencesFromData(next);
   const projects = rowsFrom(
     workbook,
     [EXCEL_TEXT.projects, "Projects"],
@@ -244,5 +262,6 @@ export async function importAdminExcel(file: File, data: DashboardData) {
     next.projects = applyProjectRowsWithoutTouchingUnchanged(next, projects);
   }
 
-  return normalizeAdminData(next);
+  const normalized = normalizeAdminData(next);
+  return attachExplicitReferences(normalized, explicitReferences);
 }
