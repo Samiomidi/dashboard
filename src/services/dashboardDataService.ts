@@ -58,7 +58,7 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   const income = parseNumber(next.dashboard.costRows[2]?.[1]);
 
   const cpi = planned ? spentProgress / planned : 0;
-  const spi = actual ? actual / planned : 0;
+  const spi = planned ? actual / planned : 0;
   const financial = totalCost ? income / totalCost : 0;
 
   next.dashboard.progress.percent = Math.round(actual);
