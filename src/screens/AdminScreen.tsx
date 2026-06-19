@@ -6,7 +6,7 @@ import { Header } from "../components/layout/Header";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
 import type { AdminImportReview } from "../services/adminImportReviewService";
 import type { PendingBugReportDraft } from "../services/bugReportService";
-import type { DashboardData } from "../types/dashboard";
+import type { DashboardData, ProjectRecord } from "../types/dashboard";
 import {
   BugReportsAdminSection,
   ClientsAdminSection,
@@ -230,6 +230,22 @@ export default function AdminScreen({
     }
   }
 
+  function updatePreviewProjectField(projectIndex: number, field: keyof ProjectRecord, value: string) {
+    setEditingData((current) => {
+      const next = tools.clone(current);
+      const project = next.projects[projectIndex];
+      if (!project) return current;
+
+      (project as any)[field] = value;
+      if (field === "id") project.dashboard.projectInfo[1][1] = value;
+      if (field === "client") project.dashboard.projectInfo[0][1] = value;
+      if (field === "manager") project.dashboard.projectInfo[2][1] = value;
+      if (field === "status") project.dashboard.projectStatus = value;
+
+      return next;
+    });
+  }
+
   function applyEditingDataToPendingImport() {
     const nextImport = buildImportState(editingData);
     setPendingImport(nextImport);
@@ -400,6 +416,7 @@ export default function AdminScreen({
 
           {pendingImport ? (
             <AdminImportReviewPanel
+              data={editingData}
               hasUnsavedFixes={hasUnsavedTabChanges}
               onApplyFixes={applyEditingDataToPendingImport}
               onCancel={() =>
@@ -421,6 +438,8 @@ export default function AdminScreen({
                   title: "تغییرات فایل ثبت نهایی شود؟",
                 })
               }
+              onProjectFieldChange={updatePreviewProjectField}
+              originalData={data}
               review={pendingImport.review}
             />
           ) : null}
