@@ -22,6 +22,16 @@ export const BASE_PROJECT_COLUMNS: ExcelColumn[] = [
   { key: "finishDate", header: EXCEL_TEXT.finish, width: 22 },
 ];
 
+function valueOrFallback(value: unknown, fallback: unknown) {
+  return value === undefined ? fallback : value;
+}
+
+function parseOptionalNumber(value: unknown) {
+  if (value === "" || value === null || value === undefined) return null;
+  const numberValue = Number(value);
+  return Number.isFinite(numberValue) ? numberValue : value;
+}
+
 export function pairRows(rows: PairRow[]) {
   return rows.map(([label, value], index) => ({ order: index + 1, label, value }));
 }
@@ -137,20 +147,20 @@ export function buildAdminProject(row: Record<string, any>, template?: ProjectRe
   const base = template ?? initialDashboardData.projects[0];
   const project = clone(base);
 
-  project.id = row.id || base.id;
-  project.name = row.name || base.name;
-  project.status = row.status || base.status;
-  project.clientType = row.clientType || base.clientType;
-  project.client = row.client || base.client;
-  project.manager = row.manager || base.manager;
-  project.costCenterCode = row.costCenterCode || base.costCenterCode;
-  project.contractFinancialType = row.contractFinancialType || base.contractFinancialType || "";
-  project.currencyType = row.currencyType || base.currencyType || "";
+  project.id = valueOrFallback(row.id, base.id) as string;
+  project.name = valueOrFallback(row.name, base.name) as string;
+  project.status = valueOrFallback(row.status, base.status) as string;
+  project.clientType = valueOrFallback(row.clientType, base.clientType) as string;
+  project.client = valueOrFallback(row.client, base.client) as string;
+  project.manager = valueOrFallback(row.manager, base.manager) as string;
+  project.costCenterCode = valueOrFallback(row.costCenterCode, base.costCenterCode) as string;
+  project.contractFinancialType = valueOrFallback(row.contractFinancialType, base.contractFinancialType ?? "") as string;
+  project.currencyType = valueOrFallback(row.currencyType, base.currencyType ?? "") as string;
   project.dashboard.projectInfo[0][1] = project.client;
   project.dashboard.projectInfo[1][1] = project.id;
   project.dashboard.projectInfo[2][1] = project.manager;
-  project.dashboard.projectInfo[3][1] = row.finishDate || project.dashboard.projectInfo[3][1];
-  project.dashboard.projectInfo[4][1] = row.startDate || project.dashboard.projectInfo[4][1];
+  project.dashboard.projectInfo[3][1] = valueOrFallback(row.finishDate, project.dashboard.projectInfo[3][1]) as string;
+  project.dashboard.projectInfo[4][1] = valueOrFallback(row.startDate, project.dashboard.projectInfo[4][1]) as string;
   project.dashboard.projectStatus = project.status;
 
   return project;
@@ -168,16 +178,15 @@ export function applyProjectRow(row: ExcelRow, template: ProjectRecord, existing
     });
 
   if (row.progressPercent !== undefined) {
-    project.dashboard.progress.percent = Number(row.progressPercent) || 0;
+    project.dashboard.progress.percent = parseOptionalNumber(row.progressPercent) as any;
   }
 
   project.dashboard.sCurveChart.datasets = project.dashboard.sCurveChart.datasets.map(
     (dataset, datasetIndex) => ({
       ...dataset,
-      data: project.dashboard.sCurveChart.labels.map((_, monthIndex) => {
-        const value = row[`sCurve_${datasetIndex + 1}_${monthIndex + 1}`];
-        return value === "" ? null : Number(value);
-      }),
+      data: project.dashboard.sCurveChart.labels.map((_, monthIndex) =>
+        parseOptionalNumber(row[`sCurve_${datasetIndex + 1}_${monthIndex + 1}`]) as any,
+      ),
     }),
   );
 
