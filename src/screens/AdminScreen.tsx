@@ -71,6 +71,34 @@ interface AdminScreenProps {
   tools: AdminTools;
 }
 
+function uniqueValues(values: string[] = []) {
+  return [...new Set(values.map((value) => String(value ?? "").trim()).filter(Boolean))];
+}
+
+function replaceValue(values: string[] = [], oldValue: string, nextValue: string) {
+  return uniqueValues(values.map((value) => (value === oldValue ? nextValue : value)));
+}
+
+function setFilterOptions(data: DashboardData, id: string, options: string[]) {
+  data.filters.filterGroups = data.filters.filterGroups.map((group) =>
+    group.id === id ? { ...group, options: uniqueValues(options) } : group,
+  );
+}
+
+function importReferences(data: DashboardData) {
+  const imported = (data as any).__importReferenceOptions;
+  if (imported) return imported;
+  const clientTypeMap = data.filters.clientTypesByClient ?? {};
+  return {
+    clients: data.filters.filterGroups.find((group) => group.id === "client")?.options ?? Object.keys(clientTypeMap),
+    clientTypeMap,
+    clientTypes: data.filters.filterGroups.find((group) => group.id === "clientType")?.options ?? [],
+    costCenters: data.filters.costCenterCodes ?? [],
+    managers: data.filters.projectManagers ?? [],
+    statuses: data.filters.filterGroups.find((group) => group.id === "status")?.options ?? [],
+  };
+}
+
 export default function AdminScreen({
   data,
   isDark,
@@ -169,6 +197,29 @@ export default function AdminScreen({
     const normalized = tools.normalizeAdminData(nextData);
     const review = tools.reviewAdminImport(data, normalized);
     return { data: normalized, review };
+  }
+
+  function applyPreviewEdit(nextEditedData: DashboardData) {
+    if (!pendingImport) {
+      setEditingData(nextEditedData);
+      return;
+    }
+
+    const nextImport = buildImportState(nextEditedData);
+    setEditingData(nextImport.data);
+    setPendingImport(nextImport);
+
+    if (nextImport.review.errors.length) {
+      setMessage("پیش‌نمایش با اصلاحات جدید دوباره کنترل شد و هنوز خطاهای لازم‌الاصلاح وجود دارد.");
+      return;
+    }
+
+    if (nextImport.review.warnings.length) {
+      setMessage("پیش‌نمایش با اصلاحات جدید دوباره کنترل شد و فقط هشدار باقی مانده است.");
+      return;
+    }
+
+    setMessage("پیش‌نمایش با اصلاحات جدید دوباره کنترل شد و آماده ثبت نهایی است.");
   }
 
   function previewData(nextData: DashboardData, successMessage: string) {
@@ -270,35 +321,113 @@ export default function AdminScreen({
 
     (project as any)[field] = value;
     if (field === "id") project.dashboard.projectInfo[1][1] = value;
-    if (field === "client") project.dashboard.projectInfo[0][1] = value;
+    if (field === "client") {
+      const clientTypeMap = importReferences(next).clientTypeMap ?? {};
+      project.clientType = clientTypeMap[value] ?? "";
+      project.dashboard.projectInfo[0][1] = value;
+    }
     if (field === "manager") project.dashboard.projectInfo[2][1] = value;
     if (field === "status") project.dashboard.projectStatus = value;
 
     return next;
   }
 
+  function updateReferenceValue(
+    sourceData: DashboardData,
+    section: string,
+    value: string,
+    nextValue: string,
+  ) {
+    const next = tools.clone(sourceData);
+    const references = importReferences(next);
+    (next as any).__importReferenceOptions = references;
+
+    if (section === "clients") {
+      references.clients = replaceValue(references.clients, value, nextValue);
+      setFilterOptions(next, "client", references.clients);
+      const currentType = references.clientTypeMap[value] ?? "";
+      delete references.clientTypeMap[value];
+      if (nextValue) references.clientTypeMap[nextValue] = currentType;
+      next.filters.clientTypesByClient = references.clientTypeMap;
+      next.projects.forEach((project) => {
+        if (project.client !== value) return;
+        project.client = nextValue;
+        project.dashboard.projectInfo[0][1] = nextValue;
+      });
+    }
+
+    if (section === "clientTypes") {
+      references.clientTypes = replaceValue(references.clientTypes, value, nextValue);
+      setFilterOptions(next, "clientType", references.clientTypes);
+      Object.keys(references.clientTypeMap).forEach((client) => {
+        if (references.clientTypeMap[client] === value) references.clientTypeMap[client] = nextValue;
+      });
+      next.filters.clientTypesByClient = references.clientTypeMap;
+      next.projects.forEach((project) => {
+        if (project.clientType === value) project.clientType = nextValue;
+      });
+    }
+
+    if (section === "statuses") {
+      references.statuses = replaceValue(references.statuses, value, nextValue);
+      setFilterOptions(next, "status", references.statuses);
+      next.projects.forEach((project) => {
+        if (project.status !== value) return;
+        project.status = nextValue;
+        project.dashboard.projectStatus = nextValue;
+      });
+    }
+
+    if (section === "managers") {
+      references.managers = replaceValue(references.managers, value, nextValue);
+      next.filters.projectManagers = references.managers;
+      next.projects.forEach((project) => {
+        if (project.manager !== value) return;
+        project.manager = nextValue;
+        project.dashboard.projectInfo[2][1] = nextValue;
+      });
+    }
+
+    if (section === "costCenters") {
+      references.costCenters = replaceValue(references.costCenters, value, nextValue);
+      next.filters.costCenterCodes = references.costCenters;
+      next.projects.forEach((project) => {
+        if (project.costCenterCode === value) project.costCenterCode = nextValue;
+      });
+    }
+
+    return next;
+  }
+
+  function updateClientTypeForClient(sourceData: DashboardData, client: string, clientType: string) {
+    const next = tools.clone(sourceData);
+    const references = importReferences(next);
+    (next as any).__importReferenceOptions = references;
+
+    references.clientTypeMap[client] = clientType;
+    references.clientTypes = uniqueValues([...references.clientTypes, clientType]);
+    if (!references.clients.includes(client)) references.clients = uniqueValues([...references.clients, client]);
+    next.filters.clientTypesByClient = references.clientTypeMap;
+    setFilterOptions(next, "client", references.clients);
+    setFilterOptions(next, "clientType", references.clientTypes);
+
+    next.projects.forEach((project) => {
+      if (project.client === client) project.clientType = clientType;
+    });
+
+    return next;
+  }
+
   function updatePreviewProjectField(projectIndex: number, field: ImportProjectEditableField, value: string) {
-    if (!pendingImport) {
-      setEditingData((current) => updateProjectEditableField(current, projectIndex, field, value));
-      return;
-    }
+    applyPreviewEdit(updateProjectEditableField(editingData, projectIndex, field, value));
+  }
 
-    const nextEditedData = updateProjectEditableField(editingData, projectIndex, field, value);
-    const nextImport = buildImportState(nextEditedData);
-    setEditingData(nextImport.data);
-    setPendingImport(nextImport);
+  function updatePreviewReferenceValue(section: string, value: string, nextValue: string) {
+    applyPreviewEdit(updateReferenceValue(editingData, section, value, nextValue));
+  }
 
-    if (nextImport.review.errors.length) {
-      setMessage("پیش‌نمایش با اصلاحات جدید دوباره کنترل شد و هنوز خطاهای لازم‌الاصلاح وجود دارد.");
-      return;
-    }
-
-    if (nextImport.review.warnings.length) {
-      setMessage("پیش‌نمایش با اصلاحات جدید دوباره کنترل شد و فقط هشدار باقی مانده است.");
-      return;
-    }
-
-    setMessage("پیش‌نمایش با اصلاحات جدید دوباره کنترل شد و آماده ثبت نهایی است.");
+  function updatePreviewClientTypeForClient(client: string, clientType: string) {
+    applyPreviewEdit(updateClientTypeForClient(editingData, client, clientType));
   }
 
   function applyEditingDataToPendingImport() {
@@ -484,6 +613,7 @@ export default function AdminScreen({
                   title: "آیا از لغو پیش‌نمایش فایل اطمینان دارید؟",
                 })
               }
+              onClientTypeForClientChange={updatePreviewClientTypeForClient}
               onConfirm={() =>
                 openConfirm({
                   confirmLabel: "تأیید و ثبت نهایی",
@@ -494,6 +624,7 @@ export default function AdminScreen({
                 })
               }
               onProjectFieldChange={updatePreviewProjectField}
+              onReferenceValueChange={updatePreviewReferenceValue}
               originalData={data}
               review={pendingImport.review}
             />
