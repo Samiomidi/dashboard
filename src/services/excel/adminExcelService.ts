@@ -1,0 +1,230 @@
+import { initialDashboardData } from "../../data/dashboardData";
+import type { DashboardData } from "../../types/dashboard";
+import { clone, uniqueValues } from "../../utils/common";
+import { getFilterOptions, normalizeAdminData, setFilterOptions } from "../dashboardDataService";
+import {
+  addDefinedName,
+  addDropdown,
+  addSheet,
+  columnsMap,
+  createWorkbook,
+  optionRows,
+  readOptions,
+  readWorkbookFile,
+  rowsFrom,
+  saveWorkbook,
+} from "./excelWorkbook";
+import { addReferenceSheets, clientRows } from "./excelReferences";
+import { EXCEL_TEXT } from "./excelText";
+import {
+  addProjectSheet,
+  applyProjectRow,
+  projectColumns,
+  projectRow,
+} from "./excelProjectRows";
+
+function sectionSheetName(section: string) {
+  return (
+    {
+      clients: EXCEL_TEXT.clients,
+      clientTypes: EXCEL_TEXT.clientTypes,
+      statuses: EXCEL_TEXT.statuses,
+      managers: EXCEL_TEXT.managers,
+      costCenters: EXCEL_TEXT.costCenters,
+      projects: EXCEL_TEXT.projects,
+    } as Record<string, string>
+  )[section] ?? section;
+}
+
+function sectionColumns(section: string, template = initialDashboardData.projects[0]) {
+  if (section === "clients") {
+    return [
+      { key: "order", header: EXCEL_TEXT.order, width: 10 },
+      { key: "name", header: EXCEL_TEXT.client, width: 36 },
+      { key: "type", header: EXCEL_TEXT.clientType, width: 28 },
+    ];
+  }
+
+  if (section === "clientTypes") {
+    return [
+      { key: "order", header: EXCEL_TEXT.order, width: 10 },
+      { key: "value", header: EXCEL_TEXT.clientType, width: 28 },
+    ];
+  }
+
+  if (section === "statuses") {
+    return [
+      { key: "order", header: EXCEL_TEXT.order, width: 10 },
+      { key: "value", header: EXCEL_TEXT.status, width: 28 },
+    ];
+  }
+
+  if (section === "managers") {
+    return [
+      { key: "order", header: EXCEL_TEXT.order, width: 10 },
+      { key: "value", header: EXCEL_TEXT.manager, width: 30 },
+    ];
+  }
+
+  if (section === "costCenters") {
+    return [
+      { key: "order", header: EXCEL_TEXT.order, width: 10 },
+      { key: "value", header: EXCEL_TEXT.costCenter, width: 30 },
+    ];
+  }
+
+  return projectColumns(template);
+}
+
+function sectionRows(data: DashboardData, section: string) {
+  return (
+    {
+      clients: clientRows(data),
+      clientTypes: optionRows(getFilterOptions(data, "clientType")),
+      statuses: optionRows(getFilterOptions(data, "status")),
+      managers: optionRows(data.filters.projectManagers),
+      costCenters: optionRows(data.filters.costCenterCodes),
+      projects: data.projects.map(projectRow),
+    } as Record<string, Record<string, any>[]>
+  )[section] ?? [];
+}
+
+function applyClientRows(next: DashboardData, rows: Record<string, any>[]) {
+  const clientTypeMap = { ...(next.filters.clientTypesByClient ?? {}) };
+
+  rows.forEach((row) => {
+    if (row.name) clientTypeMap[row.name] = row.type ?? clientTypeMap[row.name] ?? "";
+  });
+
+  next.filters.clientTypesByClient = clientTypeMap;
+  setFilterOptions(next, "client", Object.keys(clientTypeMap));
+  setFilterOptions(
+    next,
+    "clientType",
+    uniqueValues([...getFilterOptions(next, "clientType"), ...Object.values(clientTypeMap)]),
+  );
+}
+
+export async function downloadAdminExcel(data: DashboardData) {
+  const workbook = await createWorkbook();
+
+  addReferenceSheets(workbook, data);
+  addProjectSheet(workbook, data);
+
+  await saveWorkbook(workbook, EXCEL_TEXT.fullFile);
+}
+
+export async function downloadSectionExcel(data: DashboardData, section: string) {
+  const workbook = await createWorkbook();
+  const template = data.projects[0] ?? initialDashboardData.projects[0];
+
+  if (section === "projects") addReferenceSheets(workbook, data);
+
+  if (section === "clients") {
+    addSheet(
+      workbook,
+      EXCEL_TEXT.clientTypes,
+      [
+        { key: "order", header: EXCEL_TEXT.order, width: 10 },
+        { key: "value", header: EXCEL_TEXT.clientType, width: 28 },
+      ],
+      optionRows(getFilterOptions(data, "clientType")),
+    );
+    addDefinedName(workbook, "ClientTypesList", `'${EXCEL_TEXT.clientTypes}'!$B$2:$B$1048576`);
+  }
+
+  const worksheet = addSheet(
+    workbook,
+    sectionSheetName(section),
+    sectionColumns(section, template),
+    sectionRows(data, section),
+  );
+
+  if (section === "clients") addDropdown(worksheet, "type", "=ClientTypesList");
+
+  if (section === "projects") {
+    addDropdown(worksheet, "status", "=StatusesList");
+    addDropdown(worksheet, "clientType", "=ClientTypesList");
+    addDropdown(worksheet, "client", "=ClientsList");
+    addDropdown(worksheet, "manager", "=ManagersList");
+    addDropdown(worksheet, "costCenterCode", "=CostCentersList");
+    addDropdown(worksheet, "contractFinancialType", `"${EXCEL_TEXT.contractList}"`);
+  }
+
+  await saveWorkbook(workbook, `${section}-admin-data.xlsx`);
+}
+
+export async function importSectionExcel(file: File, section: string, data: DashboardData) {
+  const workbook = await readWorkbookFile(file);
+  const next = clone(data);
+  const template = next.projects[0] ?? initialDashboardData.projects[0];
+  const rows = rowsFrom(
+    workbook,
+    [sectionSheetName(section), section],
+    columnsMap(sectionColumns(section, template)),
+  );
+
+  if (!rows.length) return next;
+
+  if (section === "clients") applyClientRows(next, rows);
+  if (section === "clientTypes") setFilterOptions(next, "clientType", rows.map((row) => row.value));
+  if (section === "statuses") setFilterOptions(next, "status", rows.map((row) => row.value));
+  if (section === "managers") next.filters.projectManagers = uniqueValues(rows.map((row) => row.value));
+  if (section === "costCenters") next.filters.costCenterCodes = uniqueValues(rows.map((row) => row.value));
+
+  if (section === "projects") {
+    const byId = new Map(next.projects.map((project) => [project.id, project]));
+    next.projects = rows.map((row) => applyProjectRow(row, template, byId.get(row.id)));
+  }
+
+  return normalizeAdminData(next);
+}
+
+export async function importAdminExcel(file: File, data: DashboardData) {
+  const workbook = await readWorkbookFile(file);
+  const next = clone(data);
+  const template = next.projects[0] ?? initialDashboardData.projects[0];
+
+  const clientTypeRows = rowsFrom(workbook, [EXCEL_TEXT.clientTypes, "ClientTypes"], {
+    [EXCEL_TEXT.clientType]: "value",
+    value: "value",
+  });
+  const statusRows = rowsFrom(workbook, [EXCEL_TEXT.statuses, "StatusOptions"], {
+    [EXCEL_TEXT.status]: "value",
+    value: "value",
+  });
+  const clients = rowsFrom(workbook, [EXCEL_TEXT.clients, "Clients"], {
+    [EXCEL_TEXT.client]: "name",
+    [EXCEL_TEXT.clientType]: "type",
+    name: "name",
+    type: "type",
+    value: "name",
+  });
+  const managerRows = rowsFrom(workbook, [EXCEL_TEXT.managers, "ProjectManagers"], {
+    [EXCEL_TEXT.manager]: "value",
+    value: "value",
+  });
+  const costCenterRows = rowsFrom(workbook, [EXCEL_TEXT.costCenters, "CostCenters"], {
+    [EXCEL_TEXT.costCenter]: "value",
+    value: "value",
+  });
+
+  if (clientTypeRows.length) setFilterOptions(next, "clientType", readOptions(clientTypeRows));
+  if (statusRows.length) setFilterOptions(next, "status", readOptions(statusRows));
+  if (managerRows.length) next.filters.projectManagers = readOptions(managerRows);
+  if (costCenterRows.length) next.filters.costCenterCodes = readOptions(costCenterRows);
+  if (clients.length) applyClientRows(next, clients);
+
+  const projects = rowsFrom(
+    workbook,
+    [EXCEL_TEXT.projects, "Projects"],
+    columnsMap(projectColumns(template)),
+  );
+
+  if (projects.length) {
+    const byId = new Map(next.projects.map((project) => [project.id, project]));
+    next.projects = projects.map((row) => applyProjectRow(row, template, byId.get(row.id)));
+  }
+
+  return normalizeAdminData(next);
+}
