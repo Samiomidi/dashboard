@@ -339,14 +339,14 @@ export default function AdminScreen({
               onClick={() => tools.downloadAdminExcel(data)}
               type="button"
             >
-              خروجی قالب اطلاعات پایه
+              خروجی کل اطلاعات
             </button>
             <button
               className="h-11 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-black text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
               onClick={() => fileInputRef.current?.click()}
               type="button"
             >
-              ورود اطلاعات پایه از اکسل
+              ورود اطلاعات کامل از اکسل
             </button>
             <input
               accept=".xlsx,.xls"
