@@ -33,6 +33,15 @@ export interface AdminImportReview {
   warnings: AdminImportIssue[];
 }
 
+interface ImportedReferenceOptions {
+  clients: string[];
+  clientTypeMap: Record<string, string>;
+  clientTypes: string[];
+  costCenters: string[];
+  managers: string[];
+  statuses: string[];
+}
+
 const CONTRACT_TYPES = ["ریالی", "ارزی", "ریالی، ارزی"] as const;
 const CURRENCY_TYPES = ["دلار", "یورو", "پوند", "یوان", "درهم"] as const;
 const PERSIAN_DATE_PATTERN = /^\d{4}\/\d{2}\/\d{2}$/;
@@ -83,10 +92,34 @@ function projectMasterSignature(project: ProjectRecord) {
   );
 }
 
+function duplicateIds(data: DashboardData) {
+  const counts = new Map<string, number>();
+  data.projects.forEach((project) => {
+    const id = normalizedText(project.id);
+    if (!id) return;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  });
+  return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([id]) => id));
+}
+
 function isUnchangedExistingProject(beforeData: DashboardData, project: ProjectRecord) {
   if (!project.id) return false;
   const beforeProject = beforeData.projects.find((item) => item.id === project.id);
   return Boolean(beforeProject && projectMasterSignature(beforeProject) === projectMasterSignature(project));
+}
+
+function explicitReferences(data: DashboardData): ImportedReferenceOptions {
+  const imported = (data as any).__importReferenceOptions as ImportedReferenceOptions | undefined;
+  if (imported) return imported;
+
+  return {
+    clients: getFilterOptions(data, "client"),
+    clientTypeMap: getClientTypeMap(data),
+    clientTypes: getFilterOptions(data, "clientType"),
+    costCenters: data.filters.costCenterCodes ?? [],
+    managers: data.filters.projectManagers ?? [],
+    statuses: getFilterOptions(data, "status"),
+  };
 }
 
 function toSet(values: string[]) {
@@ -132,17 +165,18 @@ function diffList(title: string, before: string[], after: string[]) {
 }
 
 function projectSummary(beforeData: DashboardData, afterData: DashboardData) {
+  const duplicated = duplicateIds(afterData);
   const beforeById = new Map(beforeData.projects.map((project) => [project.id, project]));
   const afterById = new Map(afterData.projects.map((project) => [project.id, project]));
   const added = afterData.projects
-    .filter((project) => project.id && !beforeById.has(project.id))
+    .filter((project) => project.id && !duplicated.has(project.id) && !beforeById.has(project.id))
     .map((project) => `${project.name || "بدون نام"} (${project.id})`);
   const removed = beforeData.projects
-    .filter((project) => project.id && !afterById.has(project.id))
+    .filter((project) => project.id && !duplicated.has(project.id) && !afterById.has(project.id))
     .map((project) => `${project.name || "بدون نام"} (${project.id})`);
   const changed = afterData.projects
     .filter((project) => {
-      if (!project.id) return false;
+      if (!project.id || duplicated.has(project.id)) return false;
       const beforeProject = beforeById.get(project.id);
       return beforeProject && projectMasterSignature(beforeProject) !== projectMasterSignature(project);
     })
@@ -290,14 +324,7 @@ function validateProjectReferences(
   issues: AdminImportIssue[],
   project: ProjectRecord,
   beforeData: DashboardData,
-  reference: {
-    clients: string[];
-    clientTypes: string[];
-    costCenters: string[];
-    managers: string[];
-    statuses: string[];
-    clientTypeMap: Record<string, string>;
-  },
+  reference: ImportedReferenceOptions,
 ) {
   const label = project.name || project.id || "پروژه بدون نام";
   const referenceChecks: Array<[keyof ProjectRecord, string, string[]]> = [
@@ -422,12 +449,13 @@ function validateProjectNumericFields(issues: AdminImportIssue[], project: Proje
 
 export function reviewAdminImport(beforeData: DashboardData, afterData: DashboardData): AdminImportReview {
   const allIssues: AdminImportIssue[] = [];
-  const clientTypes = getFilterOptions(afterData, "clientType");
-  const clients = getFilterOptions(afterData, "client");
-  const statuses = getFilterOptions(afterData, "status");
-  const managers = afterData.filters.projectManagers ?? [];
-  const costCenters = afterData.filters.costCenterCodes ?? [];
-  const clientTypeMap = getClientTypeMap(afterData);
+  const importedReferences = explicitReferences(afterData);
+  const beforeReferences = explicitReferences(beforeData);
+  const clientTypes = importedReferences.clientTypes;
+  const clients = importedReferences.clients;
+  const statuses = importedReferences.statuses;
+  const managers = importedReferences.managers;
+  const costCenters = importedReferences.costCenters;
 
   validateUniqueRequiredList(allIssues, "clientTypes", "نوع کارفرما", clientTypes);
   validateUniqueRequiredList(allIssues, "clients", "کارفرما", clients);
@@ -435,14 +463,14 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
   validateUniqueRequiredList(allIssues, "managers", "مدیر پروژه", managers);
   validateUniqueRequiredList(allIssues, "costCenters", "کد مرکز هزینه", costCenters);
 
-  warnNewReferenceValues(allIssues, "clients", "کارفرما", getFilterOptions(beforeData, "client"), clients);
-  warnNewReferenceValues(allIssues, "clientTypes", "نوع کارفرما", getFilterOptions(beforeData, "clientType"), clientTypes);
-  warnNewReferenceValues(allIssues, "statuses", "وضعیت پروژه", getFilterOptions(beforeData, "status"), statuses);
-  warnNewReferenceValues(allIssues, "managers", "مدیر پروژه", beforeData.filters.projectManagers ?? [], managers);
-  warnNewReferenceValues(allIssues, "costCenters", "کد مرکز هزینه", beforeData.filters.costCenterCodes ?? [], costCenters);
+  warnNewReferenceValues(allIssues, "clients", "کارفرما", beforeReferences.clients, clients);
+  warnNewReferenceValues(allIssues, "clientTypes", "نوع کارفرما", beforeReferences.clientTypes, clientTypes);
+  warnNewReferenceValues(allIssues, "statuses", "وضعیت پروژه", beforeReferences.statuses, statuses);
+  warnNewReferenceValues(allIssues, "managers", "مدیر پروژه", beforeReferences.managers, managers);
+  warnNewReferenceValues(allIssues, "costCenters", "کد مرکز هزینه", beforeReferences.costCenters, costCenters);
 
   clients.forEach((client) => {
-    const type = clientTypeMap[client];
+    const type = importedReferences.clientTypeMap[client];
     if (!type) {
       pushIssue(allIssues, {
         field: "clientType",
@@ -474,14 +502,7 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
     if (id) projectIds.set(id, (projectIds.get(id) ?? 0) + 1);
 
     validateProjectRequiredFields(allIssues, project, index, beforeData);
-    validateProjectReferences(allIssues, project, beforeData, {
-      clients,
-      clientTypeMap,
-      clientTypes,
-      costCenters,
-      managers,
-      statuses,
-    });
+    validateProjectReferences(allIssues, project, beforeData, importedReferences);
     validateProjectEnumsAndTypes(allIssues, project);
     validateProjectNumericFields(allIssues, project);
   });
@@ -501,11 +522,11 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
 
   const summary = [
     projectSummary(beforeData, afterData),
-    diffList("کارفرماها", getFilterOptions(beforeData, "client"), clients),
-    diffList("نوع کارفرما", getFilterOptions(beforeData, "clientType"), clientTypes),
-    diffList("وضعیت‌های پروژه", getFilterOptions(beforeData, "status"), statuses),
-    diffList("مدیران پروژه", beforeData.filters.projectManagers ?? [], managers),
-    diffList("مراکز هزینه", beforeData.filters.costCenterCodes ?? [], costCenters),
+    diffList("کارفرماها", beforeReferences.clients, clients),
+    diffList("نوع کارفرما", beforeReferences.clientTypes, clientTypes),
+    diffList("وضعیت‌های پروژه", beforeReferences.statuses, statuses),
+    diffList("مدیران پروژه", beforeReferences.managers, managers),
+    diffList("مراکز هزینه", beforeReferences.costCenters, costCenters),
   ].filter((item) => item.added.length || item.changed.length || item.removed.length);
 
   const errors = allIssues.filter((issue) => issue.severity === "error");
