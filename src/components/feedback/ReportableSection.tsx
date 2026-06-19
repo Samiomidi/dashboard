@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import html2canvas from "html2canvas";
 import { BugIcon } from "../icons";
 import type { BugReportFilterContext } from "../../types/dashboard";
 
@@ -42,7 +41,7 @@ const INTERNAL_REPORT_BUTTON_ICON = `
     <path d="M9 7.13V6a3 3 0 0 1 6 0v1.13" />
     <path d="M12 20c-3.31 0-6-2.69-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.31-2.69 6-6 6Z" />
     <path d="M4 13H2" />
-    <path d="M22 13h-2" />
+    <path d="22 13h-2" />
     <path d="M5 19l2-2" />
     <path d="M19 19l-2-2" />
     <path d="M12 7v13" />
@@ -325,6 +324,7 @@ function prepareDetachedCaptureElement(targetElement: HTMLElement) {
 
 async function captureElementAsDataUrl(targetElement: HTMLElement) {
   await document.fonts?.ready;
+  const { default: html2canvas } = await import("html2canvas");
 
   const { captureBackground, clonedElement, width, wrapperElement } =
     prepareDetachedCaptureElement(targetElement);
@@ -360,197 +360,93 @@ async function captureElementAsDataUrl(targetElement: HTMLElement) {
   }
 }
 
-function getInternalCardTitle(element: HTMLElement, fallbackTitle: string) {
-  const titleElement = element.querySelector("h1, h2, h3, [data-report-title]");
-  const title = titleElement?.textContent?.trim();
-
-  return title || fallbackTitle;
-}
-
-function isSafeAutoReportCard(element: HTMLElement, rootElement: HTMLElement) {
-  if (element === rootElement) return false;
-  if (element.closest("label, button, input, select, textarea")) return false;
-  if (element.querySelector(':scope > [data-internal-report-button="true"]'))
-    return false;
-  if (element.dataset.reportButtonInjected === "true") return false;
-
-  const tagName = element.tagName.toLowerCase();
-  if (["input", "select", "textarea", "button", "label"].includes(tagName)) {
-    return false;
-  }
-
-  const rectangle = element.getBoundingClientRect();
-  return rectangle.width >= 180 && rectangle.height >= 70;
-}
-
-function CaptureLoadingOverlay() {
-  return (
-    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md">
-      <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-600/60 bg-[#07111f]/95 p-6 text-center shadow-2xl shadow-black/50">
-        <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-cyan-300/70 to-transparent" />
-        <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full border border-cyan-300/20 bg-cyan-400/5 shadow-[0_0_45px_rgba(34,211,238,0.18)]">
-          <div className="relative h-24 w-24 animate-[spin_1.4s_linear_infinite] rounded-full border border-cyan-300/30 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 shadow-inner">
-            {Array.from({ length: 12 }).map((_, index) => (
-              <span
-                className="absolute left-1/2 top-1/2 h-2 w-10 origin-left rounded-full bg-gradient-to-r from-cyan-200/90 to-slate-500/20"
-                key={index}
-                style={{ transform: `rotate(${index * 30}deg) translateX(7px)` }}
-              />
-            ))}
-            <div className="absolute inset-7 rounded-full border border-emerald-300/50 bg-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.28)]" />
-          </div>
-        </div>
-        <div className="mt-5 text-lg font-black text-white">
-          در حال آماده‌سازی اسکرین‌شات
-        </div>
-        <p className="mt-2 text-sm font-bold leading-7 text-slate-400">
-          نمای کارت با کیفیت بالا و ابعاد دقیق خودش ثبت می‌شود.
-        </p>
-        <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-800">
-          <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-l from-cyan-300 via-emerald-300 to-cyan-300" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function ReportableSection({
   area,
   children,
   className = "",
   dateRangeLabel,
   filtersSummary,
-  projectNames,
+  onOpenBugReport,
   projectId,
   projectName,
+  projectNames,
   sectionId,
   sectionTitle,
-  onOpenBugReport,
 }: ReportableSectionProps) {
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
-  const shouldShowReportButtons = area !== "admin";
-  const isReportingArea = area === "reporting";
-  const isDashboardArea = area === "dashboard";
+  const [captureError, setCaptureError] = useState(false);
 
-  async function openBugReportForElement(
-    targetElement: HTMLElement,
-    targetSectionId: string,
-    targetSectionTitle: string,
-  ) {
+  useEffect(() => {
+    if (!captureError) return;
+    const timer = window.setTimeout(() => setCaptureError(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, [captureError]);
+
+  async function handleBugReportClick() {
+    const targetElement = sectionRef.current;
+    if (!targetElement || isCapturing) return;
+
     setIsCapturing(true);
+    setCaptureError(false);
 
     try {
       const screenshotDataUrl = await captureElementAsDataUrl(targetElement);
-
       onOpenBugReport({
         area,
-        projectId,
-        projectName,
-        screenshotDataUrl,
-        sectionId: targetSectionId,
-        sectionTitle: targetSectionTitle,
         dateRangeLabel,
         filtersSummary,
+        projectId,
+        projectName,
         projectNames,
+        screenshotDataUrl,
+        sectionId,
+        sectionTitle,
       });
+    } catch {
+      setCaptureError(true);
     } finally {
       setIsCapturing(false);
     }
   }
 
-  useEffect(() => {
-    if (!shouldShowReportButtons) return;
-
-    const rootElement = sectionRef.current;
-    if (!rootElement) return;
-
-    const cleanupCallbacks: Array<() => void> = [];
-    const candidateCards = Array.from(
-      rootElement.querySelectorAll<HTMLElement>(
-        isReportingArea
-          ? '.rounded-lg.border, [data-reportable-card="true"]'
-          : '[data-reportable-card="true"]',
-      ),
-    );
-
-    candidateCards.forEach((cardElement, index) => {
-      if (!isSafeAutoReportCard(cardElement, rootElement)) return;
-
-      cardElement.dataset.reportButtonInjected = "true";
-      cardElement.classList.add("relative", "mt-4");
-
-      const buttonElement = document.createElement("button");
-      buttonElement.className = CARD_REPORT_BUTTON_CLASS;
-      buttonElement.dataset.internalReportButton = "true";
-      buttonElement.innerHTML = INTERNAL_REPORT_BUTTON_ICON;
-      buttonElement.title = "گزارش باگ همین کارت";
-      buttonElement.type = "button";
-
-      const cardTitle = getInternalCardTitle(cardElement, sectionTitle);
-      const handleClick = (event: MouseEvent) => {
-        event.preventDefault();
-        event.stopPropagation();
-        void openBugReportForElement(
-          cardElement,
-          `${sectionId}-card-${index + 1}`,
-          cardTitle,
-        );
-      };
-
-      buttonElement.addEventListener("click", handleClick);
-      cardElement.prepend(buttonElement);
-
-      cleanupCallbacks.push(() => {
-        buttonElement.removeEventListener("click", handleClick);
-        buttonElement.remove();
-        cardElement.dataset.reportButtonInjected = "false";
-      });
-    });
-
-    return () => {
-      cleanupCallbacks.forEach((cleanup) => cleanup());
-    };
-  }, [sectionId, sectionTitle, shouldShowReportButtons, isReportingArea]);
-
-  async function handleReportClick() {
-    if (!sectionRef.current) return;
-
-    await openBugReportForElement(sectionRef.current, sectionId, sectionTitle);
-  }
-
-  function renderSectionReportButton() {
-    if (!shouldShowReportButtons) return null;
-
-    const buttonClassName = isReportingArea
-      ? REPORTING_SECTION_REPORT_BUTTON_CLASS
-      : DASHBOARD_SECTION_REPORT_BUTTON_CLASS;
-
-    return (
-      <button
-        className={buttonClassName}
-        disabled={isCapturing}
-        onClick={handleReportClick}
-        title="گزارش باگ کل بخش"
-        type="button"
-      >
-        <BugIcon className="h-4 w-4" />
-        {isReportingArea ? <span>گزارش باگ این بخش</span> : null}
-      </button>
-    );
-  }
+  const isReportingArea = area === "reporting";
+  const buttonClassName = isReportingArea
+    ? REPORTING_SECTION_REPORT_BUTTON_CLASS
+    : DASHBOARD_SECTION_REPORT_BUTTON_CLASS;
 
   return (
-    <div
-      className={`relative min-w-0 ${isDashboardArea ? "h-full" : ""} ${className}`}
+    <section
+      className={`${isReportingArea ? "" : "relative"} ${className}`.trim()}
+      data-report-area={area}
+      data-report-section-id={sectionId}
       ref={sectionRef}
     >
-      <style>{`.dashboard-reportable-content > * { height: 100%; }`}</style>
-      {isCapturing ? <CaptureLoadingOverlay /> : null}
-      {renderSectionReportButton()}
-      <div className={isDashboardArea ? "dashboard-reportable-content h-full" : ""}>
-        {children}
-      </div>
-    </div>
+      <button
+        aria-label={`گزارش مشکل ${sectionTitle}`}
+        className={buttonClassName}
+        data-internal-report-button="true"
+        disabled={isCapturing}
+        onClick={handleBugReportClick}
+        title={captureError ? "ثبت تصویر این بخش انجام نشد" : "گزارش مشکل این بخش"}
+        type="button"
+      >
+        {isReportingArea ? (
+          <>
+            <BugIcon className="h-4 w-4" />
+            {isCapturing
+              ? "در حال آماده‌سازی گزارش..."
+              : captureError
+                ? "ثبت تصویر انجام نشد"
+                : "گزارش مشکل این بخش"}
+          </>
+        ) : (
+          <span
+            dangerouslySetInnerHTML={{ __html: INTERNAL_REPORT_BUTTON_ICON }}
+          />
+        )}
+      </button>
+      {children}
+    </section>
   );
 }
