@@ -136,8 +136,15 @@ function explicitReferencesFromData(data: DashboardData) {
   };
 }
 
-function attachExplicitReferences(data: DashboardData, references: ReturnType<typeof explicitReferencesFromData>) {
-  return Object.assign(data, { __importReferenceOptions: references });
+function attachExplicitReferences(
+  data: DashboardData,
+  references: ReturnType<typeof explicitReferencesFromData>,
+  importMeta: { mode: "full" | "section"; section?: string },
+) {
+  return Object.assign(data, {
+    __importMode: importMeta,
+    __importReferenceOptions: references,
+  });
 }
 
 export async function downloadAdminExcel(data: DashboardData) {
@@ -213,7 +220,7 @@ export async function importSectionExcel(file: File, section: string, data: Dash
 
   const explicitReferences = explicitReferencesFromData(next);
   const normalized = normalizeAdminData(next);
-  return attachExplicitReferences(normalized, explicitReferences);
+  return attachExplicitReferences(normalized, explicitReferences, { mode: "section", section });
 }
 
 export async function importAdminExcel(file: File, data: DashboardData) {
@@ -263,5 +270,5 @@ export async function importAdminExcel(file: File, data: DashboardData) {
   }
 
   const normalized = normalizeAdminData(next);
-  return attachExplicitReferences(normalized, explicitReferences);
+  return attachExplicitReferences(normalized, explicitReferences, { mode: "full" });
 }
