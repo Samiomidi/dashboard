@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { initialDashboardData } from "../data/dashboardData";
 import type { DashboardData, PairRow, ProjectRecord } from "../types/dashboard";
 import { clone, uniqueValues } from "../utils/common";
@@ -62,6 +62,12 @@ const val = (v: ExcelJS.CellValue) => {
   return String(v);
 };
 
+async function createWorkbook() {
+  const mod = await import("exceljs");
+  const runtime = (mod.default ?? mod) as typeof import("exceljs");
+  return new runtime.Workbook();
+}
+
 function columnsMap(cols: Col[]) {
   return Object.fromEntries(cols.map((c) => [c.header, c.key]));
 }
@@ -87,7 +93,7 @@ function rowsFrom(wb: ExcelJS.Workbook, names: string[], map: Record<string, str
 }
 
 async function readFile(file: File) {
-  const wb = new ExcelJS.Workbook();
+  const wb = await createWorkbook();
   await wb.xlsx.load((await file.arrayBuffer()) as any);
   return wb;
 }
@@ -273,7 +279,7 @@ export function buildAdminProject(row: Record<string, any>, template?: ProjectRe
 }
 
 export async function downloadTabExcel(project: ProjectRecord, tab: "general" | "progress" | "financial") {
-  const wb = new ExcelJS.Workbook();
+  const wb = await createWorkbook();
   if (tab === "general") {
     refs(wb, refData(project));
     const ws = sheet(wb, "General", [{ key: "key", header: T.key, width: 24 }, { key: "label", header: T.label, width: 32 }, { key: "value", header: T.value, width: 36 }], generalRows(project));
@@ -335,14 +341,14 @@ function sectionRows(data: DashboardData, section: string) {
 }
 
 export async function downloadAdminExcel(data: DashboardData) {
-  const wb = new ExcelJS.Workbook();
+  const wb = await createWorkbook();
   refs(wb, data);
   addProjects(wb, data);
   await save(wb, T.fullFile);
 }
 
 export async function downloadSectionExcel(data: DashboardData, section: string) {
-  const wb = new ExcelJS.Workbook();
+  const wb = await createWorkbook();
   const template = data.projects[0] ?? initialDashboardData.projects[0];
   if (section === "projects") refs(wb, data);
   if (section === "clients") {
