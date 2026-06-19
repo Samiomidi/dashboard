@@ -15,7 +15,7 @@ function optionChanges(label: string, before: string[] = [], after: string[] = [
   return rows.length ? { title: label, rows } : null;
 }
 
-function rowValue(row: SheetRow, key: string) {
+function rowValue(row: SheetRow | undefined, key: string) {
   return row?.[key] ?? "";
 }
 
@@ -52,11 +52,11 @@ function projectChanges(beforeData: DashboardData, afterData: DashboardData) {
   const afterRows = projectMasterRows(afterData);
   const beforeById = new Map(beforeRows.map((row) => [row.id, row]));
   const afterById = new Map(afterRows.map((row) => [row.id, row]));
-  const added = afterRows.filter((row) => !beforeById.has(row.id)).map((row) => row.name || row.id);
+  const added = afterRows.filter((row) => !beforeById.has(row.id)).map((row) => row.name || row.id || "پروژه بدون کد");
   const removed = beforeRows.filter((row) => !afterById.has(row.id)).map((row) => row.name || row.id);
   const changedFields = ["name", "status", "clientType", "client", "manager", "costCenterCode", "contractFinancialType", "currencyType", "startDate", "finishDate"];
   const updated = afterRows
-    .filter((row) => beforeById.has(row.id))
+    .filter((row) => row.id && beforeById.has(row.id))
     .filter((row) =>
       changedFields.some((key) => rowValue(row, key) !== rowValue(beforeById.get(row.id), key)),
     )
@@ -69,12 +69,13 @@ function projectChanges(beforeData: DashboardData, afterData: DashboardData) {
 }
 
 function sectionChanges(beforeData: DashboardData, afterData: DashboardData, label: string, sectionKey: string) {
+  const beforeProjectIds = new Set(beforeData.projects.map((project) => project.id).filter(Boolean));
   const beforeRows = scopedPairRows(beforeData.projects, sectionKey);
-  const afterRows = scopedPairRows(afterData.projects, sectionKey);
+  const afterRows = scopedPairRows(afterData.projects, sectionKey).filter((row) => beforeProjectIds.has(row.projectId));
   const beforeMap = new Map<string, any>(beforeRows.map((row) => [`${row.projectId}-${row.order}`, row]));
   const changed = afterRows.filter((row) => {
     const previous = beforeMap.get(`${row.projectId}-${row.order}`);
-    return !previous || previous.label !== row.label || previous.value !== row.value;
+    return previous && (previous.label !== row.label || previous.value !== row.value);
   });
   return changed.length ? { title: label, rows: [`${changed.length} ردیف تغییر کرده است.`] } : null;
 }
