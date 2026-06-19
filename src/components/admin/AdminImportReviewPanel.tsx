@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import type { AdminImportIssue, AdminImportReview } from "../../services/adminImportReviewService";
 import type { DashboardData, ProjectRecord } from "../../types/dashboard";
 
+type ImportProjectEditableField = keyof ProjectRecord | "startDate" | "finishDate";
+
 type AdminImportReviewPanelProps = {
   data: DashboardData;
   hasUnsavedFixes: boolean;
@@ -9,7 +11,7 @@ type AdminImportReviewPanelProps = {
   onCancel: () => void;
   onConfirm: () => void;
   onApplyFixes: () => void;
-  onProjectFieldChange: (projectIndex: number, field: keyof ProjectRecord, value: string) => void;
+  onProjectFieldChange: (projectIndex: number, field: ImportProjectEditableField, value: string) => void;
   review: AdminImportReview;
 };
 
@@ -99,7 +101,7 @@ function ImportProjectFixBox({
 }: {
   data: DashboardData;
   originalData: DashboardData;
-  onProjectFieldChange: (projectIndex: number, field: keyof ProjectRecord, value: string) => void;
+  onProjectFieldChange: (projectIndex: number, field: ImportProjectEditableField, value: string) => void;
   project: ProjectRecord;
   projectIndex: number;
   review: AdminImportReview;
@@ -113,6 +115,7 @@ function ImportProjectFixBox({
   const originalIds = new Set(originalData.projects.map((item) => item.id).filter(Boolean));
   const isNewProject = !project.id || !originalIds.has(project.id);
   const needsCurrencyType = project.contractFinancialType === "ارزی" || project.contractFinancialType === "ریالی، ارزی";
+  const hasDateIssue = issues.some((issue) => String(issue.field ?? "").includes("تاریخ") || issue.message.includes("تاریخ"));
 
   if (!issues.length) return null;
 
@@ -124,7 +127,7 @@ function ImportProjectFixBox({
             تکمیل اطلاعات پروژه: {project.name || project.id || `ردیف ${projectIndex + 1}`}
           </div>
           <p className="mt-1 text-xs font-bold leading-6 text-cyan-800 dark:text-cyan-200/80">
-            این اصلاحات فقط روی پیش‌نمایش فایل اعمال می‌شود. بعد از تکمیل، دکمه «اعمال اصلاحات روی پیش‌نمایش» را بزن تا خطاها دوباره محاسبه شوند.
+            این اصلاحات فقط روی پیش‌نمایش فایل اعمال می‌شود و خطاها با هر تغییر دوباره کنترل می‌شوند.
           </p>
         </div>
         <span className="w-fit rounded-full bg-white px-3 py-1 text-xs font-black text-cyan-700 dark:bg-[#0b1626] dark:text-cyan-300">
@@ -149,6 +152,12 @@ function ImportProjectFixBox({
         <SelectField label="نوع مالی قرارداد" onChange={(value) => onProjectFieldChange(projectIndex, "contractFinancialType", value)} options={CONTRACT_TYPES} value={project.contractFinancialType ?? ""} />
         {needsCurrencyType ? (
           <SelectField label="نوع ارز" onChange={(value) => onProjectFieldChange(projectIndex, "currencyType", value)} options={CURRENCY_TYPES} value={project.currencyType ?? ""} />
+        ) : null}
+        {hasDateIssue ? (
+          <>
+            <InputField label="تاریخ شروع" onChange={(value) => onProjectFieldChange(projectIndex, "startDate", value)} value={project.dashboard.projectInfo[4]?.[1] ?? ""} />
+            <InputField label="تاریخ پایان" onChange={(value) => onProjectFieldChange(projectIndex, "finishDate", value)} value={project.dashboard.projectInfo[3]?.[1] ?? ""} />
+          </>
         ) : null}
       </div>
     </div>
