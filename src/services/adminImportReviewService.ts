@@ -455,7 +455,7 @@ function validateProjectAdditions(
     if (currentMode.mode === "section" && currentMode.section === "projects") return;
 
     pushIssue(issues, {
-      field: "id",
+      field: "projectAddition",
       message: `پروژه جدید «${project.name || project.id || "بدون نام"}» از طریق این import مجاز نیست.`,
       projectId: project.id,
       projectName: project.name,
