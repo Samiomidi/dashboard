@@ -73,6 +73,33 @@ function normalizedText(value: unknown) {
   return String(value ?? "").trim();
 }
 
+function toEnglishDigits(value: unknown) {
+  const map: Record<string, string> = {
+    "۰": "0",
+    "۱": "1",
+    "۲": "2",
+    "۳": "3",
+    "۴": "4",
+    "۵": "5",
+    "۶": "6",
+    "۷": "7",
+    "۸": "8",
+    "۹": "9",
+    "٠": "0",
+    "١": "1",
+    "٢": "2",
+    "٣": "3",
+    "٤": "4",
+    "٥": "5",
+    "٦": "6",
+    "٧": "7",
+    "٨": "8",
+    "٩": "9",
+  };
+
+  return normalizedText(value).replace(/[۰-۹٠-٩]/g, (digit) => map[digit] ?? digit);
+}
+
 function isBlank(value: unknown) {
   return value === null || value === undefined || normalizedText(value) === "";
 }
@@ -80,7 +107,7 @@ function isBlank(value: unknown) {
 function isNumericLike(value: unknown) {
   if (isBlank(value)) return true;
   if (typeof value === "number") return Number.isFinite(value);
-  const text = normalizedText(value).replace(/,/g, "");
+  const text = toEnglishDigits(value).replace(/,/g, "");
   return text !== "" && Number.isFinite(Number(text));
 }
 
@@ -142,7 +169,7 @@ function suggestProjectId(data: DashboardData) {
   const ids = data.projects.map((project) => normalizedText(project.id)).filter(Boolean);
   const parsed = ids
     .map((id) => {
-      const match = id.match(/^(.*?)(\d+)$/);
+      const match = toEnglishDigits(id).match(/^(.*?)(\d+)$/);
       if (!match) return null;
       return { number: Number(match[2]), padding: match[2].length, prefix: match[1] };
     })
@@ -201,7 +228,7 @@ function projectHasBlockingFieldIssue(issues: AdminImportIssue[], project: Proje
     if (issue.section !== "projects" || issue.severity !== "error") return false;
     if (issue.projectId && issue.projectId === project.id) return true;
     if (issue.projectName && issue.projectName === project.name) return true;
-    return issueProjectKey && issue.message.includes(issueProjectKey);
+    return Boolean(issueProjectKey && issue.message.includes(issueProjectKey));
   });
 }
 
@@ -419,7 +446,7 @@ function validateProjectEnumsAndTypes(issues: AdminImportIssue[], project: Proje
     [startDate, "تاریخ شروع"],
     [finishDate, "تاریخ پایان"],
   ].forEach(([value, title]) => {
-    if (value && !PERSIAN_DATE_PATTERN.test(value)) {
+    if (value && !PERSIAN_DATE_PATTERN.test(toEnglishDigits(value))) {
       pushIssue(issues, {
         field: title,
         message: `${title} پروژه «${label}» باید با قالب 1403/01/01 وارد شود.`,
@@ -490,6 +517,7 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
         section: "clients",
         severity: "error",
         suggestion: "در تب کارفرماها، نوع کارفرما را از لیست انتخاب کنید.",
+        value: client,
       });
       return;
     }
@@ -503,7 +531,7 @@ export function reviewAdminImport(beforeData: DashboardData, afterData: Dashboar
         suggestion: nearestOption(type, clientTypes)
           ? `مقدار پیشنهادی: ${nearestOption(type, clientTypes)}`
           : "این نوع کارفرما را به شیت نوع کارفرما اضافه کنید یا مقدار را اصلاح کنید.",
-        value: type,
+        value: client,
       });
     }
   });
