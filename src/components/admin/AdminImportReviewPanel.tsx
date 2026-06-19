@@ -168,7 +168,7 @@ export function AdminImportReviewPanel({
   review,
 }: AdminImportReviewPanelProps) {
   const hasErrors = review.errors.length > 0;
-  const canConfirm = !hasErrors && review.changes.length > 0 && !hasUnsavedFixes;
+  const canConfirm = !hasErrors && review.summary.length > 0 && !hasUnsavedFixes;
   const originalIds = new Set(originalData.projects.map((project) => project.id).filter(Boolean));
   const projectFixes = data.projects
     .map((project, index) => ({ project, index }))
@@ -284,19 +284,6 @@ export function AdminImportReviewPanel({
             هیچ مورد اضافه‌شده، حذف‌شده یا تغییریافته‌ای برای ثبت پیدا نشد.
           </div>
         )}
-      </div>
-
-      <div className="mt-3 grid gap-2">
-        {review.changes.length ? (
-          review.changes.map((group: any) => (
-            <div className="rounded-lg bg-white/75 p-3 dark:bg-[#0b1626]/75" key={group.title}>
-              <div className="text-xs font-black text-slate-900 dark:text-white">{group.title}</div>
-              <ul className="mt-2 grid gap-1 text-xs font-bold leading-6 text-slate-600 dark:text-slate-300">
-                {group.rows.map((row: string) => <li key={row}>{row}</li>)}
-              </ul>
-            </div>
-          ))
-        ) : null}
       </div>
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:justify-end">
