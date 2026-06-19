@@ -1,0 +1,59 @@
+import { useEffect, useState } from "react";
+
+export type AppMode = "admin" | "dashboard" | "home" | "reporting";
+
+const routes: Record<string, AppMode> = {
+  "/admin": "admin",
+  "/": "home",
+  "/dashboard": "dashboard",
+  "/reporting": "reporting",
+};
+
+const paths: Record<AppMode, string> = {
+  admin: "/admin",
+  dashboard: "/dashboard",
+  home: "/",
+  reporting: "/reporting",
+};
+
+function modeFromPath() {
+  return routes[window.location.pathname] ?? "home";
+}
+
+export function useDashboardRouting() {
+  const [mode, setMode] = useState<AppMode>(modeFromPath);
+  const [isRouteLoading, setIsRouteLoading] = useState(false);
+  const [routeLoaderMode, setRouteLoaderMode] = useState<AppMode>(modeFromPath);
+
+  function showRouteLoader(nextMode: AppMode) {
+    setRouteLoaderMode(nextMode);
+    setIsRouteLoading(true);
+    window.setTimeout(() => {
+      setMode(nextMode);
+      setIsRouteLoading(false);
+    }, 850);
+  }
+
+  useEffect(() => {
+    function handlePopState() {
+      showRouteLoader(modeFromPath());
+    }
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  function navigate(nextMode: AppMode) {
+    if (nextMode === mode) return;
+
+    window.history.pushState({}, "", paths[nextMode]);
+    showRouteLoader(nextMode);
+  }
+
+  return {
+    isRouteLoading,
+    mode,
+    navigate,
+    routeLoaderMode,
+  };
+}
