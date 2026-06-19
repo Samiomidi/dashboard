@@ -14,6 +14,8 @@ import {
   SimpleOptionsAdminSection,
 } from "./AdminScreenSections";
 
+type ImportProjectEditableField = keyof ProjectRecord | "startDate" | "finishDate";
+
 interface ConfirmState {
   cancelLabel?: string;
   confirmLabel: string;
@@ -188,7 +190,7 @@ export default function AdminScreen({
     }
 
     setMessage(
-      nextImport.review.changes.length
+      nextImport.review.summary.length
         ? successMessage
         : "تغییری نسبت به اطلاعات فعلی پیدا نشد.",
     );
@@ -230,20 +232,57 @@ export default function AdminScreen({
     }
   }
 
-  function updatePreviewProjectField(projectIndex: number, field: keyof ProjectRecord, value: string) {
-    setEditingData((current) => {
-      const next = tools.clone(current);
-      const project = next.projects[projectIndex];
-      if (!project) return current;
+  function updateProjectEditableField(
+    sourceData: DashboardData,
+    projectIndex: number,
+    field: ImportProjectEditableField,
+    value: string,
+  ) {
+    const next = tools.clone(sourceData);
+    const project = next.projects[projectIndex];
+    if (!project) return sourceData;
 
-      (project as any)[field] = value;
-      if (field === "id") project.dashboard.projectInfo[1][1] = value;
-      if (field === "client") project.dashboard.projectInfo[0][1] = value;
-      if (field === "manager") project.dashboard.projectInfo[2][1] = value;
-      if (field === "status") project.dashboard.projectStatus = value;
-
+    if (field === "startDate") {
+      project.dashboard.projectInfo[4][1] = value;
       return next;
-    });
+    }
+
+    if (field === "finishDate") {
+      project.dashboard.projectInfo[3][1] = value;
+      return next;
+    }
+
+    (project as any)[field] = value;
+    if (field === "id") project.dashboard.projectInfo[1][1] = value;
+    if (field === "client") project.dashboard.projectInfo[0][1] = value;
+    if (field === "manager") project.dashboard.projectInfo[2][1] = value;
+    if (field === "status") project.dashboard.projectStatus = value;
+
+    return next;
+  }
+
+  function updatePreviewProjectField(projectIndex: number, field: ImportProjectEditableField, value: string) {
+    if (!pendingImport) {
+      setEditingData((current) => updateProjectEditableField(current, projectIndex, field, value));
+      return;
+    }
+
+    const nextEditedData = updateProjectEditableField(editingData, projectIndex, field, value);
+    const nextImport = buildImportState(nextEditedData);
+    setEditingData(nextImport.data);
+    setPendingImport(nextImport);
+
+    if (nextImport.review.errors.length) {
+      setMessage("پیش‌نمایش با اصلاحات جدید دوباره کنترل شد و هنوز خطاهای لازم‌الاصلاح وجود دارد.");
+      return;
+    }
+
+    if (nextImport.review.warnings.length) {
+      setMessage("پیش‌نمایش با اصلاحات جدید دوباره کنترل شد و فقط هشدار باقی مانده است.");
+      return;
+    }
+
+    setMessage("پیش‌نمایش با اصلاحات جدید دوباره کنترل شد و آماده ثبت نهایی است.");
   }
 
   function applyEditingDataToPendingImport() {
