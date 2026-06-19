@@ -30,6 +30,7 @@ const T = {
   key: fa("2qnZhNuM2K8="),
   label: fa("2LnZhtmI2KfZhg=="),
   value: fa("2YXZgtiv2KfYsQ=="),
+  progressPercent: fa("2b7bjNi02LHZgdiqINqp2YQ="),
   invalidTitle: fa("2YXZgtiv2KfYsSDZhtin2YXYudiq2KjYsQ=="),
   invalidText: fa("2YTYt9mB2KfZiyDZhdmC2K/Yp9ixINix2Kcg2KfYsiDZhNuM2LPYqiDZhdis2KfYsiDYp9mG2KrYrtin2Kgg2qnZhtuM2K8u"),
   fullFile: fa("ZGFzaGJvYXJkLWNvbXBsZXRlLWRhdGEueGxzeA=="),
@@ -154,8 +155,7 @@ function pairRows(rows: PairRow[]) {
 
 function pairCols(): Col[] {
   return [{ key: "order", header: T.order, width: 10 }, { key: "label", header: T.label, width: 38 }, { key: "value", header: T.value, width: 28 }];
-}
-
+}\n
 function pairMap() {
   return { [T.order]: "order", [T.label]: "label", [T.value]: "value" };
 }
