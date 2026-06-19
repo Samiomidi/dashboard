@@ -8,10 +8,22 @@ type AdminImportReviewPanelProps = {
   hasUnsavedFixes: boolean;
   originalData: DashboardData;
   onCancel: () => void;
+  onClientTypeForClientChange: (client: string, clientType: string) => void;
   onConfirm: () => void;
   onApplyFixes: () => void;
   onProjectFieldChange: (projectIndex: number, field: string, value: string) => void;
+  onReferenceValueChange: (section: string, value: string, nextValue: string) => void;
   review: AdminImportReview;
+};
+
+type ReferenceFixItem = {
+  field: string;
+  key: string;
+  message: string;
+  section: string;
+  severity: AdminImportIssue["severity"];
+  suggestion?: string;
+  value: string;
 };
 
 const CONTRACT_TYPES = ["ریالی", "ارزی", "ریالی، ارزی"];
@@ -107,9 +119,28 @@ function projectIssues(review: AdminImportReview, project: ProjectRecord): Admin
   return [...review.errors, ...review.warnings].filter((issue) => {
     if (issue.section !== "projects") return false;
     if (project.id && issue.projectId === project.id) return true;
+    if (project.id && issue.value === project.id) return true;
+    if (project.id && issue.message.includes(`«${project.id}»`)) return true;
     if (project.name && issue.projectName === project.name) return true;
     return !project.id && project.name && issue.message.includes(project.name);
   });
+}
+
+function referenceIssues(review: AdminImportReview): ReferenceFixItem[] {
+  return [...review.errors, ...review.warnings]
+    .filter((issue) => issue.section !== "projects")
+    .map((issue) => {
+      const value = String(issue.value ?? "").trim();
+      return {
+        field: String(issue.field ?? ""),
+        key: `${issue.section}:${issue.field ?? "field"}:${value || issue.message}`,
+        message: issue.message,
+        section: issue.section,
+        severity: issue.severity,
+        suggestion: issue.suggestion,
+        value,
+      };
+    });
 }
 
 function issueFields(issues: AdminImportIssue[]) {
@@ -148,12 +179,68 @@ function sCurveTargets(project: ProjectRecord, fields: Set<string>) {
 }
 
 function fieldIsResolved(currentIssueFields: Set<string>, field: string) {
-  if (field.startsWith("sCurve:")) return true;
   return !currentIssueFields.has(field);
 }
 
 function sCurveFieldIsResolved(currentIssueFields: Set<string>, label: string) {
   return !currentIssueFields.has(label);
+}
+
+function ReferenceFixBox({
+  clientTypeOptions,
+  data,
+  currentKeys,
+  item,
+  onClientTypeForClientChange,
+  onReferenceValueChange,
+}: {
+  clientTypeOptions: string[];
+  currentKeys: Set<string>;
+  data: DashboardData;
+  item: ReferenceFixItem;
+  onClientTypeForClientChange: (client: string, clientType: string) => void;
+  onReferenceValueChange: (section: string, value: string, nextValue: string) => void;
+}) {
+  const isResolved = !currentKeys.has(item.key);
+  const clientTypeMap = data.filters.clientTypesByClient ?? {};
+  const isClientTypeFix = item.section === "clients" && item.field === "clientType" && item.value;
+
+  return (
+    <div className="rounded-xl border border-orange-200 bg-orange-50/80 p-3 dark:border-orange-400/30 dark:bg-orange-500/10">
+      <div className="text-sm font-black text-orange-800 dark:text-orange-200">اصلاح اطلاعات مرجع</div>
+      <div className="mt-2 rounded-lg bg-white/80 p-3 text-xs font-bold leading-6 text-slate-700 dark:bg-[#0b1626]/80 dark:text-slate-200">
+        <div className={item.severity === "error" ? "text-rose-700 dark:text-rose-200" : "text-orange-700 dark:text-orange-200"}>{item.message}</div>
+        {item.suggestion ? <div className="mt-1 text-emerald-700 dark:text-emerald-300">پیشنهاد اصلاح: {item.suggestion}</div> : null}
+      </div>
+      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {isClientTypeFix ? (
+          <SelectField
+            isResolved={isResolved}
+            label={`نوع کارفرما برای «${item.value}»`}
+            onChange={(value) => onClientTypeForClientChange(item.value, value)}
+            options={clientTypeOptions}
+            value={clientTypeMap[item.value] ?? ""}
+          />
+        ) : item.value ? (
+          <InputField
+            isResolved={isResolved}
+            label="اصلاح مقدار مرجع"
+            onChange={(value) => onReferenceValueChange(item.section, item.value, value)}
+            value={item.value}
+          />
+        ) : null}
+        {item.section === "clients" && item.value && !isClientTypeFix ? (
+          <SelectField
+            isResolved={Boolean(clientTypeMap[item.value])}
+            label={`نوع کارفرما برای «${item.value}»`}
+            onChange={(value) => onClientTypeForClientChange(item.value, value)}
+            options={clientTypeOptions}
+            value={clientTypeMap[item.value] ?? ""}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function ImportProjectFixBox({
@@ -177,7 +264,6 @@ function ImportProjectFixBox({
 }) {
   const issues = projectIssues(review, project);
   const statusOptions = filterOptions(data, "status");
-  const clientTypeOptions = filterOptions(data, "clientType");
   const clientOptions = filterOptions(data, "client");
   const managerOptions = data.filters.projectManagers ?? [];
   const costCenterOptions = data.filters.costCenterCodes ?? [];
@@ -185,6 +271,7 @@ function ImportProjectFixBox({
   const isNewProject = !project.id || !originalIds.has(project.id);
   const needsCurrencyType = project.contractFinancialType === "ارزی" || project.contractFinancialType === "ریالی، ارزی" || fields.has("currencyType");
   const numericTargets = sCurveTargets(project, fields);
+  const needsClientField = fields.has("client") || fields.has("clientType");
 
   if (!fields.size) return null;
 
@@ -196,7 +283,7 @@ function ImportProjectFixBox({
             تکمیل اطلاعات پروژه: {project.name || project.id || `ردیف ${projectIndex + 1}`}
           </div>
           <p className="mt-1 text-xs font-bold leading-6 text-cyan-800 dark:text-cyan-200/80">
-            فیلدهای دارای خطا یا هشدار تا پایان اصلاح باقی می‌مانند. فیلد سبز یعنی مقدار آن در کنترل فعلی صحیح است.
+            فقط فیلدهای دارای خطا یا هشدار نمایش داده می‌شوند. نوع کارفرما با انتخاب کارفرما به‌صورت خودکار تعیین می‌شود.
           </p>
         </div>
         <span className="w-fit rounded-full bg-white px-3 py-1 text-xs font-black text-cyan-700 dark:bg-[#0b1626] dark:text-cyan-300">
@@ -220,14 +307,13 @@ function ImportProjectFixBox({
         {fields.has("id") ? <InputField isResolved={fieldIsResolved(currentIssueFields, "id")} label="کد پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "id", value)} value={project.id ?? ""} /> : null}
         {fields.has("name") ? <InputField isResolved={fieldIsResolved(currentIssueFields, "name")} label="نام پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "name", value)} value={project.name ?? ""} /> : null}
         {fields.has("status") ? <SelectField isResolved={fieldIsResolved(currentIssueFields, "status")} label="وضعیت پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "status", value)} options={statusOptions} value={project.status ?? ""} /> : null}
-        {fields.has("clientType") ? <SelectField isResolved={fieldIsResolved(currentIssueFields, "clientType")} label="نوع کارفرما" onChange={(value) => onProjectFieldChange(projectIndex, "clientType", value)} options={clientTypeOptions} value={project.clientType ?? ""} /> : null}
-        {fields.has("client") ? <SelectField isResolved={fieldIsResolved(currentIssueFields, "client")} label="کارفرما" onChange={(value) => onProjectFieldChange(projectIndex, "client", value)} options={clientOptions} value={project.client ?? ""} /> : null}
+        {needsClientField ? <SelectField isResolved={!currentIssueFields.has("client") && !currentIssueFields.has("clientType")} label="کارفرما" onChange={(value) => onProjectFieldChange(projectIndex, "client", value)} options={clientOptions} value={project.client ?? ""} /> : null}
         {fields.has("manager") ? <SelectField isResolved={fieldIsResolved(currentIssueFields, "manager")} label="مدیر پروژه" onChange={(value) => onProjectFieldChange(projectIndex, "manager", value)} options={managerOptions} value={project.manager ?? ""} /> : null}
         {fields.has("costCenterCode") ? <SelectField isResolved={fieldIsResolved(currentIssueFields, "costCenterCode")} label="کد مرکز هزینه" onChange={(value) => onProjectFieldChange(projectIndex, "costCenterCode", value)} options={costCenterOptions} value={project.costCenterCode ?? ""} /> : null}
         {fields.has("contractFinancialType") ? <SelectField isResolved={fieldIsResolved(currentIssueFields, "contractFinancialType")} label="نوع مالی قرارداد" onChange={(value) => onProjectFieldChange(projectIndex, "contractFinancialType", value)} options={CONTRACT_TYPES} value={project.contractFinancialType ?? ""} /> : null}
         {needsCurrencyType ? <SelectField isResolved={fieldIsResolved(currentIssueFields, "currencyType")} label="نوع ارز" onChange={(value) => onProjectFieldChange(projectIndex, "currencyType", value)} options={CURRENCY_TYPES} value={project.currencyType ?? ""} /> : null}
-        {fields.has("startDate") ? <ValidatedPersianDateField label="تاریخ شروع" onChange={(value) => onProjectFieldChange(projectIndex, "startDate", value)} value={project.dashboard.projectInfo[4]?.[1] ?? ""} /> : null}
-        {fields.has("finishDate") ? <ValidatedPersianDateField label="تاریخ پایان" onChange={(value) => onProjectFieldChange(projectIndex, "finishDate", value)} value={project.dashboard.projectInfo[3]?.[1] ?? ""} /> : null}
+        {fields.has("startDate") ? <div className="grid gap-1"><FieldStatus isResolved={fieldIsResolved(currentIssueFields, "startDate")} /><ValidatedPersianDateField label="تاریخ شروع" onChange={(value) => onProjectFieldChange(projectIndex, "startDate", value)} value={project.dashboard.projectInfo[4]?.[1] ?? ""} /></div> : null}
+        {fields.has("finishDate") ? <div className="grid gap-1"><FieldStatus isResolved={fieldIsResolved(currentIssueFields, "finishDate")} /><ValidatedPersianDateField label="تاریخ پایان" onChange={(value) => onProjectFieldChange(projectIndex, "finishDate", value)} value={project.dashboard.projectInfo[3]?.[1] ?? ""} /></div> : null}
         {fields.has("progressPercent") ? <InputField isResolved={fieldIsResolved(currentIssueFields, "progressPercent")} label="پیشرفت کل" onChange={(value) => onProjectFieldChange(projectIndex, "progressPercent", value)} value={project.dashboard.progress.percent ?? ""} /> : null}
         {numericTargets.map((target) => (
           <InputField key={target.field} isResolved={sCurveFieldIsResolved(currentIssueFields, target.label)} label={target.label} onChange={(value) => onProjectFieldChange(projectIndex, target.field, value)} value={target.value as any} />
@@ -242,13 +328,16 @@ export function AdminImportReviewPanel({
   hasUnsavedFixes,
   onApplyFixes,
   onCancel,
+  onClientTypeForClientChange,
   onConfirm,
   onProjectFieldChange,
+  onReferenceValueChange,
   originalData,
   review,
 }: AdminImportReviewPanelProps) {
   const hasErrors = review.errors.length > 0;
   const canConfirm = !hasErrors && review.summary.length > 0 && !hasUnsavedFixes;
+  const clientTypeOptions = filterOptions(data, "clientType");
   const currentProjectFields = useMemo(
     () =>
       Object.fromEntries(
@@ -256,7 +345,10 @@ export function AdminImportReviewPanel({
       ) as Record<number, string[]>,
     [data.projects, review],
   );
+  const currentReferenceItems = useMemo(() => referenceIssues(review), [review]);
+  const currentReferenceKeys = useMemo(() => new Set(currentReferenceItems.map((item) => item.key)), [currentReferenceItems]);
   const [pinnedProjectFields, setPinnedProjectFields] = useState<Record<number, string[]>>({});
+  const [pinnedReferenceItems, setPinnedReferenceItems] = useState<Record<string, ReferenceFixItem>>({});
 
   useEffect(() => {
     setPinnedProjectFields((current) => {
@@ -269,6 +361,13 @@ export function AdminImportReviewPanel({
     });
   }, [currentProjectFields]);
 
+  useEffect(() => {
+    setPinnedReferenceItems((current) => ({
+      ...current,
+      ...Object.fromEntries(currentReferenceItems.map((item) => [item.key, item])),
+    }));
+  }, [currentReferenceItems]);
+
   const projectFixes = data.projects
     .map((project, index) => ({
       currentFields: new Set(currentProjectFields[index] ?? []),
@@ -277,6 +376,7 @@ export function AdminImportReviewPanel({
       project,
     }))
     .filter(({ fields }) => fields.size > 0);
+  const referenceFixes = Object.values(pinnedReferenceItems);
 
   return (
     <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-400/30 dark:bg-amber-500/10">
@@ -310,6 +410,22 @@ export function AdminImportReviewPanel({
         <StatCard label="موارد اضافه‌شده" value={review.additionsCount} />
         <StatCard label="موارد حذف‌شده" value={review.removalsCount} />
       </div>
+
+      {referenceFixes.length ? (
+        <div className="mt-3 grid gap-3">
+          {referenceFixes.map((item) => (
+            <ReferenceFixBox
+              clientTypeOptions={clientTypeOptions}
+              currentKeys={currentReferenceKeys}
+              data={data}
+              item={item}
+              key={item.key}
+              onClientTypeForClientChange={onClientTypeForClientChange}
+              onReferenceValueChange={onReferenceValueChange}
+            />
+          ))}
+        </div>
+      ) : null}
 
       {projectFixes.length ? (
         <div className="mt-3 grid gap-3">
