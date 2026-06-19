@@ -49,12 +49,13 @@ const PROJECT_MASTER_FIELDS = [
 ] as const;
 
 const RequiredText = z.string().trim().min(1);
+const OptionalText = z.string().trim();
 const ProjectImportSchema = z.object({
   client: RequiredText,
   clientType: RequiredText,
   contractFinancialType: RequiredText,
   costCenterCode: RequiredText,
-  currencyType: RequiredText,
+  currencyType: OptionalText,
   id: RequiredText,
   manager: RequiredText,
   name: RequiredText,
@@ -335,10 +336,23 @@ function validateProjectEnumsAndTypes(issues: AdminImportIssue[], project: Proje
     });
   }
 
+  const requiresCurrency = project.contractFinancialType === "ارزی" || project.contractFinancialType === "ریالی، ارزی";
+  if (requiresCurrency && !project.currencyType) {
+    pushIssue(issues, {
+      field: "currencyType",
+      message: `نوع ارز برای پروژه ارزی «${label}» خالی است.`,
+      projectId: project.id,
+      projectName: project.name,
+      section: "projects",
+      severity: "error",
+      suggestion: `یکی از این مقادیر را انتخاب کنید: ${CURRENCY_TYPES.join("، ")}`,
+    });
+  }
+
   if (project.currencyType && !CURRENCY_TYPES.includes(project.currencyType as any)) {
     pushIssue(issues, {
       field: "currencyType",
-      message: `نوع ارز «${project.currencyType}» برای پروژه «${label}» معتبر نیست.`,
+      message: `نوع ارز «${project.currencyType}» برای پروژه «${label}» معتبر نیست.` ,
       projectId: project.id,
       projectName: project.name,
       section: "projects",
