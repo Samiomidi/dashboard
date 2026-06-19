@@ -22,8 +22,32 @@ export const BASE_PROJECT_COLUMNS: ExcelColumn[] = [
   { key: "finishDate", header: EXCEL_TEXT.finish, width: 22 },
 ];
 
+const REQUIRED_PROJECT_IMPORT_KEYS = [
+  "id",
+  "name",
+  "status",
+  "clientType",
+  "client",
+  "manager",
+  "costCenterCode",
+  "contractFinancialType",
+  "currencyType",
+] as const;
+
 function valueOrFallback(value: unknown, fallback: unknown) {
   return value === undefined ? fallback : value;
+}
+
+function blankMissingNewProjectFields(project: ProjectRecord, row: ExcelRow) {
+  REQUIRED_PROJECT_IMPORT_KEYS.forEach((key) => {
+    if (row[key] !== undefined) return;
+    (project as any)[key] = "";
+  });
+
+  if (row.id === undefined) project.dashboard.projectInfo[1][1] = "";
+  if (row.client === undefined) project.dashboard.projectInfo[0][1] = "";
+  if (row.manager === undefined) project.dashboard.projectInfo[2][1] = "";
+  if (row.status === undefined) project.dashboard.projectStatus = "";
 }
 
 function parseOptionalNumber(value: unknown) {
@@ -168,6 +192,10 @@ export function buildAdminProject(row: Record<string, any>, template?: ProjectRe
 
 export function applyProjectRow(row: ExcelRow, template: ProjectRecord, existing?: ProjectRecord) {
   const project = buildAdminProject(row, existing ?? template);
+
+  if (!existing) {
+    blankMissingNewProjectFields(project, row);
+  }
 
   (["budgetRows", "definedCosts", "actualCosts", "costRows", "contractRows"] as const)
     .forEach((section) => {
