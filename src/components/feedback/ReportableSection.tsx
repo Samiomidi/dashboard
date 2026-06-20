@@ -101,28 +101,27 @@ function updateRectByDrag(rect: SelectionRect, mode: DragMode, deltaX: number, d
 async function captureSelection(selection: SelectionRect) {
   await document.fonts?.ready;
   const { domToCanvas } = await import("modern-screenshot");
-  const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+  const requestedScale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
   const fullCanvas = await domToCanvas(document.body, {
     backgroundColor: document.documentElement.classList.contains("dark") ? "#07111f" : "#f8fafc",
-    scale,
+    scale: requestedScale,
     filter: (node: Node) => !(node instanceof HTMLElement && node.dataset.internalReportButton === "true"),
   });
+  const bodyRect = document.body.getBoundingClientRect();
+  const bodyWidth = Math.max(1, document.body.scrollWidth, document.documentElement.scrollWidth, bodyRect.width);
+  const bodyHeight = Math.max(1, document.body.scrollHeight, document.documentElement.scrollHeight, bodyRect.height);
+  const scaleX = fullCanvas.width / bodyWidth;
+  const scaleY = fullCanvas.height / bodyHeight;
+  const sourceX = clamp(Math.round((selection.x - bodyRect.left) * scaleX), 0, fullCanvas.width - 1);
+  const sourceY = clamp(Math.round((selection.y - bodyRect.top) * scaleY), 0, fullCanvas.height - 1);
+  const sourceWidth = clamp(Math.round(selection.width * scaleX), 1, fullCanvas.width - sourceX);
+  const sourceHeight = clamp(Math.round(selection.height * scaleY), 1, fullCanvas.height - sourceY);
   const croppedCanvas = document.createElement("canvas");
-  croppedCanvas.width = Math.max(1, Math.round(selection.width * scale));
-  croppedCanvas.height = Math.max(1, Math.round(selection.height * scale));
+  croppedCanvas.width = sourceWidth;
+  croppedCanvas.height = sourceHeight;
   const context = croppedCanvas.getContext("2d");
   if (!context) throw new Error("Canvas context is not available");
-  context.drawImage(
-    fullCanvas,
-    Math.max(0, Math.round((selection.x + window.scrollX) * scale)),
-    Math.max(0, Math.round((selection.y + window.scrollY) * scale)),
-    croppedCanvas.width,
-    croppedCanvas.height,
-    0,
-    0,
-    croppedCanvas.width,
-    croppedCanvas.height,
-  );
+  context.drawImage(fullCanvas, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, sourceWidth, sourceHeight);
   return croppedCanvas.toDataURL("image/png");
 }
 
@@ -167,29 +166,46 @@ function SelectionOverlay({ isCapturing, onCancel, onSelect }: { isCapturing: bo
   function endDrag(event: React.PointerEvent) {
     if (!dragRef.current) return;
     event.preventDefault();
+    event.stopPropagation();
     dragRef.current = null;
+  }
+
+  function stopControlEvent(event: React.PointerEvent | React.MouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   const handleClass = "absolute h-7 w-7 rounded-full border-2 border-white bg-amber-400 shadow-xl shadow-black/40 touch-none";
   return (
-    <div className="fixed inset-0 z-[9999] touch-none bg-slate-950/45 backdrop-blur-[1px]" data-internal-report-button="true" onPointerDown={(event) => startDrag(event, "new")} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
+    <div
+      className="fixed inset-0 z-[9999] touch-none bg-slate-950/45 backdrop-blur-[1px]"
+      data-internal-report-button="true"
+      onPointerDown={(event) => {
+        if ((event.target as HTMLElement).closest('[data-selection-control="true"]')) return;
+        if (event.target !== event.currentTarget) return;
+        startDrag(event, "new");
+      }}
+      onPointerMove={moveDrag}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+    >
       <div className="pointer-events-none absolute right-1/2 top-6 max-w-[calc(100vw-32px)] translate-x-1/2 rounded-2xl border border-white/20 bg-slate-950/80 px-4 py-3 text-center text-sm font-black text-white shadow-2xl">ناحیه مشکل‌دار را انتخاب کنید؛ سپس اندازه را تنظیم و تأیید کنید</div>
       {selection ? (
-        <div className="absolute border-2 border-amber-300 bg-amber-300/15 shadow-[0_0_0_9999px_rgba(2,6,23,0.35)] touch-none" style={{ height: selection.height, left: selection.x, top: selection.y, width: selection.width }} onPointerDown={(event) => startDrag(event, "move")}>
-          <button aria-label="تغییر اندازه بالا راست" className={`${handleClass} -right-4 -top-4 cursor-nesw-resize`} onPointerDown={(event) => startDrag(event, "ne")} type="button" />
-          <button aria-label="تغییر اندازه بالا چپ" className={`${handleClass} -left-4 -top-4 cursor-nwse-resize`} onPointerDown={(event) => startDrag(event, "nw")} type="button" />
-          <button aria-label="تغییر اندازه پایین راست" className={`${handleClass} -bottom-4 -right-4 cursor-nwse-resize`} onPointerDown={(event) => startDrag(event, "se")} type="button" />
-          <button aria-label="تغییر اندازه پایین چپ" className={`${handleClass} -bottom-4 -left-4 cursor-nesw-resize`} onPointerDown={(event) => startDrag(event, "sw")} type="button" />
-          <button aria-label="بزرگ کردن عرض از راست" className={`${handleClass} -right-4 top-1/2 -translate-y-1/2 cursor-ew-resize`} onPointerDown={(event) => startDrag(event, "e")} type="button" />
-          <button aria-label="بزرگ کردن عرض از چپ" className={`${handleClass} -left-4 top-1/2 -translate-y-1/2 cursor-ew-resize`} onPointerDown={(event) => startDrag(event, "w")} type="button" />
-          <button aria-label="بزرگ کردن ارتفاع از بالا" className={`${handleClass} left-1/2 -top-4 -translate-x-1/2 cursor-ns-resize`} onPointerDown={(event) => startDrag(event, "n")} type="button" />
-          <button aria-label="بزرگ کردن ارتفاع از پایین" className={`${handleClass} -bottom-4 left-1/2 -translate-x-1/2 cursor-ns-resize`} onPointerDown={(event) => startDrag(event, "s")} type="button" />
+        <div className="absolute border-2 border-amber-300 bg-amber-300/15 shadow-[0_0_0_9999px_rgba(2,6,23,0.35)] touch-none" data-selection-control="true" style={{ height: selection.height, left: selection.x, top: selection.y, width: selection.width }} onPointerDown={(event) => startDrag(event, "move")}>
+          <button aria-label="تغییر اندازه بالا راست" className={`${handleClass} -right-4 -top-4 cursor-nesw-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "ne")} type="button" />
+          <button aria-label="تغییر اندازه بالا چپ" className={`${handleClass} -left-4 -top-4 cursor-nwse-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "nw")} type="button" />
+          <button aria-label="تغییر اندازه پایین راست" className={`${handleClass} -bottom-4 -right-4 cursor-nwse-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "se")} type="button" />
+          <button aria-label="تغییر اندازه پایین چپ" className={`${handleClass} -bottom-4 -left-4 cursor-nesw-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "sw")} type="button" />
+          <button aria-label="بزرگ کردن عرض از راست" className={`${handleClass} -right-4 top-1/2 -translate-y-1/2 cursor-ew-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "e")} type="button" />
+          <button aria-label="بزرگ کردن عرض از چپ" className={`${handleClass} -left-4 top-1/2 -translate-y-1/2 cursor-ew-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "w")} type="button" />
+          <button aria-label="بزرگ کردن ارتفاع از بالا" className={`${handleClass} left-1/2 -top-4 -translate-x-1/2 cursor-ns-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "n")} type="button" />
+          <button aria-label="بزرگ کردن ارتفاع از پایین" className={`${handleClass} -bottom-4 left-1/2 -translate-x-1/2 cursor-ns-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "s")} type="button" />
         </div>
       ) : null}
-      <div className="absolute bottom-5 left-1/2 flex w-[calc(100vw-32px)] max-w-md -translate-x-1/2 gap-2 rounded-2xl border border-white/15 bg-slate-950/85 p-2 shadow-2xl">
-        <button className="h-11 flex-1 rounded-xl bg-emerald-500 text-sm font-black text-emerald-950 disabled:cursor-not-allowed disabled:opacity-50" disabled={!selection || isCapturing} onClick={() => selection && onSelect(selection)} type="button">تأیید اسکرین‌شات</button>
-        <button className="h-11 flex-1 rounded-xl border border-white/20 bg-white/10 text-sm font-black text-white" onClick={() => setSelection(null)} type="button">انتخاب مجدد</button>
-        <button className="h-11 flex-1 rounded-xl border border-rose-300/40 bg-rose-500/20 text-sm font-black text-rose-100" onClick={onCancel} type="button">لغو</button>
+      <div className="absolute bottom-5 left-1/2 flex w-[calc(100vw-32px)] max-w-md -translate-x-1/2 gap-2 rounded-2xl border border-white/15 bg-slate-950/85 p-2 shadow-2xl" data-selection-control="true" onPointerDown={stopControlEvent} onPointerMove={stopControlEvent} onPointerUp={stopControlEvent}>
+        <button className="h-11 flex-1 rounded-xl bg-emerald-500 text-sm font-black text-emerald-950 disabled:cursor-not-allowed disabled:opacity-50" data-selection-control="true" disabled={!selection || isCapturing} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (selection) onSelect(selection); }} onPointerDown={stopControlEvent} type="button">تأیید اسکرین‌شات</button>
+        <button className="h-11 flex-1 rounded-xl border border-white/20 bg-white/10 text-sm font-black text-white" data-selection-control="true" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setSelection(null); }} onPointerDown={stopControlEvent} type="button">انتخاب مجدد</button>
+        <button className="h-11 flex-1 rounded-xl border border-rose-300/40 bg-rose-500/20 text-sm font-black text-rose-100" data-selection-control="true" onClick={(event) => { event.preventDefault(); event.stopPropagation(); onCancel(); }} onPointerDown={stopControlEvent} type="button">لغو</button>
       </div>
     </div>
   );
