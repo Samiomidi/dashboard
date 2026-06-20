@@ -105,10 +105,19 @@ export interface BugReportFilterContext {
   values: string[];
 }
 
+export interface BugReportDashboardFilterState {
+  dateRange: {
+    yearRange: [number, number];
+    monthRange: [number, number];
+  };
+  selections: Record<string, string[]>;
+}
+
 export interface BugReportItem {
   area: "dashboard" | "reporting" | "admin";
   attachments: BugReportAttachment[];
   createdAt: string;
+  dashboardFilterState?: BugReportDashboardFilterState;
   dateRangeLabel?: string;
   filtersSummary?: BugReportFilterContext[];
   id: string;
@@ -121,10 +130,7 @@ export interface BugReportItem {
   sectionTitle: string;
   status: "new";
 }
-export interface BugReportFilterContext {
-  label: string;
-  values: string[];
-}
+
 export interface DashboardData {
   bugReports?: BugReportItem[];
   filters: DashboardFilters;
