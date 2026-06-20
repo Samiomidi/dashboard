@@ -20,9 +20,9 @@ export function useDashboardData({
 }: UseDashboardDataOptions) {
   const [dashboardData, setDashboardData] = useState(initialData);
   const [selectedProjectId, setSelectedProjectId] = useState(
-    () => initialData.projects[0]?.id,
+    () => loadTemporaryDashboardDraft()?.id ?? initialData.projects[0]?.id,
   );
-  const [pendingDraft, setPendingDraft] = useState<ProjectRecord | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<ProjectRecord | null>(() => loadTemporaryDashboardDraft());
 
   useEffect(() => {
     fetch(DASHBOARD_DATA_API)
