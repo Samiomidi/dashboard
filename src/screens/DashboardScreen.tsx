@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { useEffect, type ComponentType } from "react";
 import { DonutChart } from "../components/charts/DonutChart";
 import { ReportableSection } from "../components/feedback/ReportableSection";
 import { DatabaseIcon, DocumentIcon } from "../components/icons";
@@ -67,6 +67,10 @@ function cloneSelections(selections: FilterSelections): FilterSelections {
   return Object.fromEntries(Object.entries(selections).map(([key, value]) => [key, [...value]])) as FilterSelections;
 }
 
+function optionsFor(optionUniverse: FilterOptionGroup[], id: keyof FilterSelections) {
+  return [...(optionUniverse.find((filter) => filter.id === id)?.options ?? [])];
+}
+
 export default function DashboardScreen({
   SCurveChartComponent,
   dateRange,
@@ -88,10 +92,12 @@ export default function DashboardScreen({
   selectedProject,
   selections,
 }: DashboardScreenProps) {
-  const dashboard = buildDashboardBudgetView(selectedProject, filteredProjects);
-  const hasSingleProject = filteredProjects.length === 1;
-  const hasAnyProject = filteredProjects.length > 0;
-  const projectNames = filteredProjects.map((project) => project.name);
+  const dashboardProject = pendingDraft ?? selectedProject;
+  const dashboardProjects = pendingDraft ? [pendingDraft] : filteredProjects;
+  const dashboard = buildDashboardBudgetView(dashboardProject, dashboardProjects);
+  const hasSingleProject = dashboardProjects.length === 1;
+  const hasAnyProject = dashboardProjects.length > 0;
+  const projectNames = dashboardProjects.map((project) => project.name);
   const { dateRangeLabel, filtersSummary } = buildAppliedFiltersSummary({ dateRange, monthOptions, optionUniverse, selections });
   const reportContextKey = [projectNames.join("|"), dateRangeLabel ?? "default-date-range"].join("::");
   const reportContext = {
@@ -101,10 +107,25 @@ export default function DashboardScreen({
     },
     dateRangeLabel,
     filtersSummary,
-    projectId: hasSingleProject ? selectedProject.id : undefined,
+    projectId: hasSingleProject ? dashboardProject.id : undefined,
     projectName: undefined,
     projectNames,
   };
+
+  useEffect(() => {
+    if (!pendingDraft) return;
+
+    onDateRangeChange({ monthRange: [1, 12], yearRange: [MIN_YEAR, MAX_YEAR] });
+    onSelectionsChange({
+      projects: [pendingDraft.name],
+      status: optionsFor(optionUniverse, "status"),
+      clientType: optionsFor(optionUniverse, "clientType"),
+      client: optionsFor(optionUniverse, "client"),
+      manager: optionsFor(optionUniverse, "manager"),
+      costCenter: optionsFor(optionUniverse, "costCenter"),
+    });
+  }, [onDateRangeChange, onSelectionsChange, optionUniverse, pendingDraft]);
+
   return (
     <>
       <Sidebar isCollapsed={isSidebarCollapsed} onToggle={onSidebarToggle} />
