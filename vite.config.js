@@ -56,6 +56,15 @@ function dashboardDataPlugin() {
 }
 
 export default defineConfig({
+  resolve: {
+    alias: [
+      {
+        find: /^\.\/AdminScreenSections$/,
+        replacement: path.resolve(process.cwd(), 'src/screens/AdminScreenSections.ts'),
+      },
+    ],
+    extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json'],
+  },
   build: {
     rollupOptions: {
       output: {
