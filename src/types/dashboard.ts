@@ -114,6 +114,7 @@ export interface BugReportDashboardFilterState {
 }
 
 export interface BugReportScreenshot {
+  area?: "dashboard" | "reporting" | "admin";
   capturedAt?: string;
   dashboardFilterState?: BugReportDashboardFilterState;
   dataUrl: string;
@@ -124,6 +125,8 @@ export interface BugReportScreenshot {
   projectId?: string;
   projectName?: string;
   projectNames?: string[];
+  sectionId?: string;
+  sectionTitle?: string;
 }
 
 export interface BugReportItem {
