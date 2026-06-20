@@ -68,22 +68,48 @@ function getDraftScreenshotContext(draft: PendingBugReportDraft): BugReportScree
   };
 }
 
+function readReportingProjectContext() {
+  if (typeof document === "undefined") return {};
+  const buttons = Array.from(document.getElementsByTagName("button"));
+  const projectButton = buttons.find((button) => {
+    const text = button.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    return text.includes(" - ") && !text.includes("خروجی") && !text.includes("ورودی") && !text.includes("بازگشت");
+  });
+  const rawText = projectButton?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  const separatorIndex = rawText.lastIndexOf(" - ");
+  if (separatorIndex <= 0) return {};
+  const projectName = rawText.slice(0, separatorIndex).trim();
+  const projectId = rawText.slice(separatorIndex + 3).trim();
+  if (!projectName && !projectId) return {};
+  const label = [projectName, projectId].filter(Boolean).join(" - ");
+  return {
+    dashboardFilterState: undefined,
+    dateRangeLabel: undefined,
+    filtersSummary: label ? [{ label: "پروژه انتخاب‌شده در گزارش‌دهی", values: [label] }] : undefined,
+    projectId: projectId || undefined,
+    projectName: projectName || undefined,
+    projectNames: projectName ? [projectName] : undefined,
+  } satisfies BugReportScreenshotContext;
+}
+
 export function createBugReportScreenshot(
   dataUrl: string,
   number: number,
   context: BugReportScreenshotContext = {},
 ): BugReportScreenshot {
+  const isReportingScreenshot = (context as unknown as { area?: BugReportItem["area"] }).area === "reporting";
+  const normalizedContext = isReportingScreenshot ? { ...context, ...readReportingProjectContext() } : context;
   return {
     capturedAt: new Date().toISOString(),
-    dashboardFilterState: context.dashboardFilterState,
+    dashboardFilterState: normalizedContext.dashboardFilterState,
     dataUrl,
-    dateRangeLabel: context.dateRangeLabel,
-    filtersSummary: context.filtersSummary,
+    dateRangeLabel: normalizedContext.dateRangeLabel,
+    filtersSummary: normalizedContext.filtersSummary,
     id: `screenshot-${Date.now()}-${number}`,
     number,
-    projectId: context.projectId,
-    projectName: context.projectName,
-    projectNames: context.projectNames,
+    projectId: normalizedContext.projectId,
+    projectName: normalizedContext.projectName,
+    projectNames: normalizedContext.projectNames,
   };
 }
 
