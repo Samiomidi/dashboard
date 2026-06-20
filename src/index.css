@@ -14,6 +14,13 @@
   box-sizing: border-box;
 }
 
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   margin: 0;
   direction: rtl;
@@ -82,6 +89,30 @@ textarea::placeholder,
   background: #132136 !important;
   border-color: #34d399 !important;
   box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18), 0 18px 45px rgba(0, 0, 0, 0.26) !important;
+}
+
+.group:focus-within > .pointer-events-none,
+.group:active > .pointer-events-none {
+  opacity: 1 !important;
+}
+
+@media (max-width: 768px) {
+  .group > .pointer-events-none.absolute,
+  .group > .pointer-events-none.fixed {
+    position: fixed !important;
+    top: 5.5rem !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: 50% !important;
+    width: calc(100vw - 2rem) !important;
+    max-width: 24rem !important;
+    transform: translateX(-50%) !important;
+  }
+
+  .group > .pointer-events-none.absolute > .absolute,
+  .group > .pointer-events-none.fixed > .absolute {
+    display: none !important;
+  }
 }
 
 .no-scrollbar {
