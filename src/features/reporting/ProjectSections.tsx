@@ -202,21 +202,6 @@ export function ProgressProjectForm({
   calculatedDraft: ProjectRecord;
   validation: ReportingValidationResult["progress"];
 }) {
-  function updateProgressStat(index: number, value: string) {
-    patchDraft((next) => {
-      next.dashboard.progress.stats = next.dashboard.progress.stats.map(
-        (item, itemIndex) =>
-          itemIndex === index
-            ? {
-                ...item,
-                value,
-                highlight: itemIndex === 0,
-              }
-            : item,
-      );
-    });
-  }
-
   return (
     <div className="grid gap-5">
       <div className="grid gap-3 md:grid-cols-3">
@@ -242,23 +227,18 @@ export function ProgressProjectForm({
         <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">
           شاخص‌های پایین کارت پیشرفت
         </h3>
+        <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold leading-6 text-slate-500 dark:bg-[#132136] dark:text-slate-400">
+          این شاخص‌ها فقط خواندنی هستند و از آخرین عدد ثبت‌شده در جدول S-Curve محاسبه می‌شوند.
+        </div>
         <div className="grid gap-3 md:grid-cols-2">
-          <NumberField
-            error={validation.fieldErrors.progressPercent}
+          <ReadOnlyField
             label="پیشرفت کل"
-            onChange={(value) =>
-              patchDraft((next) => {
-                next.dashboard.progress.percent = Number(value);
-              })
-            }
-            value={draft.dashboard.progress.percent}
+            value={`${calculatedDraft.dashboard.progress.percent}٪`}
           />
-          {draft.dashboard.progress.stats.map((item, index) => (
-            <TextField
-              error={validation.pairErrors[String(index)]}
+          {calculatedDraft.dashboard.progress.stats.map((item, index) => (
+            <ReadOnlyField
               key={`${item.label}-${index}`}
               label={item.label}
-              onChange={(nextValue) => updateProgressStat(index, nextValue)}
               value={item.value}
             />
           ))}
