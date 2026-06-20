@@ -22,7 +22,17 @@ export function useDashboardData({
   const [selectedProjectId, setSelectedProjectId] = useState(
     () => loadTemporaryDashboardDraft()?.id ?? initialData.projects[0]?.id,
   );
-  const [pendingDraft, setPendingDraft] = useState<ProjectRecord | null>(() => loadTemporaryDashboardDraft());
+  const [pendingDraft, setPendingDraftState] = useState<ProjectRecord | null>(() => loadTemporaryDashboardDraft());
+
+  function setPendingDraft(nextDraft: ProjectRecord | null) {
+    if (nextDraft) {
+      writeTemporaryDashboardDraft(nextDraft);
+    } else {
+      clearTemporaryDashboardDraft();
+    }
+
+    setPendingDraftState(nextDraft);
+  }
 
   useEffect(() => {
     fetch(DASHBOARD_DATA_API)
@@ -50,7 +60,6 @@ export function useDashboardData({
     const calculated = deriveProject(nextProject);
 
     setPendingDraft(calculated);
-    writeTemporaryDashboardDraft(calculated);
     setDashboardData((current) => {
       const normalized = normalizeAdminData({
         ...current,
