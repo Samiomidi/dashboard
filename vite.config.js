@@ -64,11 +64,11 @@ export default defineConfig({
       },
       {
         find: /^\.\/components\/feedback\/BugReportModalRouteAware$/,
-        replacement: path.resolve(process.cwd(), 'src/components/feedback/BugReportModalRouteAwareV2.tsx'),
+        replacement: path.resolve(process.cwd(), 'src/components/feedback/BugReportModalRouteAwareV3.tsx'),
       },
       {
         find: /^\.\.\/components\/feedback\/BugReportModalRouteAware$/,
-        replacement: path.resolve(process.cwd(), 'src/components/feedback/BugReportModalRouteAwareV2.tsx'),
+        replacement: path.resolve(process.cwd(), 'src/components/feedback/BugReportModalRouteAwareV3.tsx'),
       },
     ],
     extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json'],
