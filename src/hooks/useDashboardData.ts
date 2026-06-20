@@ -14,15 +14,29 @@ type UseDashboardDataOptions = {
   onRemoteDataLoaded?: (data: DashboardData) => void;
 };
 
+function replaceProjectWithDraft(data: DashboardData, draft: ProjectRecord | null) {
+  if (!draft) return normalizeAdminData(data);
+
+  return normalizeAdminData({
+    ...data,
+    projects: data.projects.map((project) =>
+      project.id === draft.id ? draft : project,
+    ),
+  });
+}
+
 export function useDashboardData({
   initialData,
   onRemoteDataLoaded,
 }: UseDashboardDataOptions) {
-  const [dashboardData, setDashboardData] = useState(initialData);
-  const [selectedProjectId, setSelectedProjectId] = useState(
-    () => loadTemporaryDashboardDraft()?.id ?? initialData.projects[0]?.id,
+  const initialTemporaryDraft = loadTemporaryDashboardDraft();
+  const [dashboardData, setDashboardData] = useState(() =>
+    replaceProjectWithDraft(initialData, initialTemporaryDraft),
   );
-  const [pendingDraft, setPendingDraftState] = useState<ProjectRecord | null>(() => loadTemporaryDashboardDraft());
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    () => initialTemporaryDraft?.id ?? initialData.projects[0]?.id,
+  );
+  const [pendingDraft, setPendingDraftState] = useState<ProjectRecord | null>(initialTemporaryDraft);
 
   function setPendingDraft(nextDraft: ProjectRecord | null) {
     if (nextDraft) {
@@ -40,8 +54,11 @@ export function useDashboardData({
       .then((remoteData) => {
         if (!remoteData) return;
         const normalized = normalizeAdminData(remoteData);
-        setDashboardData(normalized);
-        setSelectedProjectId(normalized.projects[0]?.id);
+        const temporaryDraft = loadTemporaryDashboardDraft();
+        const nextData = replaceProjectWithDraft(normalized, temporaryDraft);
+        setDashboardData(nextData);
+        setSelectedProjectId(temporaryDraft?.id ?? normalized.projects[0]?.id);
+        if (temporaryDraft) setPendingDraftState(temporaryDraft);
         onRemoteDataLoaded?.(normalized);
       })
       .catch(() => {});
@@ -60,16 +77,7 @@ export function useDashboardData({
     const calculated = deriveProject(nextProject);
 
     setPendingDraft(calculated);
-    setDashboardData((current) => {
-      const normalized = normalizeAdminData({
-        ...current,
-        projects: current.projects.map((project) =>
-          project.id === calculated.id ? calculated : project,
-        ),
-      });
-      writeDashboardData(normalized).catch(() => {});
-      return normalized;
-    });
+    setDashboardData((current) => replaceProjectWithDraft(current, calculated));
 
     setSelectedProjectId(calculated.id);
     return calculated;
