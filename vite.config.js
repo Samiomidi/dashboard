@@ -62,6 +62,14 @@ export default defineConfig({
         find: /^\.\/AdminScreenSections$/,
         replacement: path.resolve(process.cwd(), 'src/screens/AdminScreenSections.ts'),
       },
+      {
+        find: /^\.\/components\/feedback\/BugReportModalRouteAware$/,
+        replacement: path.resolve(process.cwd(), 'src/components/feedback/BugReportModalRouteAwareV2.tsx'),
+      },
+      {
+        find: /^\.\.\/components\/feedback\/BugReportModalRouteAware$/,
+        replacement: path.resolve(process.cwd(), 'src/components/feedback/BugReportModalRouteAwareV2.tsx'),
+      },
     ],
     extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json'],
   },
