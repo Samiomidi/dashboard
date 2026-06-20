@@ -14,6 +14,16 @@ import { isValidPersianDateInput } from "../../utils/persianDate";
 
 type PatchDraft = (updater: (project: ProjectRecord) => void) => void;
 
+const PERFORMANCE_FORMULAS: Record<string, string> = {
+  CPI: "CPI = آخرین مقدار «صرف شده» در S-Curve ÷ آخرین مقدار «برنامه» در S-Curve × 100",
+  SPI: "SPI = آخرین مقدار «واقعی» در S-Curve ÷ آخرین مقدار «برنامه» در S-Curve × 100",
+  مالی: "شاخص مالی = دریافتی ÷ کل هزینه × 100",
+  "پیشرفت کل": "پیشرفت کل = آخرین مقدار معتبر دیتاست «واقعی» در جدول S-Curve",
+  مدارک: "مدارک = آخرین مقدار معتبر دیتاست «مدارک» در جدول S-Curve",
+  "صرف شده": "صرف شده = آخرین مقدار معتبر دیتاست «صرف شده» در جدول S-Curve",
+  برنامه: "برنامه = آخرین مقدار معتبر دیتاست «برنامه» در جدول S-Curve",
+};
+
 interface GeneralFormProps {
   clientOptions: string[];
   clientTypeMap: Record<string, string>;
@@ -32,6 +42,34 @@ interface GeneralFormProps {
 interface ProjectFormProps {
   draft: ProjectRecord;
   patchDraft: PatchDraft;
+}
+
+function FormulaTooltip({ formula, title }: { formula: string; title: string }) {
+  return (
+    <span className="group relative inline-flex items-center align-middle">
+      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-black text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">؟</span>
+      <span className="pointer-events-none absolute bottom-[calc(100%+0.7rem)] right-0 z-50 w-72 rounded-2xl border border-emerald-200 bg-white p-3 text-right text-[11px] font-bold leading-6 text-slate-700 opacity-0 shadow-2xl shadow-slate-950/15 transition duration-200 group-hover:opacity-100 dark:border-emerald-400/30 dark:bg-[#101c2d] dark:text-slate-200">
+        <span className="mb-1 block text-xs font-black text-emerald-700 dark:text-emerald-300">فرمول محاسبه {title}</span>
+        <span>{formula}</span>
+        <span className="mt-2 block text-slate-500 dark:text-slate-400">این مقدار به‌صورت درصدی نمایش داده می‌شود و با تغییر جدول S-Curve به‌روزرسانی می‌شود.</span>
+        <span className="absolute -bottom-2 right-5 h-4 w-4 rotate-45 border-b border-r border-emerald-200 bg-white dark:border-emerald-400/30 dark:bg-[#101c2d]" />
+      </span>
+    </span>
+  );
+}
+
+function FormulaReadOnlyField({ label, value }: { label: string; value: string | number }) {
+  const formula = PERFORMANCE_FORMULAS[label];
+
+  return (
+    <div className="relative rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{label}</span>
+        {formula ? <FormulaTooltip formula={formula} title={label} /> : null}
+      </div>
+      <div className="text-sm font-black text-slate-900 dark:text-slate-100">{value}</div>
+    </div>
+  );
 }
 
 export function ProjectGeneralForm({
@@ -210,8 +248,9 @@ export function ProgressProjectForm({
             className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]"
             key={kpi.title}
           >
-            <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              {kpi.title}
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+              <span>{kpi.title}</span>
+              {PERFORMANCE_FORMULAS[kpi.title] ? <FormulaTooltip formula={PERFORMANCE_FORMULAS[kpi.title]} title={kpi.title} /> : null}
             </div>
             <div className="mt-1 text-lg font-black text-slate-900 dark:text-white">
               {kpi.value}
@@ -231,12 +270,12 @@ export function ProgressProjectForm({
           این شاخص‌ها فقط خواندنی هستند و از آخرین عدد ثبت‌شده در جدول S-Curve محاسبه می‌شوند.
         </div>
         <div className="grid gap-3 md:grid-cols-2">
-          <ReadOnlyField
+          <FormulaReadOnlyField
             label="پیشرفت کل"
             value={`${calculatedDraft.dashboard.progress.percent}٪`}
           />
           {calculatedDraft.dashboard.progress.stats.map((item, index) => (
-            <ReadOnlyField
+            <FormulaReadOnlyField
               key={`${item.label}-${index}`}
               label={item.label}
               value={item.value}
