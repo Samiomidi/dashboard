@@ -3,6 +3,7 @@ import type {
   BugReportDashboardFilterState,
   BugReportFilterContext,
   BugReportItem,
+  BugReportScreenshot,
   DashboardData,
 } from "../types/dashboard";
 
@@ -56,10 +57,14 @@ export function appendBugReport(
   draft: PendingBugReportDraft,
   message: string,
   attachments: BugReportAttachment[],
+  screenshots?: BugReportScreenshot[],
 ): DashboardData {
   const projectNames = (draft.projectNames ?? []).filter(Boolean);
   const projectName =
     projectNames.length > 1 ? projectNames.join("، ") : draft.projectName;
+  const normalizedScreenshots = screenshots?.length
+    ? screenshots.map((screenshot, index) => ({ ...screenshot, number: index + 1 }))
+    : [{ dataUrl: draft.screenshotDataUrl, id: `screenshot-${Date.now()}-1`, number: 1 }];
 
   const nextReport: BugReportItem = {
     area: draft.area,
@@ -73,7 +78,8 @@ export function appendBugReport(
     projectId: draft.projectId,
     projectName,
     projectNames,
-    screenshotDataUrl: draft.screenshotDataUrl,
+    screenshotDataUrl: normalizedScreenshots[0]?.dataUrl ?? draft.screenshotDataUrl,
+    screenshots: normalizedScreenshots,
     sectionId: draft.sectionId,
     sectionTitle: draft.sectionTitle,
     status: "new",
