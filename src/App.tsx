@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { SCurveChart } from "./components/charts/SCurveChart";
-import { BugReportModal } from "./components/feedback/BugReportModal";
+import { BugReportModal } from "./components/feedback/BugReportModalRouteAware";
 import { initialDashboardData } from "./data/dashboardData";
 import { useDashboardData } from "./hooks/useDashboardData";
 import { useDashboardFilters } from "./hooks/useDashboardFilters";
@@ -48,9 +48,9 @@ function buildCurrentBugReportContext({ dateRange, filteredProjects, focusedProj
   const filtersSummary: BugReportFilterContext[] = optionUniverse.map((filter) => ({ label: filter.label, values: summarizeBugReportSelection(filter, selections[filter.id]) })).filter((filter) => filter.values.length > 0);
   const isDateFiltered = dateRange.yearRange[0] !== BUG_REPORT_MIN_YEAR || dateRange.yearRange[1] !== BUG_REPORT_MAX_YEAR || dateRange.monthRange[0] !== 1 || dateRange.monthRange[1] !== 12;
   const projectNames = filteredProjects.map((project) => project.name);
-  return { dashboardFilterState: { dateRange: { monthRange: [...dateRange.monthRange] as [number, number], yearRange: [...dateRange.yearRange] as [number, number] }, selections: cloneFilterSelections(selections) }, dateRangeLabel: isDateFiltered ? `${monthOptions[dateRange.monthRange[0] - 1]} ${formatBugReportYear(dateRange.yearRange[0])} تا ${monthOptions[dateRange.monthRange[1] - 1]} ${formatBugReportYear(dateRange.yearRange[1])}` : undefined, filtersSummary, projectId: filteredProjects.length === 1 ? focusedProjectId : undefined, projectName: undefined, projectNames };
+  return { area: "dashboard", dashboardFilterState: { dateRange: { monthRange: [...dateRange.monthRange] as [number, number], yearRange: [...dateRange.yearRange] as [number, number] }, selections: cloneFilterSelections(selections) }, dateRangeLabel: isDateFiltered ? `${monthOptions[dateRange.monthRange[0] - 1]} ${formatBugReportYear(dateRange.yearRange[0])} تا ${monthOptions[dateRange.monthRange[1] - 1]} ${formatBugReportYear(dateRange.yearRange[1])}` : undefined, filtersSummary, projectId: filteredProjects.length === 1 ? focusedProjectId : undefined, projectName: undefined, projectNames, sectionId: "dashboard-page", sectionTitle: "داشبورد مدیریتی" };
 }
-function getDraftBugReportContext(draft: PendingBugReportDraft): BugReportScreenshotContext { return { dashboardFilterState: draft.dashboardFilterState, dateRangeLabel: draft.dateRangeLabel, filtersSummary: draft.filtersSummary, projectId: draft.projectId, projectName: draft.projectName, projectNames: draft.projectNames }; }
+function getDraftBugReportContext(draft: PendingBugReportDraft): BugReportScreenshotContext { return { area: draft.area, dashboardFilterState: draft.dashboardFilterState, dateRangeLabel: draft.dateRangeLabel, filtersSummary: draft.filtersSummary, projectId: draft.projectId, projectName: draft.projectName, projectNames: draft.projectNames, sectionId: draft.sectionId, sectionTitle: draft.sectionTitle }; }
 function openBugReportTab() { window.setTimeout(() => { Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.includes("گزارش‌های باگ"))?.click(); }, 320); }
 function openReportingTab(sectionId?: string) { const label = sectionId?.includes("financial") ? tabNames.financial : sectionId?.includes("progress") ? tabNames.progress : tabNames.general; window.setTimeout(() => { Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.includes(label))?.click(); }, 520); }
 
