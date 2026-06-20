@@ -50,6 +50,7 @@ export function useDashboardData({
     const calculated = deriveProject(nextProject);
 
     setPendingDraft(calculated);
+    writeTemporaryDashboardDraft(calculated);
     setDashboardData((current) => {
       const normalized = normalizeAdminData({
         ...current,
