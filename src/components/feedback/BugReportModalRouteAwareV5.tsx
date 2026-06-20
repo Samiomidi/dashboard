@@ -219,7 +219,7 @@ export function BugReportModal({ currentScreenshotContext, draft, isOpen, onClos
 
   useEffect(() => { if (!isOpen || !draft) return; setMessage(""); setAttachments([]); setShots([createShot(draft.screenshotDataUrl, 1, draftContext(draft))]); setView("form"); setError(""); }, [draft, isOpen]);
 
-  async function add(rect: Rect) { if (!draft) return; setView("form"); await new Promise((resolve) => requestAnimationFrame(resolve)); try { const context = contextForShot(rect, draft, currentScreenshotContext); const dataUrl = await capture(rect); setShots((items) => normalize([...items, createShot(dataUrl, items.length + 1, context)])); } catch { setError("اسکرین‌شات آماده نشد."); } }
+  async function add(rect: Rect) { if (!draft) return; try { const context = contextForShot(rect, draft, currentScreenshotContext); const dataUrl = await capture(rect); setShots((items) => normalize([...items, createShot(dataUrl, items.length + 1, context)])); setView("form"); } catch { setError("اسکرین‌شات آماده نشد."); setView("route"); } }
   async function attach(files: FileList | null) { if (!files?.length) return; const nextAttachments = await filesToAttachments(Array.from(files)); setAttachments((items) => [...items, ...nextAttachments]); }
   async function submit() { if (!message.trim()) { setError("لطفاً توضیح گزارش را وارد کنید."); return; } await onSubmit({ attachments, message: message.trim(), screenshots: normalize(shots) }); onClose(); }
 
