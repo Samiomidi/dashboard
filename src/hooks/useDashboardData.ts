@@ -33,6 +33,7 @@ export function useDashboardData({
 
   function persistData(nextData: DashboardData) {
     const normalized = normalizeAdminData(nextData);
+    setPendingDraft(null);
     setDashboardData(normalized);
     setSelectedProjectId(normalized.projects[0]?.id);
     writeDashboardData(normalized).catch(() => {});
@@ -42,6 +43,7 @@ export function useDashboardData({
   function saveProject(nextProject: ProjectRecord) {
     const calculated = deriveProject(nextProject);
 
+    setPendingDraft(calculated);
     setDashboardData((current) => {
       const normalized = normalizeAdminData({
         ...current,
