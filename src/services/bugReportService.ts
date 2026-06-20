@@ -27,6 +27,11 @@ export interface PendingBugReportDraft {
   sectionTitle: string;
 }
 
+export type BugReportScreenshotContext = Pick<
+  PendingBugReportDraft,
+  "dashboardFilterState" | "dateRangeLabel" | "filtersSummary" | "projectId" | "projectName" | "projectNames"
+>;
+
 export async function fileToDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -52,6 +57,36 @@ export async function filesToAttachments(files: File[]) {
   return attachments;
 }
 
+function getDraftScreenshotContext(draft: PendingBugReportDraft): BugReportScreenshotContext {
+  return {
+    dashboardFilterState: draft.dashboardFilterState,
+    dateRangeLabel: draft.dateRangeLabel,
+    filtersSummary: draft.filtersSummary,
+    projectId: draft.projectId,
+    projectName: draft.projectName,
+    projectNames: draft.projectNames,
+  };
+}
+
+export function createBugReportScreenshot(
+  dataUrl: string,
+  number: number,
+  context: BugReportScreenshotContext = {},
+): BugReportScreenshot {
+  return {
+    capturedAt: new Date().toISOString(),
+    dashboardFilterState: context.dashboardFilterState,
+    dataUrl,
+    dateRangeLabel: context.dateRangeLabel,
+    filtersSummary: context.filtersSummary,
+    id: `screenshot-${Date.now()}-${number}`,
+    number,
+    projectId: context.projectId,
+    projectName: context.projectName,
+    projectNames: context.projectNames,
+  };
+}
+
 export function appendBugReport(
   data: DashboardData,
   draft: PendingBugReportDraft,
@@ -62,9 +97,14 @@ export function appendBugReport(
   const projectNames = (draft.projectNames ?? []).filter(Boolean);
   const projectName =
     projectNames.length > 1 ? projectNames.join("، ") : draft.projectName;
+  const draftScreenshotContext = getDraftScreenshotContext(draft);
   const normalizedScreenshots = screenshots?.length
-    ? screenshots.map((screenshot, index) => ({ ...screenshot, number: index + 1 }))
-    : [{ dataUrl: draft.screenshotDataUrl, id: `screenshot-${Date.now()}-1`, number: 1 }];
+    ? screenshots.map((screenshot, index) => ({
+        ...draftScreenshotContext,
+        ...screenshot,
+        number: index + 1,
+      }))
+    : [createBugReportScreenshot(draft.screenshotDataUrl, 1, draftScreenshotContext)];
 
   const nextReport: BugReportItem = {
     area: draft.area,
