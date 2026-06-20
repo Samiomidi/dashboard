@@ -9,19 +9,23 @@ function getContext(report: BugReportItem, screenshot: BugReportScreenshot) {
     projectId: screenshot.projectId ?? report.projectId,
     projectName: screenshot.projectName ?? report.projectName,
     projectNames: screenshot.projectNames ?? report.projectNames,
+    sectionId: screenshot.sectionId ?? report.sectionId,
     sectionTitle: screenshot.sectionTitle ?? report.sectionTitle,
   };
 }
 
-function applyScreenshotFilters(report: BugReportItem, screenshot: BugReportScreenshot) {
+function openScreenshotState(report: BugReportItem, screenshot: BugReportScreenshot) {
   const context = getContext(report, screenshot);
-  window.dispatchEvent(new CustomEvent("dashboard:applyBugReportFilters", {
+  window.dispatchEvent(new CustomEvent("bugreport:open-screenshot-state", {
     detail: {
+      area: context.area,
       dashboardFilterState: context.dashboardFilterState,
       projectId: context.projectId,
+      projectName: context.projectName,
       projectNames: context.projectNames,
       returnBugReportId: report.id,
       returnScreenshotId: screenshot.id,
+      sectionId: context.sectionId,
     },
   }));
 }
@@ -59,6 +63,18 @@ function getProjects(context: ReturnType<typeof getContext>) {
   return context.projectNames?.length ? context.projectNames : context.projectName ? [context.projectName] : [];
 }
 
+function getOpenButtonLabel(area: string) {
+  if (area === "reporting") return "دیدن همین حالت در گزارش‌دهی";
+  if (area === "admin") return "دیدن همین حالت در ادمین";
+  return "دیدن همین حالت در داشبورد";
+}
+
+function canOpenContext(context: ReturnType<typeof getContext>) {
+  if (context.area === "dashboard") return Boolean(context.dashboardFilterState);
+  if (context.area === "reporting") return Boolean(context.projectId || context.projectName || context.projectNames?.length);
+  return true;
+}
+
 export function BugReportsAdminSection({ reports }: { reports: BugReportItem[] }) {
   if (!reports.length) {
     return <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">هنوز هیچ گزارش باگی ثبت نشده است.</div>;
@@ -92,11 +108,9 @@ export function BugReportsAdminSection({ reports }: { reports: BugReportItem[] }
                         <div className="text-xs font-black text-slate-700 dark:text-slate-200">اسکرین‌شات {screenshot.number}</div>
                         <div className="mt-1 text-[11px] font-black text-amber-700 dark:text-amber-300">بخش: {sectionTitle}</div>
                       </div>
-                      {context.area === "dashboard" ? (
-                        <button className="h-9 rounded-lg bg-emerald-600 px-3 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={!context.dashboardFilterState} onClick={() => applyScreenshotFilters(report, screenshot)} type="button">
-                          دیدن همین حالت در داشبورد
-                        </button>
-                      ) : null}
+                      <button className="h-9 rounded-lg bg-emerald-600 px-3 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={!canOpenContext(context)} onClick={() => openScreenshotState(report, screenshot)} type="button">
+                        {getOpenButtonLabel(context.area)}
+                      </button>
                     </div>
                     <img alt={`اسکرین‌شات ${screenshot.number} - ${sectionTitle}`} className="max-h-80 w-full object-contain" src={screenshot.dataUrl} />
                     <div className="grid gap-2 p-3 md:grid-cols-2">
