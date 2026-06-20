@@ -82,12 +82,13 @@ export function BugReportsAdminSection({ reports }: { reports: BugReportItem[] }
               {screenshots.map((screenshot) => {
                 const context = getContext(report, screenshot);
                 const projects = getProjects(context);
+                const sectionTitle = context.sectionTitle || "بخش نامشخص";
                 return (
                   <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626]" key={screenshot.id}>
                     <div className="flex flex-col gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <div className="text-xs font-black text-slate-700 dark:text-slate-200">اسکرین‌شات {screenshot.number}</div>
-                        <div className="mt-1 text-[11px] font-black text-amber-700 dark:text-amber-300">بخش: {context.sectionTitle}</div>
+                        <div className="mt-1 text-[11px] font-black text-amber-700 dark:text-amber-300">بخش: {sectionTitle}</div>
                       </div>
                       {context.area === "dashboard" ? (
                         <button className="h-9 rounded-lg bg-emerald-600 px-3 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={!context.dashboardFilterState} onClick={() => applyScreenshotFilters(report, screenshot)} type="button">
@@ -95,9 +96,9 @@ export function BugReportsAdminSection({ reports }: { reports: BugReportItem[] }
                         </button>
                       ) : null}
                     </div>
-                    <img alt={`اسکرین‌شات ${screenshot.number} - ${context.sectionTitle}`} className="max-h-80 w-full object-contain" src={screenshot.dataUrl} />
+                    <img alt={`اسکرین‌شات ${screenshot.number} - ${sectionTitle}`} className="max-h-80 w-full object-contain" src={screenshot.dataUrl} />
                     <div className="grid gap-2 p-3 md:grid-cols-2">
-                      <ContextChip label="بخش نرم‌افزار" values={[context.sectionTitle]} />
+                      <ContextChip label="بخش نرم‌افزار" values={[sectionTitle]} />
                       <ContextChip label="پروژه‌های فیلترشده" values={projects} />
                       {context.dateRangeLabel ? <ContextChip label="بازه تاریخ" values={[context.dateRangeLabel]} /> : null}
                       {context.filtersSummary?.map((filter) => <ContextChip key={`${screenshot.id}-${filter.label}`} label={filter.label} values={filter.values} />)}
