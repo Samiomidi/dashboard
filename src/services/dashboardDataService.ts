@@ -27,8 +27,8 @@ function ratioPercent(ratio: number) {
   return Math.max(0, Math.min(100, Math.round(ratio * 100)));
 }
 
-function ratioValue(ratio: number) {
-  return Number.isFinite(ratio) ? ratio.toFixed(2) : "0.00";
+function percentValue(ratio: number) {
+  return `${ratioPercent(ratio)}٪`;
 }
 
 function findDataset(chart: ProjectRecord["dashboard"]["sCurveChart"], keyword: string) {
@@ -65,19 +65,19 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
     {
       ...next.dashboard.kpis[0],
       title: "CPI",
-      value: ratioValue(cpi),
+      value: percentValue(cpi),
       percent: ratioPercent(cpi),
     },
     {
       ...next.dashboard.kpis[1],
       title: "SPI",
-      value: ratioValue(spi),
+      value: percentValue(spi),
       percent: ratioPercent(spi),
     },
     {
       ...next.dashboard.kpis[2],
       title: "مالی",
-      value: ratioValue(financial),
+      value: percentValue(financial),
       percent: ratioPercent(financial),
     },
   ];
