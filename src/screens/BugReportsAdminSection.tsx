@@ -20,6 +20,8 @@ function applyScreenshotFilters(report: BugReportItem, screenshot: BugReportScre
       dashboardFilterState: context.dashboardFilterState,
       projectId: context.projectId,
       projectNames: context.projectNames,
+      returnBugReportId: report.id,
+      returnScreenshotId: screenshot.id,
     },
   }));
 }
@@ -67,7 +69,7 @@ export function BugReportsAdminSection({ reports }: { reports: BugReportItem[] }
       {reports.map((report) => {
         const screenshots = reportScreenshots(report);
         return (
-          <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136]" key={report.id}>
+          <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136]" data-bug-report-id={report.id} key={report.id}>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <div className="text-sm font-black text-slate-900 dark:text-white">گزارش باگ - {report.sectionTitle}</div>
@@ -84,7 +86,7 @@ export function BugReportsAdminSection({ reports }: { reports: BugReportItem[] }
                 const projects = getProjects(context);
                 const sectionTitle = context.sectionTitle || "بخش نامشخص";
                 return (
-                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626]" key={screenshot.id}>
+                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626]" data-bug-screenshot-id={screenshot.id} key={screenshot.id}>
                     <div className="flex flex-col gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <div className="text-xs font-black text-slate-700 dark:text-slate-200">اسکرین‌شات {screenshot.number}</div>
