@@ -14,7 +14,7 @@ import { reviewAdminImport } from "./services/adminImportReviewService";
 import { appendBugReport, type PendingBugReportDraft } from "./services/bugReportService";
 import { loadStoredTheme, saveStoredTheme } from "./services/themeStorage";
 import { clone, matchesSearch } from "./utils/common";
-import type { BugReportDashboardFilterState, DashboardData } from "./types/dashboard";
+import type { BugReportDashboardFilterState, BugReportScreenshot, DashboardData } from "./types/dashboard";
 
 const HomeScreen = lazy(() => import("./screens/HomeScreen"));
 const DashboardScreen = lazy(() => import("./screens/DashboardScreen"));
@@ -33,19 +33,9 @@ const DEFAULT_DATE_RANGE = { monthRange: [1, 12] as [number, number], yearRange:
 const INITIAL_DASHBOARD_DATA = loadDashboardData();
 
 function coerceFilterSelections(value: BugReportDashboardFilterState["selections"]): FilterSelections {
-  return {
-    projects: [...(value.projects ?? [])],
-    status: [...(value.status ?? [])],
-    clientType: [...(value.clientType ?? [])],
-    client: [...(value.client ?? [])],
-    manager: [...(value.manager ?? [])],
-    costCenter: [...(value.costCenter ?? [])],
-  };
+  return { projects: [...(value.projects ?? [])], status: [...(value.status ?? [])], clientType: [...(value.clientType ?? [])], client: [...(value.client ?? [])], manager: [...(value.manager ?? [])], costCenter: [...(value.costCenter ?? [])] };
 }
-
-function coerceDateRange(value: BugReportDashboardFilterState["dateRange"]): DateRangeState {
-  return { monthRange: [...value.monthRange] as [number, number], yearRange: [...value.yearRange] as [number, number] };
-}
+function coerceDateRange(value: BugReportDashboardFilterState["dateRange"]): DateRangeState { return { monthRange: [...value.monthRange] as [number, number], yearRange: [...value.yearRange] as [number, number] }; }
 
 export default function App() {
   const [isDark, setIsDark] = useState(() => (loadStoredTheme() ?? INITIAL_DASHBOARD_DATA.preferences?.theme) === "dark");
@@ -80,7 +70,7 @@ export default function App() {
   function handleTemporaryPreview(nextProject) { const calculated = saveProject(nextProject); setPendingDraft(calculated); navigate("dashboard"); }
   function handleFinalSubmit(nextProject) { saveProject(nextProject); setPendingDraft(null); navigate("dashboard"); }
   function handleSaveProject(nextProject) { const calculated = saveProject(nextProject); setPendingDraft(null); return calculated; }
-  async function handleSubmitBugReport(payload: { attachments: any[]; message: string }) { if (!pendingBugReport) return; const nextData = appendBugReport(dashboardData, pendingBugReport, payload.message, payload.attachments); persistData(nextData); setPendingBugReport(null); }
+  async function handleSubmitBugReport(payload: { attachments: any[]; message: string; screenshots: BugReportScreenshot[] }) { if (!pendingBugReport) return; const nextData = appendBugReport(dashboardData, pendingBugReport, payload.message, payload.attachments, payload.screenshots); persistData(nextData); setPendingBugReport(null); }
 
   return <div dir="rtl" className={["min-h-screen font-sans text-slate-800 transition-colors duration-300", isDark ? "dark bg-[#07111f] text-slate-100" : "bg-slate-100"].join(" ")}><Suspense fallback={<RouteLoader mode={routeLoaderMode} />}>{mode === "home" && <><HomeScreen isDark={isDark} onOpenAdmin={() => navigate("admin")} onOpenDashboard={() => navigate("dashboard")} onOpenReporting={() => navigate("reporting")} onToggleTheme={handleToggleTheme} /><button className="fixed left-4 top-20 z-20 rounded-lg border border-emerald-200 bg-white px-4 py-3 text-sm font-black text-emerald-700 shadow-xl shadow-slate-200/70 transition hover:-translate-y-0.5 hover:bg-emerald-50 dark:border-emerald-400/30 dark:bg-[#0b1626] dark:text-emerald-300 dark:shadow-black/30 dark:hover:bg-emerald-500/10" onClick={() => navigate("admin")} type="button">پنل ادمین اطلاعات پایه</button></>}{mode === "dashboard" && <DashboardScreen SCurveChartComponent={SCurveChart} dateRange={dateRange} dropdowns={filterDropdowns} filteredProjects={filteredProjects} isDark={isDark} isSidebarCollapsed={isSidebarCollapsed} onBackHome={() => navigate("home")} onConfirmDraft={() => setPendingDraft(null)} onDateRangeChange={setDateRange} onOpenBugReport={setPendingBugReport} onReturnToReporting={() => navigate("reporting")} onSelectionsChange={setFilterSelections} onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)} onToggleTheme={handleToggleTheme} optionUniverse={baseDropdowns} monthOptions={getMonthOptions(dashboardData.filters)} pendingDraft={pendingDraft} selectedProject={focusedProject} selections={sanitizedSelections} />}{mode === "reporting" && <ReportingScreen clone={clone} data={dashboardData} deriveProject={deriveProject} downloadTabExcel={downloadTabExcel} getFilterOptions={getFilterOptions} importTabExcel={importTabExcel} isDark={isDark} isSidebarCollapsed={isSidebarCollapsed} onBackHome={() => navigate("home")} onFinalSubmit={handleFinalSubmit} onOpenBugReport={setPendingBugReport} onSaveProject={handleSaveProject} onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)} onTemporaryPreview={handleTemporaryPreview} onToggleTheme={handleToggleTheme} selectedProjectId={selectedProjectId} tabNames={tabNames} />}{mode === "admin" && <AdminScreen data={dashboardData} isDark={isDark} onBackHome={() => navigate("home")} onDataChange={(nextData) => { persistData({ ...nextData, preferences: { ...(nextData.preferences ?? {}), theme: isDark ? "dark" : "light" } }); }} onOpenBugReport={setPendingBugReport} onToggleTheme={handleToggleTheme} tools={{ adminChangeSummary, buildAdminProject, clone, downloadAdminExcel, downloadSectionExcel, getClientTypeMap, getFilterOptions, importAdminExcel, importSectionExcel, initialDashboardData, matchesSearch, normalizeAdminData, reviewAdminImport, setDraftFilterOptions }} />}</Suspense>{isRouteLoading ? <RouteLoader mode={routeLoaderMode} /> : null}<BugReportModal draft={pendingBugReport} isOpen={Boolean(pendingBugReport)} onClose={() => setPendingBugReport(null)} onSubmit={handleSubmitBugReport} /></div>;
 }
