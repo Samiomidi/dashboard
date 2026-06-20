@@ -2,12 +2,33 @@ import { initialDashboardData } from "../data/dashboardData";
 import type { DashboardData } from "../types/dashboard";
 
 export const DASHBOARD_DATA_API = "/api/dashboard-data";
+const DASHBOARD_LOCAL_STORAGE_KEY = "dashboard-data-v1";
 
 export function loadDashboardData(): DashboardData {
-  return initialDashboardData;
+  if (typeof window === "undefined") return initialDashboardData;
+
+  try {
+    const stored = window.localStorage.getItem(DASHBOARD_LOCAL_STORAGE_KEY);
+    if (!stored) return initialDashboardData;
+    return JSON.parse(stored) as DashboardData;
+  } catch {
+    return initialDashboardData;
+  }
+}
+
+export function writeDashboardDataToBrowser(data: DashboardData) {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.localStorage.setItem(DASHBOARD_LOCAL_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Browser storage may be unavailable in private mode.
+  }
 }
 
 export async function writeDashboardData(data: DashboardData) {
+  writeDashboardDataToBrowser(data);
+
   const response = await fetch(DASHBOARD_DATA_API, {
     body: JSON.stringify(data),
     headers: { "Content-Type": "application/json" },
