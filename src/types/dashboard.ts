@@ -100,12 +100,6 @@ export interface BugReportAttachment {
   type: string;
 }
 
-export interface BugReportScreenshot {
-  dataUrl: string;
-  id: string;
-  number: number;
-}
-
 export interface BugReportFilterContext {
   label: string;
   values: string[];
@@ -117,6 +111,19 @@ export interface BugReportDashboardFilterState {
     monthRange: [number, number];
   };
   selections: Record<string, string[]>;
+}
+
+export interface BugReportScreenshot {
+  capturedAt?: string;
+  dashboardFilterState?: BugReportDashboardFilterState;
+  dataUrl: string;
+  dateRangeLabel?: string;
+  filtersSummary?: BugReportFilterContext[];
+  id: string;
+  number: number;
+  projectId?: string;
+  projectName?: string;
+  projectNames?: string[];
 }
 
 export interface BugReportItem {
