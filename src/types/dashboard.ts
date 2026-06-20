@@ -100,6 +100,12 @@ export interface BugReportAttachment {
   type: string;
 }
 
+export interface BugReportScreenshot {
+  dataUrl: string;
+  id: string;
+  number: number;
+}
+
 export interface BugReportFilterContext {
   label: string;
   values: string[];
@@ -126,6 +132,7 @@ export interface BugReportItem {
   projectName?: string;
   projectNames?: string[];
   screenshotDataUrl: string;
+  screenshots?: BugReportScreenshot[];
   sectionId: string;
   sectionTitle: string;
   status: "new";
