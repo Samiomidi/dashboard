@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { deriveProject, normalizeAdminData } from "../services/dashboardDataService";
-import { DASHBOARD_DATA_API, writeDashboardData } from "../services/dashboardStorage";
+import {
+  clearTemporaryDashboardDraft,
+  DASHBOARD_DATA_API,
+  loadTemporaryDashboardDraft,
+  writeDashboardData,
+  writeTemporaryDashboardDraft,
+} from "../services/dashboardStorage";
 import type { DashboardData, ProjectRecord } from "../types/dashboard";
 
 type UseDashboardDataOptions = {
