@@ -35,6 +35,7 @@ const BUG_REPORT_MAX_YEAR = 1408;
 const INITIAL_DASHBOARD_DATA = loadDashboardData();
 
 type BugReturnTarget = { bugReportId: string; screenshotId?: string };
+type ScreenshotOpenDetail = { area?: "dashboard" | "reporting" | "admin"; dashboardFilterState?: BugReportDashboardFilterState; projectId?: string; projectName?: string; projectNames?: string[]; returnBugReportId?: string; returnScreenshotId?: string; sectionId?: string };
 
 function coerceFilterSelections(value: BugReportDashboardFilterState["selections"]): FilterSelections {
   return { projects: [...(value.projects ?? [])], status: [...(value.status ?? [])], clientType: [...(value.clientType ?? [])], client: [...(value.client ?? [])], manager: [...(value.manager ?? [])], costCenter: [...(value.costCenter ?? [])] };
@@ -51,6 +52,7 @@ function buildCurrentBugReportContext({ dateRange, filteredProjects, focusedProj
 }
 function getDraftBugReportContext(draft: PendingBugReportDraft): BugReportScreenshotContext { return { dashboardFilterState: draft.dashboardFilterState, dateRangeLabel: draft.dateRangeLabel, filtersSummary: draft.filtersSummary, projectId: draft.projectId, projectName: draft.projectName, projectNames: draft.projectNames }; }
 function openBugReportTab() { window.setTimeout(() => { Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.includes("گزارش‌های باگ"))?.click(); }, 320); }
+function openReportingTab(sectionId?: string) { const label = sectionId?.includes("financial") ? tabNames.financial : sectionId?.includes("progress") ? tabNames.progress : tabNames.general; window.setTimeout(() => { Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.includes(label))?.click(); }, 520); }
 
 export default function App() {
   const [isDark, setIsDark] = useState(() => (loadStoredTheme() ?? INITIAL_DASHBOARD_DATA.preferences?.theme) === "dark");
@@ -72,28 +74,19 @@ export default function App() {
   }, [bugReturnTarget, mode]);
 
   useEffect(() => {
+    function rememberReturnTarget(detail?: ScreenshotOpenDetail) { if (detail?.returnBugReportId) setBugReturnTarget({ bugReportId: detail.returnBugReportId, screenshotId: detail.returnScreenshotId }); }
+    function findProject(detail: ScreenshotOpenDetail) { const singleProjectName = detail.projectNames?.length === 1 ? detail.projectNames[0] : detail.projectName; return dashboardData.projects.find((project) => project.id === detail.projectId || project.name === singleProjectName || detail.projectNames?.includes(project.name)); }
+    function openDashboardState(detail: ScreenshotOpenDetail) { if (!detail.dashboardFilterState) return; const nextSelections = coerceFilterSelections(detail.dashboardFilterState.selections); const nextDateRange = coerceDateRange(detail.dashboardFilterState.dateRange); const singleProjectName = detail.projectNames?.length === 1 ? detail.projectNames[0] : detail.projectName; const matchedProject = dashboardData.projects.find((project) => project.id === detail.projectId || project.name === singleProjectName || nextSelections.projects.includes(project.name)); setDateRange(nextDateRange); setFilterSelections(nextSelections); if (matchedProject?.id) setSelectedProjectId(matchedProject.id); rememberReturnTarget(detail); navigate("dashboard"); }
+    function openReportingState(detail: ScreenshotOpenDetail) { const matchedProject = findProject(detail); if (matchedProject?.id) setSelectedProjectId(matchedProject.id); rememberReturnTarget(detail); navigate("reporting"); openReportingTab(detail.sectionId); }
+    function openScreenshotState(event: Event) { const detail = (event as CustomEvent<ScreenshotOpenDetail>).detail; if (detail?.area === "reporting") { openReportingState(detail); return; } if (detail?.area === "admin") { rememberReturnTarget(detail); navigate("admin"); openBugReportTab(); return; } openDashboardState(detail ?? {}); }
     function handleReturnToAdmin() { const target = bugReturnTarget; setBugReturnTarget(null); navigate("admin"); openBugReportTab(); window.setTimeout(() => { const selector = target?.screenshotId ? `[data-bug-screenshot-id="${target.screenshotId}"]` : target?.bugReportId ? `[data-bug-report-id="${target.bugReportId}"]` : ""; if (!selector) return; document.querySelector<HTMLElement>(selector)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 760); }
     function handleNavigate(event: Event) { const targetMode = (event as CustomEvent<{ mode?: AppMode }>).detail?.mode; if (targetMode === "dashboard" || targetMode === "reporting" || targetMode === "admin") navigate(targetMode); }
+    window.addEventListener("bugreport:open-screenshot-state", openScreenshotState);
+    window.addEventListener("dashboard:applyBugReportFilters", openScreenshotState);
     window.addEventListener("bugreport:return-to-admin", handleReturnToAdmin);
     window.addEventListener("bugreport:navigate", handleNavigate);
-    return () => { window.removeEventListener("bugreport:return-to-admin", handleReturnToAdmin); window.removeEventListener("bugreport:navigate", handleNavigate); };
-  }, [bugReturnTarget, navigate]);
-
-  useEffect(() => {
-    function handleApplyBugReportFilters(event: Event) {
-      const detail = (event as CustomEvent<{ dashboardFilterState?: BugReportDashboardFilterState; projectId?: string; projectNames?: string[]; returnBugReportId?: string; returnScreenshotId?: string }>).detail;
-      if (!detail?.dashboardFilterState) return;
-      const nextSelections = coerceFilterSelections(detail.dashboardFilterState.selections);
-      const nextDateRange = coerceDateRange(detail.dashboardFilterState.dateRange);
-      const singleProjectName = detail.projectNames?.length === 1 ? detail.projectNames[0] : undefined;
-      const matchedProject = dashboardData.projects.find((project) => project.id === detail.projectId || project.name === singleProjectName || nextSelections.projects.includes(project.name));
-      setDateRange(nextDateRange); setFilterSelections(nextSelections); if (matchedProject?.id) setSelectedProjectId(matchedProject.id);
-      if (detail.returnBugReportId) setBugReturnTarget({ bugReportId: detail.returnBugReportId, screenshotId: detail.returnScreenshotId });
-      navigate("dashboard");
-    }
-    window.addEventListener("dashboard:applyBugReportFilters", handleApplyBugReportFilters);
-    return () => window.removeEventListener("dashboard:applyBugReportFilters", handleApplyBugReportFilters);
-  }, [dashboardData.projects, navigate, setSelectedProjectId]);
+    return () => { window.removeEventListener("bugreport:open-screenshot-state", openScreenshotState); window.removeEventListener("dashboard:applyBugReportFilters", openScreenshotState); window.removeEventListener("bugreport:return-to-admin", handleReturnToAdmin); window.removeEventListener("bugreport:navigate", handleNavigate); };
+  }, [bugReturnTarget, dashboardData.projects, navigate, setSelectedProjectId]);
 
   function handleToggleTheme() { const nextIsDark = !isDark; saveStoredTheme(nextIsDark ? "dark" : "light"); setIsDark(nextIsDark); }
   function handleTemporaryPreview(nextProject) { const calculated = saveProject(nextProject); setPendingDraft(calculated); navigate("dashboard"); }
