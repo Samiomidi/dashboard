@@ -30,39 +30,123 @@ interface ReportableSectionProps {
 
 type SelectionRect = { x: number; y: number; width: number; height: number };
 
-const OKLAB_COLOR_PATTERN = /oklab\(([^)]+)\)/gi;
-const OKLCH_COLOR_PATTERN = /oklch\(([^)]+)\)/gi;
-const UNSUPPORTED_COLOR_PATTERN = /okl(?:ab|ch)\(/i;
-const CARD_REPORT_BUTTON_CLASS = "absolute left-3 -top-4 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-lg shadow-slate-950/10 backdrop-blur transition hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-[#132136]/95 dark:text-slate-400 dark:shadow-black/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300";
-const INLINE_REPORT_BUTTON_CLASS = "flex h-10 w-fit items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-black text-rose-700 shadow-sm shadow-rose-950/5 transition hover:-translate-y-0.5 hover:bg-rose-100 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20";
-const ADMIN_REPORT_BUTTON_CLASS = "flex h-10 w-fit items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-xs font-black text-rose-700 shadow-xl shadow-slate-950/15 transition hover:-translate-y-0.5 hover:bg-rose-50 dark:border-rose-400/30 dark:bg-[#132136] dark:text-rose-300 dark:hover:bg-rose-500/10";
-const INTERNAL_REPORT_BUTTON_ICON = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.88 1.88"/><path d="M14.12 3.88L16 2"/><path d="M9 7.13V6a3 3 0 0 1 6 0v1.13"/><path d="M12 20c-3.31 0-6-2.69-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.31-2.69 6-6 6Z"/><path d="M4 13H2"/><path d="22 13h-2"/><path d="M5 19l2-2"/><path d="M19 19l-2-2"/><path d="M12 7v13"/></svg>`;
+const FLOATING_BUTTON_CLASS = "absolute left-3 -top-4 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-lg shadow-slate-950/10 backdrop-blur transition hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-[#132136]/95 dark:text-slate-400 dark:shadow-black/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300";
+const INLINE_BUTTON_CLASS = "flex h-10 w-fit items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-black text-rose-700 shadow-sm shadow-rose-950/5 transition hover:-translate-y-0.5 hover:bg-rose-100 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20";
+const ADMIN_BUTTON_CLASS = "flex h-10 w-fit items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-xs font-black text-rose-700 shadow-xl shadow-slate-950/15 transition hover:-translate-y-0.5 hover:bg-rose-50 dark:border-rose-400/30 dark:bg-[#132136] dark:text-rose-300 dark:hover:bg-rose-500/10";
 
-function AppLoader({ title, description }: { title: string; description: string }) {
-  return <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" data-internal-report-button="true"><div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-600/60 bg-[#07111f]/95 p-6 text-center shadow-2xl shadow-black/50"><div className="absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-cyan-300/70 to-transparent"/><div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full border border-cyan-300/20 bg-cyan-400/5 shadow-[0_0_45px_rgba(34,211,238,0.18)]"><div className="relative h-24 w-24 animate-[spin_1.4s_linear_infinite] rounded-full border border-cyan-300/30 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 shadow-inner">{Array.from({ length: 12 }).map((_, index) => <span className="absolute left-1/2 top-1/2 h-2 w-10 origin-left rounded-full bg-gradient-to-r from-cyan-200/90 to-slate-500/20" key={index} style={{ transform: `rotate(${index * 30}deg) translateX(7px)` }}/>) }<div className="absolute inset-7 rounded-full border border-emerald-300/50 bg-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.28)]"/></div></div><div className="mt-5 text-lg font-black text-white">{title}</div><p className="mt-2 text-sm font-bold leading-7 text-slate-400">{description}</p><div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-l from-cyan-300 via-emerald-300 to-cyan-300"/></div></div></div>;
+function AppLoader({ title }: { title: string }) {
+  return (
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" data-internal-report-button="true">
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-600/60 bg-[#07111f]/95 p-6 text-center shadow-2xl shadow-black/50">
+        <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-cyan-300/70 to-transparent" />
+        <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full border border-cyan-300/20 bg-cyan-400/5 shadow-[0_0_45px_rgba(34,211,238,0.18)]">
+          <div className="relative h-24 w-24 animate-[spin_1.4s_linear_infinite] rounded-full border border-cyan-300/30 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 shadow-inner">
+            {Array.from({ length: 12 }).map((_, index) => (
+              <span className="absolute left-1/2 top-1/2 h-2 w-10 origin-left rounded-full bg-gradient-to-r from-cyan-200/90 to-slate-500/20" key={index} style={{ transform: `rotate(${index * 30}deg) translateX(7px)` }} />
+            ))}
+            <div className="absolute inset-7 rounded-full border border-emerald-300/50 bg-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.28)]" />
+          </div>
+        </div>
+        <div className="mt-5 text-lg font-black text-white">{title}</div>
+        <p className="mt-2 text-sm font-bold leading-7 text-slate-400">تصویر انتخاب‌شده و فرم گزارش مشکل در حال آماده‌سازی است.</p>
+        <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-800">
+          <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-l from-cyan-300 via-emerald-300 to-cyan-300" />
+        </div>
+      </div>
+    </div>
+  );
 }
-function clamp(value: number, min = 0, max = 1) { return Math.min(Math.max(value, min), max); }
-function parseOklabChannel(value: string, maxPercentValue = 1) { const v = value.trim(); return v.endsWith("%") ? (Number.parseFloat(v) / 100) * maxPercentValue : Number.parseFloat(v); }
-function parseHue(value: string) { const v = value.trim(); const n = Number.parseFloat(v); if (v.endsWith("rad")) return (n * 180) / Math.PI; if (v.endsWith("turn")) return n * 360; if (v.endsWith("grad")) return n * 0.9; return n; }
-function linearSrgbToSrgb(value: number) { const n = clamp(value); return n <= 0.0031308 ? n * 12.92 : 1.055 * Math.pow(n, 1 / 2.4) - 0.055; }
-function oklabToRgb(lightness: number, a: number, b: number, alpha = 1) { if ([lightness, a, b, alpha].some((c) => Number.isNaN(c))) return null; const l = lightness + 0.3963377774 * a + 0.2158037573 * b; const m = lightness - 0.1055613458 * a - 0.0638541728 * b; const s = lightness - 0.0894841775 * a - 1.291485548 * b; const red = linearSrgbToSrgb(4.0767416621 * l ** 3 - 3.3077115913 * m ** 3 + 0.2309699292 * s ** 3); const green = linearSrgbToSrgb(-1.2684380046 * l ** 3 + 2.6097574011 * m ** 3 - 0.3413193965 * s ** 3); const blue = linearSrgbToSrgb(-0.0041960863 * l ** 3 - 0.7034186147 * m ** 3 + 1.707614701 * s ** 3); const channels = [red, green, blue].map((c) => Math.round(c * 255)); return alpha < 1 ? `rgba(${channels.join(", ")}, ${clamp(alpha)})` : `rgb(${channels.join(", ")})`; }
-function oklchToRgb(value: string) { const [color, alphaPart] = value.split("/").map((p) => p.trim()); const c = color.split(/\s+/).filter(Boolean); if (c.length < 3) return value; const lightness = parseOklabChannel(c[0]); const chroma = parseOklabChannel(c[1]); const hue = (parseHue(c[2]) * Math.PI) / 180; const alpha = alphaPart ? parseOklabChannel(alphaPart) : 1; return oklabToRgb(lightness, chroma * Math.cos(hue), chroma * Math.sin(hue), alpha) ?? value; }
-function oklabColorToRgb(value: string) { const [color, alphaPart] = value.split("/").map((p) => p.trim()); const c = color.split(/\s+/).filter(Boolean); if (c.length < 3) return value; const alpha = alphaPart ? parseOklabChannel(alphaPart) : 1; return oklabToRgb(parseOklabChannel(c[0]), parseOklabChannel(c[1], 0.4), parseOklabChannel(c[2], 0.4), alpha) ?? value; }
-function replaceUnsupportedColors(value: string) { return value.replace(OKLCH_COLOR_PATTERN, (_, v: string) => oklchToRgb(v)).replace(OKLAB_COLOR_PATTERN, (_, v: string) => oklabColorToRgb(v)); }
-function normalizeElementStyles(element: HTMLElement, computed: CSSStyleDeclaration) { for (let i = 0; i < computed.length; i += 1) { const property = computed.item(i); const value = computed.getPropertyValue(property); if (UNSUPPORTED_COLOR_PATTERN.test(value)) element.style.setProperty(property, replaceUnsupportedColors(value), computed.getPropertyPriority(property)); } }
-function normalizePseudoElementStyles(element: HTMLElement, computed: CSSStyleDeclaration, pseudo: "::before" | "::after") { const content = computed.getPropertyValue("content"); if (!content || content === "none") return; const className = `html2canvas-capture-${pseudo.slice(2)}-${Math.random().toString(36).slice(2)}`; const rules: string[] = []; for (let i = 0; i < computed.length; i += 1) { const property = computed.item(i); const value = computed.getPropertyValue(property); if (UNSUPPORTED_COLOR_PATTERN.test(value)) rules.push(`${property}: ${replaceUnsupportedColors(value)} !important;`); } if (!rules.length) return; element.classList.add(className); const style = element.ownerDocument.createElement("style"); style.textContent = `.${className}${pseudo}{${rules.join("")}}`; element.ownerDocument.head.appendChild(style); }
-function normalizeCaptureTree(documentClone: Document) { documentClone.querySelectorAll<HTMLElement>('[data-internal-report-button="true"]').forEach((e) => e.remove()); Array.from(documentClone.querySelectorAll<HTMLElement>("*")).forEach((element) => { element.style.transition = "none"; element.style.animation = "none"; const computed = documentClone.defaultView?.getComputedStyle(element); if (!computed) return; normalizeElementStyles(element, computed); const before = documentClone.defaultView?.getComputedStyle(element, "::before"); if (before) normalizePseudoElementStyles(element, before, "::before"); const after = documentClone.defaultView?.getComputedStyle(element, "::after"); if (after) normalizePseudoElementStyles(element, after, "::after"); }); }
-async function fallbackHtml2CanvasSelection(selection: SelectionRect) { await document.fonts?.ready; const { default: html2canvas } = await import("html2canvas"); const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3); const bg = document.documentElement.classList.contains("dark") ? "#07111f" : "#f8fafc"; const canvas = await html2canvas(document.body, { backgroundColor: bg, height: Math.max(1, Math.round(selection.height)), logging: false, onclone: normalizeCaptureTree, scale, scrollX: 0, scrollY: 0, useCORS: true, width: Math.max(1, Math.round(selection.width)), windowHeight: document.documentElement.scrollHeight, windowWidth: document.documentElement.scrollWidth, x: Math.max(0, selection.x + window.scrollX), y: Math.max(0, selection.y + window.scrollY) }); return canvas.toDataURL("image/png"); }
-async function nativeScreenSelection(selection: SelectionRect) { if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("Screen capture is not supported"); const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); try { const video = document.createElement("video"); video.srcObject = stream; video.muted = true; await new Promise<void>((resolve) => { video.onloadedmetadata = () => resolve(); }); await video.play(); await new Promise((resolve) => window.requestAnimationFrame(resolve)); const canvas = document.createElement("canvas"); const ratioX = video.videoWidth / window.innerWidth; const ratioY = video.videoHeight / window.innerHeight; canvas.width = Math.max(1, Math.round(selection.width * ratioX)); canvas.height = Math.max(1, Math.round(selection.height * ratioY)); const context = canvas.getContext("2d"); if (!context) throw new Error("Canvas context is not available"); context.drawImage(video, Math.round(selection.x * ratioX), Math.round(selection.y * ratioY), canvas.width, canvas.height, 0, 0, canvas.width, canvas.height); return canvas.toDataURL("image/png"); } finally { stream.getTracks().forEach((track) => track.stop()); } }
-async function captureSelectionAsDataUrl(selection: SelectionRect) { try { return await nativeScreenSelection(selection); } catch { return fallbackHtml2CanvasSelection(selection); } }
-function SelectionOverlay({ isCapturing, onCancel, onSelect }: { isCapturing: boolean; onCancel: () => void; onSelect: (selection: SelectionRect) => void }) { const [start, setStart] = useState<{ x: number; y: number } | null>(null); const [selection, setSelection] = useState<SelectionRect | null>(null); useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onCancel]); function rect(a: { x: number; y: number }, b: { x: number; y: number }) { return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }; } return <div className="fixed inset-0 z-[9999] cursor-crosshair bg-slate-950/45 backdrop-blur-[1px]" data-internal-report-button="true" onMouseDown={(e) => { if (isCapturing) return; const p = { x: e.clientX, y: e.clientY }; setStart(p); setSelection({ x: p.x, y: p.y, width: 0, height: 0 }); }} onMouseMove={(e) => { if (!start || isCapturing) return; setSelection(rect(start, { x: e.clientX, y: e.clientY })); }} onMouseUp={(e) => { if (!start || isCapturing) return; const next = rect(start, { x: e.clientX, y: e.clientY }); setStart(null); setSelection(next); if (next.width >= 8 && next.height >= 8) onSelect(next); }}><div className="pointer-events-none absolute right-1/2 top-6 max-w-[calc(100vw-32px)] translate-x-1/2 rounded-2xl border border-white/20 bg-slate-950/80 px-4 py-3 text-center text-sm font-black text-white shadow-2xl">ناحیه مشکل‌دار را انتخاب کنید؛ برای بهترین کیفیت، در پیام مرورگر همین تب را Share کنید</div>{selection ? <div className="absolute border-2 border-amber-300 bg-amber-300/15 shadow-[0_0_0_9999px_rgba(2,6,23,0.35)]" style={{ height: selection.height, left: selection.x, top: selection.y, width: selection.width }} /> : null}<button className="absolute left-4 top-4 rounded-xl border border-white/20 bg-white px-4 py-2 text-xs font-black text-slate-800 shadow-xl" onClick={onCancel} type="button">لغو انتخاب</button></div>; }
+
+async function captureSelection(selection: SelectionRect) {
+  await document.fonts?.ready;
+  const { domToCanvas } = await import("modern-screenshot");
+  const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+  const fullCanvas = await domToCanvas(document.body, {
+    backgroundColor: document.documentElement.classList.contains("dark") ? "#07111f" : "#f8fafc",
+    scale,
+    filter: (node: Node) => !(node instanceof HTMLElement && node.dataset.internalReportButton === "true"),
+  });
+  const croppedCanvas = document.createElement("canvas");
+  croppedCanvas.width = Math.max(1, Math.round(selection.width * scale));
+  croppedCanvas.height = Math.max(1, Math.round(selection.height * scale));
+  const context = croppedCanvas.getContext("2d");
+  if (!context) throw new Error("Canvas context is not available");
+  context.drawImage(
+    fullCanvas,
+    Math.max(0, Math.round((selection.x + window.scrollX) * scale)),
+    Math.max(0, Math.round((selection.y + window.scrollY) * scale)),
+    croppedCanvas.width,
+    croppedCanvas.height,
+    0,
+    0,
+    croppedCanvas.width,
+    croppedCanvas.height,
+  );
+  return croppedCanvas.toDataURL("image/png");
+}
+
+function SelectionOverlay({ isCapturing, onCancel, onSelect }: { isCapturing: boolean; onCancel: () => void; onSelect: (selection: SelectionRect) => void }) {
+  const [start, setStart] = useState<{ x: number; y: number } | null>(null);
+  const [selection, setSelection] = useState<SelectionRect | null>(null);
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onCancel(); };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onCancel]);
+  function rect(a: { x: number; y: number }, b: { x: number; y: number }) {
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+  }
+  return (
+    <div className="fixed inset-0 z-[9999] cursor-crosshair bg-slate-950/45 backdrop-blur-[1px]" data-internal-report-button="true" onMouseDown={(event) => { if (isCapturing) return; const point = { x: event.clientX, y: event.clientY }; setStart(point); setSelection({ x: point.x, y: point.y, width: 0, height: 0 }); }} onMouseMove={(event) => { if (!start || isCapturing) return; setSelection(rect(start, { x: event.clientX, y: event.clientY })); }} onMouseUp={(event) => { if (!start || isCapturing) return; const next = rect(start, { x: event.clientX, y: event.clientY }); setStart(null); setSelection(next); if (next.width >= 8 && next.height >= 8) onSelect(next); }}>
+      <div className="pointer-events-none absolute right-1/2 top-6 max-w-[calc(100vw-32px)] translate-x-1/2 rounded-2xl border border-white/20 bg-slate-950/80 px-4 py-3 text-center text-sm font-black text-white shadow-2xl">ناحیه مشکل‌دار را انتخاب کنید؛ برای لغو Esc را بزنید</div>
+      {selection ? <div className="absolute border-2 border-amber-300 bg-amber-300/15 shadow-[0_0_0_9999px_rgba(2,6,23,0.35)]" style={{ height: selection.height, left: selection.x, top: selection.y, width: selection.width }} /> : null}
+      <button className="absolute left-4 top-4 rounded-xl border border-white/20 bg-white px-4 py-2 text-xs font-black text-slate-800 shadow-xl" onClick={onCancel} type="button">لغو انتخاب</button>
+    </div>
+  );
+}
 
 export function ReportableSection({ area, children, className = "", dateRangeLabel, filtersSummary, hideReportButton = false, buttonPlacement, onOpenBugReport, projectId, projectName, projectNames, sectionId, sectionTitle }: ReportableSectionProps) {
-  const sectionRef = useRef<HTMLDivElement | null>(null); const [isCapturing, setIsCapturing] = useState(false); const [captureError, setCaptureError] = useState(false); const [isSelectingArea, setIsSelectingArea] = useState(false); const [loadingText, setLoadingText] = useState("");
-  useEffect(() => { if (!captureError) return; const timer = window.setTimeout(() => setCaptureError(false), 2600); return () => window.clearTimeout(timer); }, [captureError]);
-  function openBugReport(screenshotDataUrl: string) { setLoadingText("در حال آماده‌سازی گزارش باگ"); window.setTimeout(() => { onOpenBugReport({ area, dateRangeLabel, filtersSummary, projectId, projectName, projectNames, screenshotDataUrl, sectionId, sectionTitle }); setLoadingText(""); }, 120); }
-  function startAreaSelection() { setCaptureError(false); setIsSelectingArea(true); }
-  async function captureSelectedArea(selection: SelectionRect) { if (isCapturing) return; setIsSelectingArea(false); await new Promise((resolve) => window.requestAnimationFrame(resolve)); setIsCapturing(true); setCaptureError(false); try { const dataUrl = await captureSelectionAsDataUrl(selection); setLoadingText("در حال آماده‌سازی تصویر انتخاب‌شده"); openBugReport(dataUrl); } catch { setCaptureError(true); } finally { setIsCapturing(false); } }
-  const isAdmin = area === "admin"; const inline = buttonPlacement === "inline" || area === "reporting" || isAdmin; const buttonClassName = isAdmin ? ADMIN_REPORT_BUTTON_CLASS : inline ? INLINE_REPORT_BUTTON_CLASS : CARD_REPORT_BUTTON_CLASS; const wrapperClassName = isAdmin ? "fixed right-4 top-20 z-[69] max-w-[calc(100vw-32px)]" : inline ? "relative mb-4 mr-auto w-fit max-w-full" : "contents";
-  return <section className={`${inline && !isAdmin ? "" : "relative"} ${className}`.trim()} data-report-area={area} data-report-section-id={sectionId} ref={sectionRef}>{!hideReportButton ? <div className={wrapperClassName} data-internal-report-button="true"><button aria-label={`گزارش مشکل ${sectionTitle}`} className={buttonClassName} disabled={isCapturing} onClick={startAreaSelection} title={captureError ? "ثبت تصویر انجام نشد" : "انتخاب ناحیه و گزارش مشکل"} type="button">{inline || isAdmin ? <><BugIcon className="h-4 w-4" />{isCapturing ? "در حال آماده‌سازی..." : captureError ? "ثبت تصویر انجام نشد" : isAdmin ? "گزارش مشکل صفحه" : "گزارش مشکل"}</> : <span dangerouslySetInnerHTML={{ __html: INTERNAL_REPORT_BUTTON_ICON }} />}</button></div> : null}{children}{isSelectingArea ? <SelectionOverlay isCapturing={isCapturing} onCancel={() => setIsSelectingArea(false)} onSelect={captureSelectedArea} /> : null}{loadingText ? <AppLoader title={loadingText} description="تصویر انتخاب‌شده و فرم گزارش مشکل در حال آماده‌سازی است." /> : null}</section>;
+  const sectionRef = useRef<HTMLDivElement | null>(null);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [captureError, setCaptureError] = useState(false);
+  const [isSelectingArea, setIsSelectingArea] = useState(false);
+  const [loadingText, setLoadingText] = useState("");
+  useEffect(() => {
+    if (!captureError) return;
+    const timer = window.setTimeout(() => setCaptureError(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, [captureError]);
+  async function handleSelectedArea(selection: SelectionRect) {
+    if (isCapturing) return;
+    setIsSelectingArea(false);
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    setIsCapturing(true);
+    setCaptureError(false);
+    setLoadingText("در حال آماده‌سازی تصویر انتخاب‌شده");
+    try {
+      const screenshotDataUrl = await captureSelection(selection);
+      setLoadingText("در حال آماده‌سازی گزارش باگ");
+      window.setTimeout(() => {
+        onOpenBugReport({ area, dateRangeLabel, filtersSummary, projectId, projectName, projectNames, screenshotDataUrl, sectionId, sectionTitle });
+        setLoadingText("");
+      }, 120);
+    } catch {
+      setCaptureError(true);
+      setLoadingText("");
+    } finally {
+      setIsCapturing(false);
+    }
+  }
+  const isAdmin = area === "admin";
+  const inline = buttonPlacement === "inline" || area === "reporting" || isAdmin;
+  const buttonClassName = isAdmin ? ADMIN_BUTTON_CLASS : inline ? INLINE_BUTTON_CLASS : FLOATING_BUTTON_CLASS;
+  const wrapperClassName = isAdmin ? "fixed right-4 top-20 z-[69] max-w-[calc(100vw-32px)]" : inline ? "relative mb-4 mr-auto w-fit max-w-full" : "contents";
+  return (
+    <section className={`${inline && !isAdmin ? "" : "relative"} ${className}`.trim()} data-report-area={area} data-report-section-id={sectionId} ref={sectionRef}>
+      {!hideReportButton ? <div className={wrapperClassName} data-internal-report-button="true"><button aria-label={`گزارش مشکل ${sectionTitle}`} className={buttonClassName} disabled={isCapturing} onClick={() => { setCaptureError(false); setIsSelectingArea(true); }} title={captureError ? "ثبت تصویر انجام نشد" : "انتخاب ناحیه و گزارش مشکل"} type="button">{inline || isAdmin ? <><BugIcon className="h-4 w-4" />{isCapturing ? "در حال آماده‌سازی..." : captureError ? "ثبت تصویر انجام نشد" : isAdmin ? "گزارش مشکل صفحه" : "گزارش مشکل"}</> : <BugIcon className="h-4 w-4" />}</button></div> : null}
+      {children}
+      {isSelectingArea ? <SelectionOverlay isCapturing={isCapturing} onCancel={() => setIsSelectingArea(false)} onSelect={handleSelectedArea} /> : null}
+      {loadingText ? <AppLoader title={loadingText} /> : null}
+    </section>
+  );
 }
