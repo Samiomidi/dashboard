@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BugIcon } from "../icons";
-import type { BugReportFilterContext } from "../../types/dashboard";
+import type { BugReportDashboardFilterState, BugReportFilterContext } from "../../types/dashboard";
 
 interface ReportableSectionProps {
   area: "dashboard" | "reporting" | "admin";
@@ -11,12 +11,14 @@ interface ReportableSectionProps {
   sectionId: string;
   sectionTitle: string;
   dateRangeLabel?: string;
+  dashboardFilterState?: BugReportDashboardFilterState;
   filtersSummary?: BugReportFilterContext[];
   projectNames?: string[];
   hideReportButton?: boolean;
   buttonPlacement?: "floating" | "inline";
   onOpenBugReport: (draft: {
     area: "dashboard" | "reporting" | "admin";
+    dashboardFilterState?: BugReportDashboardFilterState;
     projectId?: string;
     projectName?: string;
     screenshotDataUrl: string;
@@ -59,62 +61,12 @@ function AppLoader({ title }: { title: string }) {
   );
 }
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
-
-function documentSize() {
-  return {
-    width: Math.max(1, document.body.scrollWidth, document.documentElement.scrollWidth, window.innerWidth),
-    height: Math.max(1, document.body.scrollHeight, document.documentElement.scrollHeight, window.innerHeight),
-  };
-}
-
-function normalizeRect(rect: SelectionRect): SelectionRect {
-  const size = documentSize();
-  const width = clamp(rect.width, MIN_SIZE, size.width);
-  const height = clamp(rect.height, MIN_SIZE, size.height);
-  return {
-    x: clamp(rect.x, 0, size.width - width),
-    y: clamp(rect.y, 0, size.height - height),
-    width,
-    height,
-  };
-}
-
-function rectFromPoints(a: { x: number; y: number }, b: { x: number; y: number }) {
-  return normalizeRect({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) });
-}
-
-function updateRectByDrag(rect: SelectionRect, mode: DragMode, deltaX: number, deltaY: number) {
-  if (!mode) return rect;
-  const next = { ...rect };
-  if (mode === "move") {
-    next.x += deltaX;
-    next.y += deltaY;
-  }
-  if (mode.includes("e")) next.width += deltaX;
-  if (mode.includes("s")) next.height += deltaY;
-  if (mode.includes("w")) {
-    next.x += deltaX;
-    next.width -= deltaX;
-  }
-  if (mode.includes("n")) {
-    next.y += deltaY;
-    next.height -= deltaY;
-  }
-  return normalizeRect(next);
-}
-
-function autoScrollIfNeeded(clientY: number) {
-  if (clientY > window.innerHeight - AUTO_SCROLL_EDGE) {
-    window.scrollBy({ top: AUTO_SCROLL_STEP, behavior: "auto" });
-    return;
-  }
-  if (clientY < AUTO_SCROLL_EDGE) {
-    window.scrollBy({ top: -AUTO_SCROLL_STEP, behavior: "auto" });
-  }
-}
+function clamp(value: number, min: number, max: number) { return Math.min(Math.max(value, min), max); }
+function documentSize() { return { width: Math.max(1, document.body.scrollWidth, document.documentElement.scrollWidth, window.innerWidth), height: Math.max(1, document.body.scrollHeight, document.documentElement.scrollHeight, window.innerHeight) }; }
+function normalizeRect(rect: SelectionRect): SelectionRect { const size = documentSize(); const width = clamp(rect.width, MIN_SIZE, size.width); const height = clamp(rect.height, MIN_SIZE, size.height); return { x: clamp(rect.x, 0, size.width - width), y: clamp(rect.y, 0, size.height - height), width, height }; }
+function rectFromPoints(a: { x: number; y: number }, b: { x: number; y: number }) { return normalizeRect({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }); }
+function updateRectByDrag(rect: SelectionRect, mode: DragMode, deltaX: number, deltaY: number) { if (!mode) return rect; const next = { ...rect }; if (mode === "move") { next.x += deltaX; next.y += deltaY; } if (mode.includes("e")) next.width += deltaX; if (mode.includes("s")) next.height += deltaY; if (mode.includes("w")) { next.x += deltaX; next.width -= deltaX; } if (mode.includes("n")) { next.y += deltaY; next.height -= deltaY; } return normalizeRect(next); }
+function autoScrollIfNeeded(clientY: number) { if (clientY > window.innerHeight - AUTO_SCROLL_EDGE) { window.scrollBy({ top: AUTO_SCROLL_STEP, behavior: "auto" }); return; } if (clientY < AUTO_SCROLL_EDGE) window.scrollBy({ top: -AUTO_SCROLL_STEP, behavior: "auto" }); }
 
 async function captureSelection(selection: SelectionRect) {
   await document.fonts?.ready;
@@ -145,140 +97,36 @@ function SelectionOverlay({ isCapturing, onCancel, onSelect }: { isCapturing: bo
   const [selection, setSelection] = useState<SelectionRect | null>(null);
   const [scrollTick, setScrollTick] = useState(0);
   const dragRef = useRef<{ mode: DragMode; start: { x: number; y: number }; original: SelectionRect | null } | null>(null);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onCancel(); };
-    const handleScroll = () => setScrollTick((value) => value + 1);
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, [onCancel]);
-
-  function getPoint(event: React.PointerEvent) {
-    return { x: event.clientX + window.scrollX, y: event.clientY + window.scrollY };
-  }
-
-  function startDrag(event: React.PointerEvent, mode: DragMode) {
-    if (isCapturing) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const point = getPoint(event);
-    dragRef.current = { mode, start: point, original: selection };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    if (!selection || mode === "new") setSelection({ x: point.x, y: point.y, width: MIN_SIZE, height: MIN_SIZE });
-  }
-
-  function moveDrag(event: React.PointerEvent) {
-    const drag = dragRef.current;
-    if (!drag || isCapturing) return;
-    event.preventDefault();
-    autoScrollIfNeeded(event.clientY);
-    const point = getPoint(event);
-    const deltaX = point.x - drag.start.x;
-    const deltaY = point.y - drag.start.y;
-    if (!drag.original || drag.mode === "new") {
-      setSelection(rectFromPoints(drag.start, point));
-      return;
-    }
-    setSelection(updateRectByDrag(drag.original, drag.mode, deltaX, deltaY));
-  }
-
-  function endDrag(event: React.PointerEvent) {
-    if (!dragRef.current) return;
-    event.preventDefault();
-    event.stopPropagation();
-    dragRef.current = null;
-  }
-
-  function stopControlEvent(event: React.PointerEvent | React.MouseEvent) {
-    event.preventDefault();
-    event.stopPropagation();
-  }
-
+  useEffect(() => { const handleKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onCancel(); }; const handleScroll = () => setScrollTick((value) => value + 1); window.addEventListener("keydown", handleKeyDown); window.addEventListener("scroll", handleScroll, { passive: true }); return () => { window.removeEventListener("keydown", handleKeyDown); window.removeEventListener("scroll", handleScroll); }; }, [onCancel]);
+  function getPoint(event: React.PointerEvent) { return { x: event.clientX + window.scrollX, y: event.clientY + window.scrollY }; }
+  function startDrag(event: React.PointerEvent, mode: DragMode) { if (isCapturing) return; event.preventDefault(); event.stopPropagation(); const point = getPoint(event); dragRef.current = { mode, start: point, original: selection }; event.currentTarget.setPointerCapture?.(event.pointerId); if (!selection || mode === "new") setSelection({ x: point.x, y: point.y, width: MIN_SIZE, height: MIN_SIZE }); }
+  function moveDrag(event: React.PointerEvent) { const drag = dragRef.current; if (!drag || isCapturing) return; event.preventDefault(); autoScrollIfNeeded(event.clientY); const point = getPoint(event); const deltaX = point.x - drag.start.x; const deltaY = point.y - drag.start.y; if (!drag.original || drag.mode === "new") { setSelection(rectFromPoints(drag.start, point)); return; } setSelection(updateRectByDrag(drag.original, drag.mode, deltaX, deltaY)); }
+  function endDrag(event: React.PointerEvent) { if (!dragRef.current) return; event.preventDefault(); event.stopPropagation(); dragRef.current = null; }
+  function stopControlEvent(event: React.PointerEvent | React.MouseEvent) { event.preventDefault(); event.stopPropagation(); }
   const handleClass = "absolute h-7 w-7 rounded-full border-2 border-white bg-amber-400 shadow-xl shadow-black/40 touch-none";
   const selectionStyle = selection ? { height: selection.height, left: selection.x - window.scrollX, top: selection.y - window.scrollY, width: selection.width } : undefined;
   void scrollTick;
-
   return (
-    <div
-      className={`fixed inset-0 z-[9999] touch-none ${selection ? "bg-transparent" : "bg-slate-950/45 backdrop-blur-[1px]"}`}
-      data-internal-report-button="true"
-      onPointerDown={(event) => {
-        if ((event.target as HTMLElement).closest('[data-selection-control="true"]')) return;
-        if (event.target !== event.currentTarget) return;
-        startDrag(event, "new");
-      }}
-      onPointerMove={moveDrag}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
-    >
+    <div className={`fixed inset-0 z-[9999] touch-none ${selection ? "bg-transparent" : "bg-slate-950/45 backdrop-blur-[1px]"}`} data-internal-report-button="true" onPointerDown={(event) => { if ((event.target as HTMLElement).closest('[data-selection-control="true"]')) return; if (event.target !== event.currentTarget) return; startDrag(event, "new"); }} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
       <div className="pointer-events-none absolute right-1/2 top-6 max-w-[calc(100vw-32px)] translate-x-1/2 rounded-2xl border border-white/20 bg-slate-950/80 px-4 py-3 text-center text-sm font-black text-white shadow-2xl">ناحیه مشکل‌دار را انتخاب کنید؛ سپس اندازه را تنظیم و تأیید کنید</div>
-      {selection ? (
-        <div className="absolute border-2 border-amber-300 bg-transparent shadow-[0_0_0_9999px_rgba(2,6,23,0.45)] touch-none" data-selection-control="true" style={selectionStyle} onPointerDown={(event) => startDrag(event, "move")}>
-          <button aria-label="تغییر اندازه بالا راست" className={`${handleClass} -right-4 -top-4 cursor-nesw-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "ne")} type="button" />
-          <button aria-label="تغییر اندازه بالا چپ" className={`${handleClass} -left-4 -top-4 cursor-nwse-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "nw")} type="button" />
-          <button aria-label="تغییر اندازه پایین راست" className={`${handleClass} -bottom-4 -right-4 cursor-nwse-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "se")} type="button" />
-          <button aria-label="تغییر اندازه پایین چپ" className={`${handleClass} -bottom-4 -left-4 cursor-nesw-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "sw")} type="button" />
-          <button aria-label="بزرگ کردن عرض از راست" className={`${handleClass} -right-4 top-1/2 -translate-y-1/2 cursor-ew-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "e")} type="button" />
-          <button aria-label="بزرگ کردن عرض از چپ" className={`${handleClass} -left-4 top-1/2 -translate-y-1/2 cursor-ew-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "w")} type="button" />
-          <button aria-label="بزرگ کردن ارتفاع از بالا" className={`${handleClass} left-1/2 -top-4 -translate-x-1/2 cursor-ns-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "n")} type="button" />
-          <button aria-label="بزرگ کردن ارتفاع از پایین" className={`${handleClass} -bottom-4 left-1/2 -translate-x-1/2 cursor-ns-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "s")} type="button" />
-        </div>
-      ) : null}
-      <div className="absolute bottom-5 left-1/2 flex w-[calc(100vw-32px)] max-w-md -translate-x-1/2 gap-2 rounded-2xl border border-white/15 bg-slate-950/85 p-2 shadow-2xl" data-selection-control="true" onPointerDown={stopControlEvent} onPointerMove={stopControlEvent} onPointerUp={stopControlEvent}>
-        <button className="h-11 flex-1 rounded-xl bg-emerald-500 text-sm font-black text-emerald-950 disabled:cursor-not-allowed disabled:opacity-50" data-selection-control="true" disabled={!selection || isCapturing} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (selection) onSelect(selection); }} onPointerDown={stopControlEvent} type="button">تأیید اسکرین‌شات</button>
-        <button className="h-11 flex-1 rounded-xl border border-white/20 bg-white/10 text-sm font-black text-white" data-selection-control="true" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setSelection(null); }} onPointerDown={stopControlEvent} type="button">انتخاب مجدد</button>
-        <button className="h-11 flex-1 rounded-xl border border-rose-300/40 bg-rose-500/20 text-sm font-black text-rose-100" data-selection-control="true" onClick={(event) => { event.preventDefault(); event.stopPropagation(); onCancel(); }} onPointerDown={stopControlEvent} type="button">لغو</button>
-      </div>
+      {selection ? <div className="absolute border-2 border-amber-300 bg-transparent shadow-[0_0_0_9999px_rgba(2,6,23,0.45)] touch-none" data-selection-control="true" style={selectionStyle} onPointerDown={(event) => startDrag(event, "move")}><button aria-label="تغییر اندازه بالا راست" className={`${handleClass} -right-4 -top-4 cursor-nesw-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "ne")} type="button" /><button aria-label="تغییر اندازه بالا چپ" className={`${handleClass} -left-4 -top-4 cursor-nwse-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "nw")} type="button" /><button aria-label="تغییر اندازه پایین راست" className={`${handleClass} -bottom-4 -right-4 cursor-nwse-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "se")} type="button" /><button aria-label="تغییر اندازه پایین چپ" className={`${handleClass} -bottom-4 -left-4 cursor-nesw-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "sw")} type="button" /><button aria-label="بزرگ کردن عرض از راست" className={`${handleClass} -right-4 top-1/2 -translate-y-1/2 cursor-ew-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "e")} type="button" /><button aria-label="بزرگ کردن عرض از چپ" className={`${handleClass} -left-4 top-1/2 -translate-y-1/2 cursor-ew-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "w")} type="button" /><button aria-label="بزرگ کردن ارتفاع از بالا" className={`${handleClass} left-1/2 -top-4 -translate-x-1/2 cursor-ns-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "n")} type="button" /><button aria-label="بزرگ کردن ارتفاع از پایین" className={`${handleClass} -bottom-4 left-1/2 -translate-x-1/2 cursor-ns-resize`} data-selection-control="true" onPointerDown={(event) => startDrag(event, "s")} type="button" /></div> : null}
+      <div className="absolute bottom-5 left-1/2 flex w-[calc(100vw-32px)] max-w-md -translate-x-1/2 gap-2 rounded-2xl border border-white/15 bg-slate-950/85 p-2 shadow-2xl" data-selection-control="true" onPointerDown={stopControlEvent} onPointerMove={stopControlEvent} onPointerUp={stopControlEvent}><button className="h-11 flex-1 rounded-xl bg-emerald-500 text-sm font-black text-emerald-950 disabled:cursor-not-allowed disabled:opacity-50" data-selection-control="true" disabled={!selection || isCapturing} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (selection) onSelect(selection); }} onPointerDown={stopControlEvent} type="button">تأیید اسکرین‌شات</button><button className="h-11 flex-1 rounded-xl border border-white/20 bg-white/10 text-sm font-black text-white" data-selection-control="true" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setSelection(null); }} onPointerDown={stopControlEvent} type="button">انتخاب مجدد</button><button className="h-11 flex-1 rounded-xl border border-rose-300/40 bg-rose-500/20 text-sm font-black text-rose-100" data-selection-control="true" onClick={(event) => { event.preventDefault(); event.stopPropagation(); onCancel(); }} onPointerDown={stopControlEvent} type="button">لغو</button></div>
     </div>
   );
 }
 
-export function ReportableSection({ area, children, className = "", dateRangeLabel, filtersSummary, hideReportButton = false, buttonPlacement, onOpenBugReport, projectId, projectName, projectNames, sectionId, sectionTitle }: ReportableSectionProps) {
+export function ReportableSection({ area, children, className = "", dashboardFilterState, dateRangeLabel, filtersSummary, hideReportButton = false, buttonPlacement, onOpenBugReport, projectId, projectName, projectNames, sectionId, sectionTitle }: ReportableSectionProps) {
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [captureError, setCaptureError] = useState(false);
   const [isSelectingArea, setIsSelectingArea] = useState(false);
   const [loadingText, setLoadingText] = useState("");
-  useEffect(() => {
-    if (!captureError) return;
-    const timer = window.setTimeout(() => setCaptureError(false), 2600);
-    return () => window.clearTimeout(timer);
-  }, [captureError]);
-  async function handleSelectedArea(selection: SelectionRect) {
-    if (isCapturing) return;
-    setIsSelectingArea(false);
-    await new Promise((resolve) => window.requestAnimationFrame(resolve));
-    setIsCapturing(true);
-    setCaptureError(false);
-    setLoadingText("در حال آماده‌سازی تصویر انتخاب‌شده");
-    try {
-      const screenshotDataUrl = await captureSelection(selection);
-      setLoadingText("در حال آماده‌سازی گزارش باگ");
-      window.setTimeout(() => {
-        onOpenBugReport({ area, dateRangeLabel, filtersSummary, projectId, projectName, projectNames, screenshotDataUrl, sectionId, sectionTitle });
-        setLoadingText("");
-      }, 120);
-    } catch {
-      setCaptureError(true);
-      setLoadingText("");
-    } finally {
-      setIsCapturing(false);
-    }
-  }
+  const shouldHideButton = hideReportButton || (area === "dashboard" && sectionId !== "dashboard-page");
+  useEffect(() => { if (!captureError) return; const timer = window.setTimeout(() => setCaptureError(false), 2600); return () => window.clearTimeout(timer); }, [captureError]);
+  async function handleSelectedArea(selection: SelectionRect) { if (isCapturing) return; setIsSelectingArea(false); await new Promise((resolve) => window.requestAnimationFrame(resolve)); setIsCapturing(true); setCaptureError(false); setLoadingText("در حال آماده‌سازی تصویر انتخاب‌شده"); try { const screenshotDataUrl = await captureSelection(selection); setLoadingText("در حال آماده‌سازی گزارش باگ"); window.setTimeout(() => { onOpenBugReport({ area, dashboardFilterState, dateRangeLabel, filtersSummary, projectId, projectName, projectNames, screenshotDataUrl, sectionId, sectionTitle }); setLoadingText(""); }, 120); } catch { setCaptureError(true); setLoadingText(""); } finally { setIsCapturing(false); } }
   const isAdmin = area === "admin";
   const inline = buttonPlacement === "inline" || area === "reporting" || isAdmin;
   const buttonClassName = isAdmin ? ADMIN_BUTTON_CLASS : inline ? INLINE_BUTTON_CLASS : FLOATING_BUTTON_CLASS;
   const wrapperClassName = isAdmin ? "fixed right-4 top-20 z-[69] max-w-[calc(100vw-32px)]" : inline ? "relative mb-4 mr-auto w-fit max-w-full" : "contents";
-  return (
-    <section className={`${inline && !isAdmin ? "" : "relative"} ${className}`.trim()} data-report-area={area} data-report-section-id={sectionId} ref={sectionRef}>
-      {!hideReportButton ? <div className={wrapperClassName} data-internal-report-button="true"><button aria-label={`گزارش مشکل ${sectionTitle}`} className={buttonClassName} disabled={isCapturing} onClick={() => { setCaptureError(false); setIsSelectingArea(true); }} title={captureError ? "ثبت تصویر انجام نشد" : "انتخاب ناحیه و گزارش مشکل"} type="button">{isAdmin ? <BugIcon className="h-4 w-4" /> : inline ? <><BugIcon className="h-4 w-4" />{isCapturing ? "در حال آماده‌سازی..." : captureError ? "ثبت تصویر انجام نشد" : "گزارش مشکل"}</> : <BugIcon className="h-4 w-4" />}</button></div> : null}
-      {children}
-      {isSelectingArea ? <SelectionOverlay isCapturing={isCapturing} onCancel={() => setIsSelectingArea(false)} onSelect={handleSelectedArea} /> : null}
-      {loadingText ? <AppLoader title={loadingText} /> : null}
-    </section>
-  );
+  return <section className={`${inline && !isAdmin ? "" : "relative"} ${className}`.trim()} data-report-area={area} data-report-section-id={sectionId} ref={sectionRef}>{!shouldHideButton ? <div className={wrapperClassName} data-internal-report-button="true"><button aria-label={`گزارش مشکل ${sectionTitle}`} className={buttonClassName} disabled={isCapturing} onClick={() => { setCaptureError(false); setIsSelectingArea(true); }} title={captureError ? "ثبت تصویر انجام نشد" : "انتخاب ناحیه و گزارش مشکل"} type="button">{isAdmin ? <BugIcon className="h-4 w-4" /> : inline ? <><BugIcon className="h-4 w-4" />{isCapturing ? "در حال آماده‌سازی..." : captureError ? "ثبت تصویر انجام نشد" : "گزارش مشکل"}</> : <BugIcon className="h-4 w-4" />}</button></div> : null}{children}{isSelectingArea ? <SelectionOverlay isCapturing={isCapturing} onCancel={() => setIsSelectingArea(false)} onSelect={handleSelectedArea} /> : null}{loadingText ? <AppLoader title={loadingText} /> : null}</section>;
 }
