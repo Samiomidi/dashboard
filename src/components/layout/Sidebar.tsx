@@ -31,6 +31,7 @@ export function Sidebar({
         "fixed inset-x-0 bottom-0 z-50 flex h-24 border-t border-white/10 bg-[#1e2d4a] text-slate-400 shadow-2xl shadow-slate-950/20 transition-all duration-300 md:inset-x-auto md:bottom-auto md:right-0 md:top-0 md:h-screen md:flex-col md:border-t-0 dark:bg-[#07111f] dark:text-slate-500",
         isCollapsed ? "md:w-16" : "md:w-56",
       ].join(" ")}
+      data-internal-report-button="true"
     >
       <BrandBlock isCollapsed={isCollapsed} onToggle={onToggle} title={title} />
       <nav
