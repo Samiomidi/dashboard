@@ -49,6 +49,41 @@ select option {
   color: #f8fafc;
 }
 
+textarea,
+.bug-report-readable-textarea {
+  color: #0f172a !important;
+}
+
+textarea::placeholder,
+.bug-report-readable-textarea::placeholder {
+  color: #64748b !important;
+  opacity: 1;
+}
+
+.dark textarea,
+.dark .bug-report-readable-textarea {
+  color: #f8fafc !important;
+}
+
+.dark textarea::placeholder,
+.dark .bug-report-readable-textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1;
+}
+
+[data-project-focus-id].border-emerald-400 {
+  background: #ffffff !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18), 0 18px 45px rgba(15, 23, 42, 0.08) !important;
+  transform: translateY(-2px);
+}
+
+.dark [data-project-focus-id].border-emerald-400 {
+  background: #132136 !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18), 0 18px 45px rgba(0, 0, 0, 0.26) !important;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
