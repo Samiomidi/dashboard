@@ -1,13 +1,15 @@
 import type {
   BugReportAttachment,
+  BugReportDashboardFilterState,
+  BugReportFilterContext,
   BugReportItem,
   DashboardData,
 } from "../types/dashboard";
 
-import type { BugReportFilterContext } from "../types/dashboard";
-
 export interface PendingBugReportDraft {
   area: BugReportItem["area"];
+
+  dashboardFilterState?: BugReportDashboardFilterState;
 
   projectId?: string;
   projectName?: string;
@@ -63,6 +65,7 @@ export function appendBugReport(
     area: draft.area,
     attachments,
     createdAt: new Date().toISOString(),
+    dashboardFilterState: draft.dashboardFilterState,
     dateRangeLabel: draft.dateRangeLabel,
     filtersSummary: draft.filtersSummary,
     id: `bug-${Date.now()}`,
