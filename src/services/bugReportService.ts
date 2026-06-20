@@ -29,7 +29,15 @@ export interface PendingBugReportDraft {
 
 export type BugReportScreenshotContext = Pick<
   PendingBugReportDraft,
-  "dashboardFilterState" | "dateRangeLabel" | "filtersSummary" | "projectId" | "projectName" | "projectNames"
+  | "area"
+  | "dashboardFilterState"
+  | "dateRangeLabel"
+  | "filtersSummary"
+  | "projectId"
+  | "projectName"
+  | "projectNames"
+  | "sectionId"
+  | "sectionTitle"
 >;
 
 export async function fileToDataUrl(file: File) {
@@ -59,13 +67,24 @@ export async function filesToAttachments(files: File[]) {
 
 function getDraftScreenshotContext(draft: PendingBugReportDraft): BugReportScreenshotContext {
   return {
+    area: draft.area,
     dashboardFilterState: draft.dashboardFilterState,
     dateRangeLabel: draft.dateRangeLabel,
     filtersSummary: draft.filtersSummary,
     projectId: draft.projectId,
     projectName: draft.projectName,
     projectNames: draft.projectNames,
+    sectionId: draft.sectionId,
+    sectionTitle: draft.sectionTitle,
   };
+}
+
+function currentRouteArea(): BugReportItem["area"] | undefined {
+  if (typeof window === "undefined") return undefined;
+  if (window.location.pathname === "/reporting") return "reporting";
+  if (window.location.pathname === "/admin") return "admin";
+  if (window.location.pathname === "/dashboard") return "dashboard";
+  return undefined;
 }
 
 function readReportingProjectContext() {
@@ -97,9 +116,14 @@ export function createBugReportScreenshot(
   number: number,
   context: BugReportScreenshotContext = {},
 ): BugReportScreenshot {
-  const isReportingScreenshot = (context as unknown as { area?: BugReportItem["area"] }).area === "reporting";
-  const normalizedContext = isReportingScreenshot ? { ...context, ...readReportingProjectContext() } : context;
+  const routeArea = currentRouteArea();
+  const resolvedArea = context.area ?? routeArea;
+  const isReportingScreenshot = resolvedArea === "reporting" || routeArea === "reporting";
+  const normalizedContext = isReportingScreenshot
+    ? { ...context, area: "reporting" as const, dashboardFilterState: undefined, ...readReportingProjectContext() }
+    : { ...context, area: resolvedArea };
   return {
+    area: normalizedContext.area,
     capturedAt: new Date().toISOString(),
     dashboardFilterState: normalizedContext.dashboardFilterState,
     dataUrl,
@@ -110,6 +134,8 @@ export function createBugReportScreenshot(
     projectId: normalizedContext.projectId,
     projectName: normalizedContext.projectName,
     projectNames: normalizedContext.projectNames,
+    sectionId: normalizedContext.sectionId,
+    sectionTitle: normalizedContext.sectionTitle,
   };
 }
 
