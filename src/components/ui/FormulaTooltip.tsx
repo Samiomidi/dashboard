@@ -9,6 +9,22 @@ const TONE: Record<Tone, { border: string; icon: string; title: string }> = {
   slate: { border: "border-slate-200 dark:border-slate-600", icon: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100", title: "text-slate-700 dark:text-slate-200" },
 };
 
+function localize(text?: string) {
+  if (!text) return text;
+  return text
+    .replace("CPI = Actual / Spent * 100", "CPI = آخرین مقدار واقعی تقسیم بر آخرین مقدار صرف شده ضربدر ۱۰۰")
+    .replace("SPI = Actual / Planned * 100", "SPI = آخرین مقدار واقعی تقسیم بر آخرین مقدار برنامه ضربدر ۱۰۰")
+    .replace("Financial = Received / Total Cost * 100", "شاخص مالی = دریافتی تقسیم بر کل هزینه ضربدر ۱۰۰")
+    .replace("Physical Progress = latest valid Actual value in S-Curve", "پیشرفت فیزیکی = آخرین مقدار معتبر دیتاست واقعی در جدول S-Curve")
+    .replace("Progress = latest valid Actual value in S-Curve", "پیشرفت = آخرین مقدار معتبر دیتاست واقعی در جدول S-Curve")
+    .replace("Documents = latest valid Documents value in S-Curve", "مدارک = آخرین مقدار معتبر دیتاست مدارک در جدول S-Curve")
+    .replace("Spent = latest valid Spent value in S-Curve", "صرف شده = آخرین مقدار معتبر دیتاست صرف شده در جدول S-Curve")
+    .replace("Planned = latest valid Planned value in S-Curve", "برنامه = آخرین مقدار معتبر دیتاست برنامه در جدول S-Curve")
+    .replace("Actual is the latest valid value from the S-Curve actual dataset. Spent is the latest valid value from the S-Curve spent dataset.", "مقدار واقعی و مقدار صرف شده از آخرین عدد معتبر همان دیتاست‌ها در جدول S-Curve خوانده می‌شود.")
+    .replace("Actual and Planned are read from the latest valid S-Curve values.", "مقدار واقعی و برنامه از آخرین عدد معتبر همان دیتاست‌ها در جدول S-Curve خوانده می‌شود.")
+    .replace("Received and Total Cost are read from the cost rows.", "دریافتی و کل هزینه از ردیف‌های هزینه‌ها و صورت وضعیت‌ها خوانده می‌شود.");
+}
+
 function isTouchDevice() {
   return typeof window !== "undefined" && window.matchMedia("(hover: none), (pointer: coarse)").matches;
 }
@@ -69,8 +85,8 @@ export function FormulaTooltip({ formula, source, title, tone = "emerald" }: { f
       <button aria-expanded={open} aria-label={`نمایش فرمول ${title}`} className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-black outline-none transition hover:scale-110 focus:ring-2 ${toneClass.icon}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen((value) => !value); }} ref={buttonRef} type="button">؟</button>
       <div className={`fixed z-[9999] rounded-2xl border bg-white p-3 text-right text-[11px] font-bold leading-6 text-slate-700 shadow-2xl shadow-slate-950/20 transition-opacity duration-150 dark:bg-[#101c2d] dark:text-slate-200 ${toneClass.border} ${open ? "opacity-100" : "pointer-events-none opacity-0"}`} ref={tooltipRef} style={{ left: position.left, top: position.top, width: position.width }}>
         <div className={`mb-1 text-xs font-black ${toneClass.title}`}>فرمول محاسبه {title}</div>
-        <div>{formula}</div>
-        {source ? <div className="mt-2 text-slate-500 dark:text-slate-400">{source}</div> : null}
+        <div>{localize(formula)}</div>
+        {source ? <div className="mt-2 text-slate-500 dark:text-slate-400">{localize(source)}</div> : null}
         <div className={`absolute h-4 w-4 rotate-45 border bg-white dark:bg-[#101c2d] ${toneClass.border} ${position.placement === "top" ? "-bottom-2 border-r border-b border-t-0 border-l-0" : "-top-2 border-l border-t border-r-0 border-b-0"}`} style={{ left: position.arrowLeft }} />
       </div>
     </span>
