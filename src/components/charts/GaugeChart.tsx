@@ -9,12 +9,12 @@ import { formatDashboardDisplayValue, parseNumber } from "../../utils/common";
 
 const KPI_FORMULAS: Record<string, { formula: string; source: string }> = {
   CPI: {
-    formula: "CPI = آخرین مقدار «صرف شده» در S-Curve ÷ آخرین مقدار «برنامه» در S-Curve × ۱۰۰",
-    source: "این متن با محاسبه فعلی سامانه هماهنگ است؛ در deriveProject مقدار CPI از نسبت دیتاست «صرف شده» به دیتاست «برنامه» محاسبه می‌شود.",
+    formula: "CPI = EV ÷ AC × ۱۰۰",
+    source: "EV از درصد پیشرفت واقعی ضربدر بودجه کل پروژه محاسبه می‌شود و AC از کل هزینه انجام‌شده تا کنون خوانده می‌شود.",
   },
   SPI: {
-    formula: "SPI = آخرین مقدار «واقعی» در S-Curve ÷ آخرین مقدار «برنامه» در S-Curve × ۱۰۰",
-    source: "این متن با محاسبه فعلی سامانه هماهنگ است؛ در deriveProject مقدار SPI از نسبت دیتاست «واقعی» به دیتاست «برنامه» محاسبه می‌شود.",
+    formula: "SPI = EV ÷ PV × ۱۰۰",
+    source: "EV از درصد پیشرفت واقعی ضربدر بودجه کل پروژه و PV از درصد پیشرفت برنامه‌ای ضربدر بودجه کل پروژه محاسبه می‌شود.",
   },
   [FINANCIAL_KPI_TITLE]: {
     formula: FINANCIAL_REALIZATION_FORMULA,
