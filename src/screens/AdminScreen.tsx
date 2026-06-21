@@ -8,7 +8,7 @@ import { ConfirmModal } from "../components/ui/ConfirmModal";
 import type { AdminImportReview } from "../services/adminImportReviewService";
 import type { PendingBugReportDraft } from "../services/bugReportService";
 import type { DashboardData } from "../types/dashboard";
-import { BugReportsAdminSection, ClientsAdminSection, ProjectsAdminSection, SimpleOptionsAdminSection } from "./AdminScreenSections";
+import { BugReportsAdminSection, ClientsAdminSection, ProjectsAdminSection, SimpleOptionsAdminSection } from "./AdminScreenSections.tsx";
 
 type BaseSection = "clientTypes" | "clients" | "statuses" | "managers" | "costCenters" | "projects";
 type DraftMap = Record<string, Record<string, string>>;

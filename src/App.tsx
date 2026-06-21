@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { SCurveChart } from "./components/charts/SCurveChart";
-import { BugReportModal } from "./components/feedback/BugReportModalRouteAware";
+import { BugReportModal } from "./components/feedback/BugReportModal";
 import { initialDashboardData } from "./data/dashboardData";
 import { useDashboardData } from "./hooks/useDashboardData";
 import { useDashboardFilters } from "./hooks/useDashboardFilters";
