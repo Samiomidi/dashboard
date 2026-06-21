@@ -1,13 +1,16 @@
 import { initialDashboardData } from "../data/dashboardData";
 import type { DashboardData, ProjectRecord } from "../types/dashboard";
 import { clone, parseNumber, uniqueValues } from "../utils/common";
-
-function lastNumber(values: Array<number | null>) {
-  const numeric = values
-    .filter((value) => value !== null && Number.isFinite(Number(value)))
-    .map(Number);
-  return numeric.length ? numeric[numeric.length - 1] : 0;
-}
+import {
+  ensureFinancialPlanDataset,
+  financialKpi,
+  financialRealizationChart,
+  financialRealizationRatio,
+  findDataset,
+  lastNumber,
+  percentValue,
+  ratioPercent,
+} from "./financialRealizationService";
 
 function normalizeText(value: unknown) {
   return String(value ?? "").trim();
@@ -23,33 +26,18 @@ function inferCurrencyTypeFromBudgetRow(project: ProjectRecord) {
   return "";
 }
 
-function ratioPercent(ratio: number) {
-  return Math.max(0, Math.min(100, Math.round(ratio * 100)));
-}
-
-function percentValue(ratio: number) {
-  return `${ratioPercent(ratio)}٪`;
-}
-
-function findDataset(chart: ProjectRecord["dashboard"]["sCurveChart"], keyword: string) {
-  return (
-    chart.datasets.find((dataset) => dataset.label.includes(keyword)) ??
-    chart.datasets[0]
-  );
-}
-
 export function deriveProject(project: ProjectRecord): ProjectRecord {
   const next = clone(project);
+  ensureFinancialPlanDataset(next);
+
   const chart = next.dashboard.sCurveChart;
   const planned = lastNumber(findDataset(chart, "برنامه").data);
   const actual = lastNumber(findDataset(chart, "واقعی").data);
   const spentProgress = lastNumber(findDataset(chart, "صرف").data);
-  const totalCost = parseNumber(next.dashboard.costRows[0]?.[1]);
-  const income = parseNumber(next.dashboard.costRows[2]?.[1]);
+  const financialRealization = financialRealizationRatio(next);
 
   const cpi = planned ? spentProgress / planned : 0;
   const spi = planned ? actual / planned : 0;
-  const financial = totalCost ? income / totalCost : 0;
 
   next.dashboard.progress.percent = Math.round(actual);
   next.dashboard.progress.stats = [
@@ -61,6 +49,7 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
     { label: "صرف شده", value: `${Math.round(spentProgress)}٪` },
     { label: "برنامه", value: `${Math.round(planned)}٪` },
   ];
+
   next.dashboard.kpis = [
     {
       ...next.dashboard.kpis[0],
@@ -74,13 +63,12 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
       value: percentValue(spi),
       percent: ratioPercent(spi),
     },
-    {
-      ...next.dashboard.kpis[2],
-      title: "مالی",
-      value: percentValue(financial),
-      percent: ratioPercent(financial),
-    },
+    financialKpi(
+      next.dashboard.kpis.find((kpi) => kpi.title.includes("مالی")) ?? next.dashboard.kpis[2],
+      financialRealization,
+    ),
   ];
+  next.dashboard.budgetUsageChart = financialRealizationChart(financialRealization);
 
   return next;
 }
@@ -141,28 +129,33 @@ export function normalizeAdminData(data: DashboardData): DashboardData {
   const existingCostCenterOptions = next.filters.costCenterCodes ?? [];
   const existingClientTypeMap = next.filters.clientTypesByClient ?? {};
 
-  next.projects = next.projects.map((project) => ({
-    ...project,
-    id: normalizeText(project.id),
-    name: normalizeText(project.name),
-    status: normalizeText(project.status),
-    clientType: normalizeText(project.clientType),
-    client: normalizeText(project.client),
-    manager: normalizeText(project.manager),
-    costCenterCode: normalizeText(project.costCenterCode),
-    contractFinancialType: normalizeText(project.contractFinancialType),
-    currencyType: normalizeText(project.currencyType),
-    dashboard: {
-      ...project.dashboard,
-      projectInfo: project.dashboard.projectInfo.map(([label, value], index) => {
-        if (index === 0) return [label, normalizeText(project.client)] as [string, string];
-        if (index === 1) return [label, normalizeText(project.id)] as [string, string];
-        if (index === 2) return [label, normalizeText(project.manager)] as [string, string];
-        return [label, normalizeText(value)] as [string, string];
-      }),
-      projectStatus: normalizeText(project.status),
-    },
-  }));
+  next.projects = next.projects.map((project) => {
+    const normalizedProject: ProjectRecord = {
+      ...project,
+      id: normalizeText(project.id),
+      name: normalizeText(project.name),
+      status: normalizeText(project.status),
+      clientType: normalizeText(project.clientType),
+      client: normalizeText(project.client),
+      manager: normalizeText(project.manager),
+      costCenterCode: normalizeText(project.costCenterCode),
+      contractFinancialType: normalizeText(project.contractFinancialType),
+      currencyType: normalizeText(project.currencyType) || inferCurrencyTypeFromBudgetRow(project),
+      dashboard: {
+        ...project.dashboard,
+        projectInfo: project.dashboard.projectInfo.map(([label, value], index) => {
+          if (index === 0) return [label, normalizeText(project.client)] as [string, string];
+          if (index === 1) return [label, normalizeText(project.id)] as [string, string];
+          if (index === 2) return [label, normalizeText(project.manager)] as [string, string];
+          return [label, normalizeText(value)] as [string, string];
+        }),
+        projectStatus: normalizeText(project.status),
+      },
+    };
+
+    ensureFinancialPlanDataset(normalizedProject);
+    return deriveProject(normalizedProject);
+  });
 
   const clientTypeMap = {
     ...existingClientTypeMap,
