@@ -59,6 +59,14 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: /^\.\/services\/dashboardDataService$/,
+        replacement: path.resolve(process.cwd(), 'src/services/dashboardDataServiceV2.ts'),
+      },
+      {
+        find: /^\.\.\/services\/dashboardDataService$/,
+        replacement: path.resolve(process.cwd(), 'src/services/dashboardDataServiceV2.ts'),
+      },
+      {
         find: /^\.\/AdminScreenSections$/,
         replacement: path.resolve(process.cwd(), 'src/screens/AdminScreenSections.ts'),
       },
