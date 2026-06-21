@@ -1,4 +1,4 @@
-import { GaugeChart } from "../charts/GaugeChart";
+import { GaugeChart } from "../charts/GaugeChartV2";
 import { Card } from "../ui/Card";
 
 export function KpiCard({ kpis }) {
