@@ -2,6 +2,7 @@ import { FormGrid, NumberField } from "../../components/forms/Fields";
 import { FormulaTooltip } from "../../components/ui/FormulaTooltip";
 import type { ReportingValidationResult } from "../../services/formValidation";
 import { FINANCIAL_KPI_TITLE, FINANCIAL_REALIZATION_FORMULA, FINANCIAL_REALIZATION_SOURCE } from "../../services/financialRealizationService";
+import { COST_TO_BUDGET_FORMULA, COST_TO_BUDGET_SOURCE, COST_TO_BUDGET_TITLE } from "../../services/dashboardDataService";
 import type { PairRow, ProjectRecord } from "../../types/dashboard";
 import { parseNumber } from "../../utils/common";
 
@@ -18,17 +19,15 @@ function formatNumericText(value: string) {
   return parseNumber(value).toLocaleString("en-US");
 }
 
-function FinancialRealizationReadOnly({ value }: { value: number }) {
+function ComputedFinancialMetric({ formula, source, title, value }: { formula: string; source: string; title: string; value: number }) {
   return (
     <div className="relative min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]">
       <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-xs font-bold text-slate-500 dark:text-slate-400">{FINANCIAL_KPI_TITLE}</span>
-        <FormulaTooltip formula={FINANCIAL_REALIZATION_FORMULA} source={FINANCIAL_REALIZATION_SOURCE} title={FINANCIAL_KPI_TITLE} tone="emerald" />
+        <span className="min-w-0 truncate text-xs font-bold text-slate-500 dark:text-slate-400">{title}</span>
+        <FormulaTooltip formula={formula} source={source} title={title} tone="emerald" />
       </div>
       <div className="text-sm font-black text-slate-900 dark:text-slate-100">{Math.round(value)}٪</div>
-      <div className="mt-1 text-[11px] font-bold leading-5 text-slate-500 dark:text-slate-400">
-        این مقدار از تقسیم مبلغ دریافتی تا کنون بر برنامه مالی تا کنون محاسبه می‌شود.
-      </div>
+      <div className="mt-1 text-[11px] font-bold leading-5 text-slate-500 dark:text-slate-400">محاسباتی و فقط‌خواندنی</div>
     </div>
   );
 }
@@ -65,9 +64,17 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
   const currencyType = draft.currencyType ?? "";
   const budgetCurrencyLabel = draft.contractFinancialType === "ارزی" || draft.contractFinancialType === "ریالی، ارزی" ? `بودجه ارزی${currencyType ? ` (${currencyType})` : ""}` : "بودجه ارزی";
   const financialRealizationValue = calculatedDraft.dashboard.budgetUsageChart.data[0] ?? 0;
+  const costToBudgetValue = calculatedDraft.dashboard.costToBudgetChart.data[0] ?? 0;
 
   return (
     <div className="grid gap-5">
+      <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-400/25 dark:bg-emerald-500/5" data-report-title data-reportable-card="true">
+        <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">شاخص‌های مالی محاسباتی</h3>
+        <FormGrid>
+          <ComputedFinancialMetric formula={COST_TO_BUDGET_FORMULA} source={COST_TO_BUDGET_SOURCE} title={COST_TO_BUDGET_TITLE} value={costToBudgetValue} />
+          <ComputedFinancialMetric formula={FINANCIAL_REALIZATION_FORMULA} source={FINANCIAL_REALIZATION_SOURCE} title={FINANCIAL_KPI_TITLE} value={financialRealizationValue} />
+        </FormGrid>
+      </div>
       <NumericPairEditor getError={(index) => validation.pairErrors[`budgetRows.${index}`]} getLabel={(label, index) => (index === 1 ? budgetCurrencyLabel : label)} getUnit={(label, index) => { if (index === 0) return "ریال"; if (index === 1) return currencyType; if (index === 2) return "ریال"; return ""; }} onChange={(rows) => patchDraft((next) => { next.dashboard.budgetRows = rows; })} rows={draft.dashboard.budgetRows} title="اطلاعات بودجه" />
       <NumericPairEditor getError={(index) => validation.pairErrors[`definedCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.definedCosts = rows; })} rows={draft.dashboard.definedCosts} title="بودجه تعریف شده" />
       <NumericPairEditor getError={(index) => validation.pairErrors[`actualCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.actualCosts = rows; })} rows={draft.dashboard.actualCosts} title="هزینه انجام شده" />
@@ -78,9 +85,6 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
         <FormGrid>
           <NumberField label="معادل ریالی کل بودجه" onChange={(value) => patchDraft((next) => { next.dashboard.budgetEquivalent[1] = value ? `${formatNumericText(value)} ریال` : ""; })} unit="ریال" value={draft.dashboard.budgetEquivalent[1]} />
           <NumberField label="باقی‌مانده بودجه" onChange={(value) => patchDraft((next) => { next.dashboard.budgetRemaining[1] = value ? `${formatNumericText(value)} ریال` : ""; })} unit="ریال" value={draft.dashboard.budgetRemaining[1]} />
-          <NumberField error={validation.fieldErrors.costSpent} label="مقدار هزینه شده در نمودار هزینه/بودجه" onChange={(value) => patchDraft((next) => { next.dashboard.costToBudgetChart.data[0] = parseNumber(value); })} value={draft.dashboard.costToBudgetChart.data[0]} />
-          <NumberField error={validation.fieldErrors.costRemaining} label="مقدار باقی‌مانده در نمودار هزینه/بودجه" onChange={(value) => patchDraft((next) => { next.dashboard.costToBudgetChart.data[1] = parseNumber(value); })} value={draft.dashboard.costToBudgetChart.data[1]} />
-          <FinancialRealizationReadOnly value={financialRealizationValue} />
         </FormGrid>
       </div>
     </div>

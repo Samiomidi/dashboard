@@ -83,6 +83,7 @@ export default function ReportingScreen({
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastAppliedSelectedProjectIdRef = useRef(selectedProjectId);
   const calculatedDraft = useMemo(
     () => deriveProject(draft),
     [deriveProject, draft],
@@ -102,6 +103,28 @@ export default function ReportingScreen({
     { id: "progress" as const, title: tabNames.progress },
     { id: "financial" as const, title: tabNames.financial },
   ];
+
+  useEffect(() => {
+    if (!window.location.pathname.startsWith("/reporting")) return;
+    const targetProjectId = sessionStorage.getItem("bugReportTargetProjectId");
+    const targetProjectName = sessionStorage.getItem("bugReportTargetProjectName");
+    const targetProject = data.projects.find((project) => project.id === targetProjectId || project.name === targetProjectName);
+    if (!targetProject || targetProject.id === draft.id) return;
+    setDraft(clone(targetProject));
+    setMessage("");
+    setIsGeneralEditing(false);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedProjectId || selectedProjectId === lastAppliedSelectedProjectIdRef.current) return;
+    lastAppliedSelectedProjectIdRef.current = selectedProjectId;
+    if (selectedProjectId === draft.id) return;
+    const selectedProject = data.projects.find((project) => project.id === selectedProjectId);
+    if (!selectedProject) return;
+    setDraft(clone(selectedProject));
+    setMessage("");
+    setIsGeneralEditing(false);
+  }, [clone, data.projects, draft.id, selectedProjectId]);
 
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {

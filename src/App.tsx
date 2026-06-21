@@ -29,6 +29,16 @@ const routeLoaderContent: Record<AppMode, { title: string; description: string }
 };
 
 const tabNames = { financial: "اطلاعات مالی پروژه", general: "اطلاعات کلی پروژه", progress: "اطلاعات پیشرفتی پروژه" };
+const adminTabRoutes: Record<string, string> = {
+  "گزارش‌های باگ": "/admin/bug-reports",
+  "نوع کارفرما": "/admin/client-types",
+  "کارفرماها": "/admin/clients",
+  "وضعیت‌های کلان": "/admin/statuses",
+  "مدیران پروژه": "/admin/managers",
+  "مراکز هزینه": "/admin/cost-centers",
+  "پروژه‌ها و تخصیص‌ها": "/admin/projects",
+};
+const reportingTabRoutes = { financial: "/reporting/financial", general: "/reporting/general", progress: "/reporting/progress" } as const;
 const DEFAULT_DATE_RANGE = { monthRange: [1, 12] as [number, number], yearRange: [1402, 1408] as [number, number] };
 const BUG_REPORT_MIN_YEAR = 1402;
 const BUG_REPORT_MAX_YEAR = 1408;
@@ -44,8 +54,8 @@ function formatBugReportYear(value: number) { return value.toLocaleString("fa-IR
 function summarizeBugReportSelection(filter: { options: string[] }, selected: string[] = []) { if (selected.length === filter.options.length) return []; if (selected.length === 0) return ["هیچ موردی انتخاب نشده"]; return selected; }
 function buildCurrentBugReportContext({ dateRange, filteredProjects, focusedProjectId, monthOptions, optionUniverse, selections }: { dateRange: DateRangeState; filteredProjects: { id: string; name: string }[]; focusedProjectId?: string; monthOptions: string[]; optionUniverse: { id: string; label: string; options: string[] }[]; selections: FilterSelections }): BugReportScreenshotContext { const filtersSummary: BugReportFilterContext[] = optionUniverse.map((filter) => ({ label: filter.label, values: summarizeBugReportSelection(filter, selections[filter.id]) })).filter((filter) => filter.values.length > 0); const isDateFiltered = dateRange.yearRange[0] !== BUG_REPORT_MIN_YEAR || dateRange.yearRange[1] !== BUG_REPORT_MAX_YEAR || dateRange.monthRange[0] !== 1 || dateRange.monthRange[1] !== 12; const projectNames = filteredProjects.map((project) => project.name); return { area: "dashboard", dashboardFilterState: { dateRange: { monthRange: [...dateRange.monthRange] as [number, number], yearRange: [...dateRange.yearRange] as [number, number] }, selections: cloneFilterSelections(selections) }, dateRangeLabel: isDateFiltered ? `${monthOptions[dateRange.monthRange[0] - 1]} ${formatBugReportYear(dateRange.yearRange[0])} تا ${monthOptions[dateRange.monthRange[1] - 1]} ${formatBugReportYear(dateRange.yearRange[1])}` : undefined, filtersSummary, projectId: filteredProjects.length === 1 ? focusedProjectId : undefined, projectName: undefined, projectNames, sectionId: "dashboard-page", sectionTitle: "داشبورد مدیریتی" }; }
 function getDraftBugReportContext(draft: PendingBugReportDraft): BugReportScreenshotContext { return { area: draft.area, dashboardFilterState: draft.dashboardFilterState, dateRangeLabel: draft.dateRangeLabel, filtersSummary: draft.filtersSummary, projectId: draft.projectId, projectName: draft.projectName, projectNames: draft.projectNames, sectionId: draft.sectionId, sectionTitle: draft.sectionTitle }; }
-function openBugReportTab() { window.setTimeout(() => { Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.includes("گزارش‌های باگ"))?.click(); }, 320); }
-function openReportingTab(sectionId?: string) { const label = sectionId?.includes("financial") ? tabNames.financial : sectionId?.includes("progress") ? tabNames.progress : tabNames.general; window.setTimeout(() => { Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.includes(label))?.click(); }, 520); }
+function openBugReportTab() { window.history.replaceState({}, "", "/admin/bug-reports"); window.setTimeout(() => { Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.includes("گزارش‌های باگ"))?.click(); }, 320); }
+function openReportingTab(sectionId?: string) { const tab = sectionId?.includes("financial") ? "financial" : sectionId?.includes("progress") ? "progress" : "general"; const label = tabNames[tab]; window.history.replaceState({}, "", reportingTabRoutes[tab]); window.setTimeout(() => { Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.includes(label))?.click(); }, 520); }
 function optionsForPreview(filters: { id: string; options: string[] }[], id: keyof FilterSelections) { return [...(filters.find((filter) => filter.id === id)?.options ?? [])]; }
 
 export default function App() {
@@ -63,6 +73,35 @@ export default function App() {
   const currentBugReportScreenshotContext = useMemo(() => { if (!pendingBugReport) return undefined; if (mode === "dashboard") return buildCurrentBugReportContext({ dateRange, filteredProjects, focusedProjectId: focusedProject.id, monthOptions: getMonthOptions(dashboardData.filters), optionUniverse: baseDropdowns, selections: sanitizedSelections }); return getDraftBugReportContext(pendingBugReport); }, [baseDropdowns, dashboardData.filters, dateRange, filteredProjects, focusedProject.id, mode, pendingBugReport, sanitizedSelections]);
 
   useEffect(() => { sessionStorage.setItem("bugReportReturnActive", bugReturnTarget ? "1" : "0"); window.dispatchEvent(new CustomEvent("bugreport:return-state", { detail: { active: Boolean(bugReturnTarget) } })); }, [bugReturnTarget, mode]);
+
+  useEffect(() => {
+    function tabLabelFromPath(pathname: string) {
+      const adminEntry = Object.entries(adminTabRoutes).find(([, path]) => path === pathname);
+      if (adminEntry) return adminEntry[0];
+      if (pathname === reportingTabRoutes.financial) return tabNames.financial;
+      if (pathname === reportingTabRoutes.progress) return tabNames.progress;
+      if (pathname === reportingTabRoutes.general) return tabNames.general;
+      return undefined;
+    }
+    function activatePathTab() {
+      const label = tabLabelFromPath(window.location.pathname);
+      if (!label) return;
+      [80, 420, 920].forEach((delay) => window.setTimeout(() => Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.trim() === label)?.click(), delay));
+    }
+    function handleTabClick(event: MouseEvent) {
+      const button = (event.target as HTMLElement).closest("button");
+      const label = button?.textContent?.trim();
+      if (!label) return;
+      const adminPath = adminTabRoutes[label];
+      const reportingEntry = Object.entries(tabNames).find(([, title]) => title === label) as [keyof typeof reportingTabRoutes, string] | undefined;
+      const nextPath = adminPath ?? (reportingEntry ? reportingTabRoutes[reportingEntry[0]] : undefined);
+      if (nextPath && window.location.pathname !== nextPath) window.history.pushState({}, "", nextPath);
+    }
+    document.addEventListener("click", handleTabClick);
+    window.addEventListener("popstate", activatePathTab);
+    activatePathTab();
+    return () => { document.removeEventListener("click", handleTabClick); window.removeEventListener("popstate", activatePathTab); };
+  }, [mode]);
 
   useEffect(() => { function rememberReturnTarget(detail?: ScreenshotOpenDetail) { if (detail?.returnBugReportId) setBugReturnTarget({ bugReportId: detail.returnBugReportId, screenshotId: detail.returnScreenshotId }); } function findProject(detail: ScreenshotOpenDetail) { const singleProjectName = detail.projectNames?.length === 1 ? detail.projectNames[0] : detail.projectName; return dashboardData.projects.find((project) => project.id === detail.projectId || project.name === singleProjectName || detail.projectNames?.includes(project.name)); } function openDashboardState(detail: ScreenshotOpenDetail) { if (!detail.dashboardFilterState) return; const nextSelections = coerceFilterSelections(detail.dashboardFilterState.selections); const nextDateRange = coerceDateRange(detail.dashboardFilterState.dateRange); const singleProjectName = detail.projectNames?.length === 1 ? detail.projectNames[0] : detail.projectName; const matchedProject = dashboardData.projects.find((project) => project.id === detail.projectId || project.name === singleProjectName || nextSelections.projects.includes(project.name)); setDateRange(nextDateRange); setFilterSelections(nextSelections); if (matchedProject?.id) setSelectedProjectId(matchedProject.id); rememberReturnTarget(detail); navigate("dashboard"); } function openReportingState(detail: ScreenshotOpenDetail) { const matchedProject = findProject(detail); if (matchedProject?.id) setSelectedProjectId(matchedProject.id); rememberReturnTarget(detail); navigate("reporting"); openReportingTab(detail.sectionId); } function openScreenshotState(event: Event) { const detail = (event as CustomEvent<ScreenshotOpenDetail>).detail; if (detail?.area === "reporting") { openReportingState(detail); return; } if (detail?.area === "admin") { rememberReturnTarget(detail); navigate("admin"); openBugReportTab(); return; } openDashboardState(detail ?? {}); } function handleReturnToAdmin() { const target = bugReturnTarget; setBugReturnTarget(null); navigate("admin"); openBugReportTab(); window.setTimeout(() => { const selector = target?.screenshotId ? `[data-bug-screenshot-id="${target.screenshotId}"]` : target?.bugReportId ? `[data-bug-report-id="${target.bugReportId}"]` : ""; if (!selector) return; document.querySelector<HTMLElement>(selector)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 760); } function handleNavigate(event: Event) { const targetMode = (event as CustomEvent<{ mode?: AppMode }>).detail?.mode; if (targetMode === "dashboard" || targetMode === "reporting" || targetMode === "admin") navigate(targetMode); } window.addEventListener("bugreport:open-screenshot-state", openScreenshotState); window.addEventListener("dashboard:applyBugReportFilters", openScreenshotState); window.addEventListener("bugreport:return-to-admin", handleReturnToAdmin); window.addEventListener("bugreport:navigate", handleNavigate); return () => { window.removeEventListener("bugreport:open-screenshot-state", openScreenshotState); window.removeEventListener("dashboard:applyBugReportFilters", openScreenshotState); window.removeEventListener("bugreport:return-to-admin", handleReturnToAdmin); window.removeEventListener("bugreport:navigate", handleNavigate); }; }, [bugReturnTarget, dashboardData.projects, navigate, setSelectedProjectId]);
 

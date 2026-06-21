@@ -125,31 +125,6 @@ export function validateReportingProject(project: ProjectRecord): ReportingValid
   });
 
   const financialFieldErrors: Record<string, string> = {};
-  const percentUsageError = validateNumberRange(
-    project.dashboard.budgetUsageChart.data[0],
-    "درصد بودجه مصرف شده",
-    { min: 0, max: 100 },
-  );
-  if (percentUsageError) {
-    financialFieldErrors.budgetUsage = `${percentUsageError} مقدار را بین 0 تا 100 وارد کن.`;
-  }
-
-  const chartFieldKeys = [
-    {
-      key: "costSpent",
-      label: "مقدار هزینه شده در نمودار هزینه/بودجه",
-      value: project.dashboard.costToBudgetChart.data[0],
-    },
-    {
-      key: "costRemaining",
-      label: "مقدار باقی‌مانده در نمودار هزینه/بودجه",
-      value: project.dashboard.costToBudgetChart.data[1],
-    },
-  ];
-  chartFieldKeys.forEach((item) => {
-    const error = validateNumberRange(item.value, item.label, { min: 0 });
-    if (error) financialFieldErrors[item.key] = error;
-  });
 
   const financialPairErrors = {
     ...prefixErrors("budgetRows", validatePairRows(project.dashboard.budgetRows, { requireValue: true })),

@@ -12,6 +12,10 @@ import {
   ratioPercent,
 } from "./financialRealizationService";
 
+export const COST_TO_BUDGET_TITLE = "نسبت هزینه به بودجه کل";
+export const COST_TO_BUDGET_FORMULA = "نسبت هزینه به بودجه کل = هزینه انجام‌شده کل ÷ بودجه کل پروژه × ۱۰۰";
+export const COST_TO_BUDGET_SOURCE = "هزینه انجام‌شده کل از ردیف اول اطلاعات هزینه‌ها و صورت‌وضعیت‌ها خوانده می‌شود. بودجه کل از معادل ریالی کل بودجه و در صورت خالی بودن، از بودجه ریالی به‌علاوه بودجه ارزی ضربدر نرخ تبدیل محاسبه می‌شود.";
+
 function normalizeText(value: unknown) {
   return String(value ?? "").trim();
 }
@@ -94,6 +98,11 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
 
   const budget = projectBudget(next);
   const actualCost = parseNumber(next.dashboard.costRows?.[0]?.[1]);
+  const costToBudgetPercent = ratioPercent(budget ? actualCost / budget : 0);
+  next.dashboard.costToBudgetChart = {
+    ...next.dashboard.costToBudgetChart,
+    data: [costToBudgetPercent, Math.max(0, 100 - costToBudgetPercent)],
+  };
   const earnedValue = budget * (actual / 100);
   const plannedValue = budget * (planned / 100);
 

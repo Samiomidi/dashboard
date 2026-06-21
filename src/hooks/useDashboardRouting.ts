@@ -17,7 +17,8 @@ const paths: Record<AppMode, string> = {
 };
 
 function modeFromPath() {
-  return routes[window.location.pathname] ?? "home";
+  const rootPath = `/${window.location.pathname.split("/").filter(Boolean)[0] ?? ""}`;
+  return routes[rootPath] ?? "home";
 }
 
 export function useDashboardRouting() {
