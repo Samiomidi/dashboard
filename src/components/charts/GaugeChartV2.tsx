@@ -11,9 +11,13 @@ const KPI_FORMULAS: Record<string, { formula: string; source: string }> = {
     formula: "SPI = Actual / Planned * 100",
     source: "Actual and Planned are read from the latest valid S-Curve values.",
   },
+  "تحقق مالی": {
+    formula: "Financial Realization = Received / Planned Financial Amount To Date * 100",
+    source: "Planned Financial Amount To Date is calculated from the latest Financial Plan value in the S-Curve.",
+  },
   مالی: {
-    formula: "Financial = Received / Total Cost * 100",
-    source: "Received and Total Cost are read from the cost rows.",
+    formula: "Financial Realization = Received / Planned Financial Amount To Date * 100",
+    source: "Planned Financial Amount To Date is calculated from the latest Financial Plan value in the S-Curve.",
   },
 };
 
