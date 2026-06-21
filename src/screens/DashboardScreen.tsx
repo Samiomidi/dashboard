@@ -12,6 +12,7 @@ import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
 import { ChartCard } from "../components/ui/ChartCard";
 import { buildDashboardBudgetView } from "../services/dashboardAggregationService";
+import { FINANCIAL_REALIZATION_FORMULA, FINANCIAL_REALIZATION_SOURCE } from "../services/financialRealizationService";
 import type { DateRangeState, FilterOptionGroup, FilterSelections } from "../services/dashboardFilterService";
 import type { PendingBugReportDraft } from "../services/bugReportService";
 import type { ProjectRecord } from "../types/dashboard";
@@ -166,7 +167,7 @@ export default function DashboardScreen({
               <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <ReportableSection area="dashboard" hideReportButton key={`dashboard-cost-budget-ratio-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-cost-budget-ratio" sectionTitle="نسبت هزینه به بودجه کل" {...reportContext}><ChartCard title="نسبت هزینه به بودجه کل"><DonutChart {...dashboard.costToBudgetChart} isDark={isDark} /></ChartCard></ReportableSection>
                 <ReportableSection area="dashboard" hideReportButton key={`dashboard-kpis-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-kpis" sectionTitle="شاخص‌های کلیدی" {...reportContext}><KpiCard kpis={dashboard.kpis} /></ReportableSection>
-                <ReportableSection area="dashboard" hideReportButton key={`dashboard-budget-usage-ratio-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-budget-usage-ratio" sectionTitle="نسبت بودجه مصرف شده" {...reportContext}><ChartCard className="md:col-span-2 xl:col-span-1" title="نسبت بودجه مصرف شده"><DonutChart {...dashboard.budgetUsageChart} isDark={isDark} /></ChartCard></ReportableSection>
+                <ReportableSection area="dashboard" hideReportButton key={`dashboard-financial-realization-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-financial-realization" sectionTitle="شاخص تحقق مالی" {...reportContext}><ChartCard className="md:col-span-2 xl:col-span-1" formula={FINANCIAL_REALIZATION_FORMULA} title="شاخص تحقق مالی" tooltipSource={FINANCIAL_REALIZATION_SOURCE}><DonutChart {...dashboard.budgetUsageChart} isDark={isDark} /></ChartCard></ReportableSection>
               </section>
 
               {hasSingleProject ? (
