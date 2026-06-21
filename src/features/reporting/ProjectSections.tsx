@@ -1,28 +1,50 @@
 import type { ReactNode } from "react";
-import {
-  FormGrid,
-  NumberField,
-  ReadOnlyField,
-  SelectField,
-  TextField,
-  ValidatedPersianDateField,
-} from "../../components/forms/Fields";
+import { FormGrid, NumberField, ReadOnlyField, SelectField, TextField, ValidatedPersianDateField } from "../../components/forms/Fields";
 import { FormulaTooltip } from "../../components/ui/FormulaTooltip";
 import type { ReportingValidationResult } from "../../services/formValidation";
-import type { PairRow, ProjectRecord } from "../../types/dashboard";
+import { deriveProject } from "../../services/dashboardDataService";
+import { FinancialProjectForm as FinancialRealizationProjectForm } from "./FinancialProjectForm";
+import type { ProjectRecord } from "../../types/dashboard";
 import { parseNumber } from "../../utils/common";
 import { isValidPersianDateInput } from "../../utils/persianDate";
 
 type PatchDraft = (updater: (project: ProjectRecord) => void) => void;
 
+const LABELS = {
+  name: "\u0646\u0627\u0645 \u067e\u0631\u0648\u0698\u0647",
+  code: "\u06a9\u062f \u067e\u0631\u0648\u0698\u0647",
+  status: "\u0648\u0636\u0639\u06cc\u062a \u067e\u0631\u0648\u0698\u0647",
+  client: "\u06a9\u0627\u0631\u0641\u0631\u0645\u0627",
+  clientType: "\u0646\u0648\u0639 \u06a9\u0627\u0631\u0641\u0631\u0645\u0627",
+  manager: "\u0645\u062f\u06cc\u0631 \u067e\u0631\u0648\u0698\u0647",
+  costCenter: "\u06a9\u062f \u0645\u0631\u06a9\u0632 \u0647\u0632\u06cc\u0646\u0647",
+  contractType: "\u0646\u0648\u0639 \u0645\u0627\u0644\u06cc \u0642\u0631\u0627\u0631\u062f\u0627\u062f",
+  currencyType: "\u0646\u0648\u0639 \u0627\u0631\u0632",
+  start: "\u062a\u0627\u0631\u06cc\u062e \u0634\u0631\u0648\u0639",
+  finish: "\u062a\u0627\u0631\u06cc\u062e \u067e\u0627\u06cc\u0627\u0646 \u0628\u0631\u0646\u0627\u0645\u0647\u200c\u0627\u06cc",
+  cancel: "\u0644\u063a\u0648",
+  save: "\u0630\u062e\u06cc\u0631\u0647 \u0627\u0637\u0644\u0627\u0639\u0627\u062a",
+  edit: "\u0648\u06cc\u0631\u0627\u06cc\u0634 \u0627\u0637\u0644\u0627\u0639\u0627\u062a",
+  currency: "\u0627\u0631\u0632\u06cc",
+  rialCurrency: "\u0631\u06cc\u0627\u0644\u06cc\u060c \u0627\u0631\u0632\u06cc",
+  totalProgress: "\u067e\u06cc\u0634\u0631\u0641\u062a \u06a9\u0644",
+  lowerStats: "\u0634\u0627\u062e\u0635\u200c\u0647\u0627\u06cc \u067e\u0627\u06cc\u06cc\u0646 \u06a9\u0627\u0631\u062a \u067e\u06cc\u0634\u0631\u0641\u062a",
+  sCurve: "\u0646\u0645\u0648\u062f\u0627\u0631 S-Curve",
+  sCurveHelp: "\u0645\u0642\u0627\u062f\u06cc\u0631 \u0627\u06cc\u0646 \u0628\u062e\u0634 \u0628\u0627\u06cc\u062f \u0628\u0647 \u0635\u0648\u0631\u062a \u062f\u0631\u0635\u062f \u062a\u062c\u0645\u0639\u06cc \u0628\u06cc\u0646 0 \u062a\u0627 100 \u0648\u0627\u0631\u062f \u0634\u0648\u0646\u062f.",
+  source: "\u0627\u06cc\u0646 \u0645\u0642\u062f\u0627\u0631 \u0628\u0647 \u0635\u0648\u0631\u062a \u062f\u0631\u0635\u062f\u06cc \u0648 \u0627\u0632 \u062f\u0627\u062f\u0647\u200c\u0647\u0627\u06cc \u06af\u0632\u0627\u0631\u0634\u200c\u062f\u0647\u06cc \u0645\u062d\u0627\u0633\u0628\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.",
+  auto: "\u062e\u0648\u062f\u06a9\u0627\u0631 \u0627\u0632 \u062f\u0627\u062f\u0647\u200c\u0647\u0627\u06cc \u0648\u0627\u0631\u062f\u0634\u062f\u0647 \u0645\u062d\u0627\u0633\u0628\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.",
+  percent: "\u066a",
+};
+
 const PERFORMANCE_FORMULAS: Record<string, string> = {
   CPI: "CPI = Actual / Spent * 100",
   SPI: "SPI = Actual / Planned * 100",
-  مالی: "Financial = Received / Total Cost * 100",
-  "پیشرفت کل": "Progress = latest valid Actual value in S-Curve",
-  مدارک: "Documents = latest valid Documents value in S-Curve",
-  "صرف شده": "Spent = latest valid Spent value in S-Curve",
-  برنامه: "Planned = latest valid Planned value in S-Curve",
+  "\u0645\u0627\u0644\u06cc": "Financial Realization = Received / Planned Financial Amount To Date * 100",
+  "\u062a\u062d\u0642\u0642 \u0645\u0627\u0644\u06cc": "Financial Realization = Received / Planned Financial Amount To Date * 100",
+  "\u067e\u06cc\u0634\u0631\u0641\u062a \u06a9\u0644": "Progress = latest valid Actual value in S-Curve",
+  "\u0645\u062f\u0627\u0631\u06a9": "Documents = latest valid Documents value in S-Curve",
+  "\u0635\u0631\u0641 \u0634\u062f\u0647": "Spent = latest valid Spent value in S-Curve",
+  "\u0628\u0631\u0646\u0627\u0645\u0647": "Planned = latest valid Planned value in S-Curve",
 };
 
 interface GeneralFormProps {
@@ -52,33 +74,16 @@ function FormulaReadOnlyField({ label, value }: { label: string; value: string |
     <div className="relative min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]">
       <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
         <span className="min-w-0 truncate text-xs font-bold text-slate-500 dark:text-slate-400">{label}</span>
-        {formula ? <FormulaTooltip formula={formula} source="این مقدار به‌صورت درصدی نمایش داده می‌شود و با تغییر جدول S-Curve به‌روزرسانی می‌شود." title={label} tone="emerald" /> : null}
+        {formula ? <FormulaTooltip formula={formula} source={LABELS.source} title={label} tone="emerald" /> : null}
       </div>
       <div className="text-sm font-black text-slate-900 dark:text-slate-100">{value}</div>
     </div>
   );
 }
 
-export function ProjectGeneralForm({
-  clientOptions,
-  clientTypeMap,
-  contractFinancialType,
-  currencyType,
-  draft,
-  errors,
-  isEditing,
-  onCancel,
-  onEdit,
-  onSave,
-  patchDraft,
-  statusOptions,
-}: GeneralFormProps) {
-  const startDateValidation = isValidPersianDateInput(
-    draft.dashboard.projectInfo[4][1],
-  );
-  const finishDateValidation = isValidPersianDateInput(
-    draft.dashboard.projectInfo[3][1],
-  );
+export function ProjectGeneralForm({ clientOptions, clientTypeMap, contractFinancialType, currencyType, draft, errors, isEditing, onCancel, onEdit, onSave, patchDraft, statusOptions }: GeneralFormProps) {
+  const startDateValidation = isValidPersianDateInput(draft.dashboard.projectInfo[4][1]);
+  const finishDateValidation = isValidPersianDateInput(draft.dashboard.projectInfo[3][1]);
 
   function updateClient(value: string) {
     patchDraft((next) => {
@@ -88,50 +93,27 @@ export function ProjectGeneralForm({
     });
   }
 
-  function EditableField({
-    children,
-    label,
-    value,
-  }: {
-    children: ReactNode;
-    label: string;
-    value: string;
-  }) {
+  function EditableField({ children, label, value }: { children: ReactNode; label: string; value: string }) {
     return isEditing ? children : <ReadOnlyField label={label} value={value} />;
   }
 
   return (
     <div className="grid gap-4">
       <FormGrid>
-        <EditableField label="نام پروژه" value={draft.name}>
-          <TextField error={isEditing ? errors.name : ""} label="نام پروژه" onChange={(value) => patchDraft((next) => { next.name = value; })} value={draft.name} />
-        </EditableField>
-        <ReadOnlyField label="کد پروژه" value={draft.id} />
-        <EditableField label="وضعیت پروژه" value={draft.status}>
-          <SelectField error={isEditing ? errors.status : ""} label="وضعیت پروژه" onChange={(value) => patchDraft((next) => { next.status = value; next.dashboard.projectStatus = value; })} options={statusOptions} value={draft.status} />
-        </EditableField>
-        <EditableField label="کارفرما" value={draft.client}>
-          <SelectField label="کارفرما" onChange={updateClient} options={clientOptions} value={draft.client} />
-        </EditableField>
-        <ReadOnlyField label="نوع کارفرما" value={draft.clientType} />
-        <ReadOnlyField label="مدیر پروژه" value={draft.manager} />
-        <ReadOnlyField label="کد مرکز هزینه" value={draft.costCenterCode} />
-        <ReadOnlyField label="نوع مالی قرارداد" value={contractFinancialType} />
-        {(contractFinancialType === "ارزی" || contractFinancialType === "ریالی، ارزی") && <ReadOnlyField label="نوع ارز" value={currencyType} />}
-        <EditableField label="تاریخ شروع" value={draft.dashboard.projectInfo[4][1]}>
-          <ValidatedPersianDateField error={isEditing ? errors.startDate || startDateValidation.error : ""} label="تاریخ شروع" onChange={(value) => patchDraft((next) => { next.dashboard.projectInfo[4][1] = value; })} value={draft.dashboard.projectInfo[4][1]} />
-        </EditableField>
-        <EditableField label="تاریخ پایان برنامه‌ای" value={draft.dashboard.projectInfo[3][1]}>
-          <ValidatedPersianDateField error={isEditing ? errors.finishDate || finishDateValidation.error : ""} label="تاریخ پایان برنامه‌ای" onChange={(value) => patchDraft((next) => { next.dashboard.projectInfo[3][1] = value; })} value={draft.dashboard.projectInfo[3][1]} />
-        </EditableField>
+        <EditableField label={LABELS.name} value={draft.name}><TextField error={isEditing ? errors.name : ""} label={LABELS.name} onChange={(value) => patchDraft((next) => { next.name = value; })} value={draft.name} /></EditableField>
+        <ReadOnlyField label={LABELS.code} value={draft.id} />
+        <EditableField label={LABELS.status} value={draft.status}><SelectField error={isEditing ? errors.status : ""} label={LABELS.status} onChange={(value) => patchDraft((next) => { next.status = value; next.dashboard.projectStatus = value; })} options={statusOptions} value={draft.status} /></EditableField>
+        <EditableField label={LABELS.client} value={draft.client}><SelectField label={LABELS.client} onChange={updateClient} options={clientOptions} value={draft.client} /></EditableField>
+        <ReadOnlyField label={LABELS.clientType} value={draft.clientType} />
+        <ReadOnlyField label={LABELS.manager} value={draft.manager} />
+        <ReadOnlyField label={LABELS.costCenter} value={draft.costCenterCode} />
+        <ReadOnlyField label={LABELS.contractType} value={contractFinancialType} />
+        {(contractFinancialType === LABELS.currency || contractFinancialType === LABELS.rialCurrency) && <ReadOnlyField label={LABELS.currencyType} value={currencyType} />}
+        <EditableField label={LABELS.start} value={draft.dashboard.projectInfo[4][1]}><ValidatedPersianDateField error={isEditing ? errors.startDate || startDateValidation.error : ""} label={LABELS.start} onChange={(value) => patchDraft((next) => { next.dashboard.projectInfo[4][1] = value; })} value={draft.dashboard.projectInfo[4][1]} /></EditableField>
+        <EditableField label={LABELS.finish} value={draft.dashboard.projectInfo[3][1]}><ValidatedPersianDateField error={isEditing ? errors.finishDate || finishDateValidation.error : ""} label={LABELS.finish} onChange={(value) => patchDraft((next) => { next.dashboard.projectInfo[3][1] = value; })} value={draft.dashboard.projectInfo[3][1]} /></EditableField>
       </FormGrid>
       <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end dark:border-slate-800">
-        {isEditing ? (
-          <>
-            <button className="h-10 rounded-lg border border-rose-200 bg-rose-50 px-4 text-sm font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200" onClick={onCancel} type="button">لغو</button>
-            <button className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={Boolean(errors.name) || Boolean(errors.status) || !startDateValidation.isValid || !finishDateValidation.isValid} onClick={onSave} type="button">ذخیره اطلاعات</button>
-          </>
-        ) : <button className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-black text-slate-600 dark:border-slate-700 dark:text-slate-300" onClick={onEdit} type="button">ویرایش اطلاعات</button>}
+        {isEditing ? <><button className="h-10 rounded-lg border border-rose-200 bg-rose-50 px-4 text-sm font-black text-rose-700" onClick={onCancel} type="button">{LABELS.cancel}</button><button className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={Boolean(errors.name) || Boolean(errors.status) || !startDateValidation.isValid || !finishDateValidation.isValid} onClick={onSave} type="button">{LABELS.save}</button></> : <button className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-black text-slate-600 dark:border-slate-700 dark:text-slate-300" onClick={onEdit} type="button">{LABELS.edit}</button>}
       </div>
     </div>
   );
@@ -141,89 +123,20 @@ export function ProgressProjectForm({ calculatedDraft, draft, patchDraft, valida
   return (
     <div className="grid min-w-0 gap-5 overflow-x-hidden">
       <div className="grid min-w-0 gap-3 md:grid-cols-3">
-        {calculatedDraft.dashboard.kpis.map((kpi) => (
-          <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]" key={kpi.title}>
-            <div className="flex min-w-0 items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-              <span className="min-w-0 truncate">{kpi.title}</span>
-              {PERFORMANCE_FORMULAS[kpi.title] ? <FormulaTooltip formula={PERFORMANCE_FORMULAS[kpi.title]} source="این مقدار به‌صورت درصدی نمایش داده می‌شود و با تغییر جدول S-Curve به‌روزرسانی می‌شود." title={kpi.title} tone="emerald" /> : null}
-            </div>
-            <div className="mt-1 text-lg font-black text-slate-900 dark:text-white">{kpi.value}</div>
-            <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">خودکار از داده‌های واردشده محاسبه می‌شود.</div>
-          </div>
-        ))}
+        {calculatedDraft.dashboard.kpis.map((kpi) => <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]" key={kpi.title}><div className="flex min-w-0 items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400"><span className="min-w-0 truncate">{kpi.title}</span>{PERFORMANCE_FORMULAS[kpi.title] ? <FormulaTooltip formula={PERFORMANCE_FORMULAS[kpi.title]} source={LABELS.source} title={kpi.title} tone="emerald" /> : null}</div><div className="mt-1 text-lg font-black text-slate-900 dark:text-white">{kpi.value}</div><div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{LABELS.auto}</div></div>)}
       </div>
-
-      <div className="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-        <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">شاخص‌های پایین کارت پیشرفت</h3>
-        <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold leading-6 text-slate-500 dark:bg-[#132136] dark:text-slate-400">این شاخص‌ها فقط خواندنی هستند و از آخرین عدد ثبت‌شده در جدول S-Curve محاسبه می‌شوند.</div>
-        <div className="grid min-w-0 gap-3 md:grid-cols-2">
-          <FormulaReadOnlyField label="پیشرفت کل" value={`${calculatedDraft.dashboard.progress.percent}٪`} />
-          {calculatedDraft.dashboard.progress.stats.map((item, index) => <FormulaReadOnlyField key={`${item.label}-${index}`} label={item.label} value={item.value} />)}
-        </div>
-      </div>
-
+      <div className="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700"><h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">{LABELS.lowerStats}</h3><div className="grid min-w-0 gap-3 md:grid-cols-2"><FormulaReadOnlyField label={LABELS.totalProgress} value={`${calculatedDraft.dashboard.progress.percent}${LABELS.percent}`} />{calculatedDraft.dashboard.progress.stats.map((item, index) => <FormulaReadOnlyField key={`${item.label}-${index}`} label={item.label} value={item.value} />)}</div></div>
       <SCurveEditor draft={draft} errors={validation.sCurveErrors} patchDraft={patchDraft} />
     </div>
   );
 }
 
 export function FinancialProjectForm({ draft, patchDraft, validation }: ProjectFormProps & { validation: ReportingValidationResult["financial"] }) {
-  const currencyType = draft.currencyType ?? "";
-  const budgetCurrencyLabel = draft.contractFinancialType === "ارزی" || draft.contractFinancialType === "ریالی، ارزی" ? `بودجه ارزی${currencyType ? ` (${currencyType})` : ""}` : "بودجه ارزی";
-  return (
-    <div className="grid gap-5">
-      <NumericPairEditor getError={(index) => validation.pairErrors[`budgetRows.${index}`]} getLabel={(label, index) => (index === 1 ? budgetCurrencyLabel : label)} getUnit={(label, index) => { if (index === 0) return "ریال"; if (index === 1) return currencyType; if (index === 2) return "ریال"; return ""; }} onChange={(rows) => patchDraft((next) => { next.dashboard.budgetRows = rows; })} rows={draft.dashboard.budgetRows} title="اطلاعات بودجه" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`definedCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.definedCosts = rows; })} rows={draft.dashboard.definedCosts} title="بودجه تعریف شده" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`actualCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.actualCosts = rows; })} rows={draft.dashboard.actualCosts} title="هزینه انجام شده" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`costRows.${index}`]} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.costRows = rows; })} rows={draft.dashboard.costRows} title="هزینه‌ها و صورت وضعیت‌ها" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`contractRows.${index}`]} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.contractRows = rows; })} rows={draft.dashboard.contractRows} title="اطلاعات قرارداد" />
-      <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700" data-report-title data-reportable-card="true">
-        <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">مقادیر محاسباتی بودجه و نمودارها</h3>
-        <FormGrid>
-          <NumberField label="معادل ریالی کل بودجه" onChange={(value) => patchDraft((next) => { next.dashboard.budgetEquivalent[1] = value ? `${formatNumericText(value)} ریال` : ""; })} unit="ریال" value={draft.dashboard.budgetEquivalent[1]} />
-          <NumberField label="باقی‌مانده بودجه" onChange={(value) => patchDraft((next) => { next.dashboard.budgetRemaining[1] = value ? `${formatNumericText(value)} ریال` : ""; })} unit="ریال" value={draft.dashboard.budgetRemaining[1]} />
-          <NumberField error={validation.fieldErrors.costSpent} label="مقدار هزینه شده در نمودار هزینه/بودجه" onChange={(value) => patchDraft((next) => { next.dashboard.costToBudgetChart.data[0] = parseNumber(value); })} value={draft.dashboard.costToBudgetChart.data[0]} />
-          <NumberField error={validation.fieldErrors.costRemaining} label="مقدار باقی‌مانده در نمودار هزینه/بودجه" onChange={(value) => patchDraft((next) => { next.dashboard.costToBudgetChart.data[1] = parseNumber(value); })} value={draft.dashboard.costToBudgetChart.data[1]} />
-          <NumberField error={validation.fieldErrors.budgetUsage} label="درصد بودجه مصرف شده" onChange={(value) => patchDraft((next) => { next.dashboard.budgetUsageChart.data[0] = parseNumber(value); next.dashboard.budgetUsageChart.data[1] = Math.max(0, 100 - parseNumber(value)); })} value={draft.dashboard.budgetUsageChart.data[0]} />
-        </FormGrid>
-      </div>
-    </div>
-  );
+  const calculatedDraft = deriveProject(draft);
+  return <FinancialRealizationProjectForm calculatedDraft={calculatedDraft} draft={draft} patchDraft={patchDraft} validation={validation} />;
 }
 
 function SCurveEditor({ draft, errors, patchDraft }: ProjectFormProps & { errors: Record<string, string> }) {
   const labels = draft.dashboard.sCurveChart.labels;
-  return (
-    <div className="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-      <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">نمودار S-Curve</h3>
-      <div className="grid min-w-0 gap-3">
-        {draft.dashboard.sCurveChart.datasets.map((dataset, datasetIndex) => (
-          <div className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-[#132136]" key={dataset.label}>
-            <div className="mb-2"><div className="text-xs font-black text-slate-600 dark:text-slate-300">{dataset.label}</div><div className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">مقادیر این بخش باید به صورت درصد تجمعی بین 0 تا 100 وارد شوند.</div></div>
-            <div className="grid min-w-0 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-              {labels.map((month, monthIndex) => <NumberField error={errors[`${datasetIndex}-${monthIndex}`]} key={month} label={month} onChange={(value) => patchDraft((next) => { next.dashboard.sCurveChart.datasets[datasetIndex].data[monthIndex] = value === "" ? null : parseNumber(value); })} value={dataset.data[monthIndex] ?? ""} />)}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function formatNumericText(value: string) { return parseNumber(value).toLocaleString("en-US"); }
-
-function PairEditor({ getError, onChange, rows, title }: { getError?: (index: number) => string | undefined; onChange: (rows: PairRow[]) => void; rows: PairRow[]; title: string }) {
-  function updateValue(index: number, value: string) { onChange(rows.map((row, rowIndex) => (rowIndex === index ? [row[0], value] : row))); }
-  return <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"><h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">{title}</h3><div className="grid gap-3 md:grid-cols-2">{rows.map(([label, value], index) => <TextField error={getError?.(index)} key={`${label}-${index}`} label={label} onChange={(nextValue) => updateValue(index, nextValue)} value={value} />)}</div></div>;
-}
-
-function NumericPairEditor({ getError, getLabel, getUnit, onChange, rows, title }: { getError?: (index: number) => string | undefined; getLabel?: (label: string, index: number) => string; getUnit?: (label: string, index: number) => string; onChange: (rows: PairRow[]) => void; rows: PairRow[]; title: string }) {
-  function updateValue(index: number, value: string) {
-    const [label] = rows[index];
-    const unit = getUnit ? getUnit(label, index) : "";
-    const formattedValue = value ? formatNumericText(value) : "";
-    const nextStoredValue = formattedValue && unit ? `${formattedValue} ${unit}` : formattedValue;
-    onChange(rows.map((row, rowIndex) => rowIndex === index ? [row[0], nextStoredValue] : row));
-  }
-  return <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"><h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">{title}</h3><div className="grid gap-3 md:grid-cols-2">{rows.map(([label, value], index) => <NumberField error={getError?.(index)} key={`${label}-${index}`} label={getLabel ? getLabel(label, index) : label} onChange={(nextValue) => updateValue(index, nextValue)} unit={getUnit ? getUnit(label, index) : ""} value={value} />)}</div></div>;
+  return <div className="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700"><h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">{LABELS.sCurve}</h3><div className="grid min-w-0 gap-3">{draft.dashboard.sCurveChart.datasets.map((dataset, datasetIndex) => <div className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-[#132136]" key={dataset.label}><div className="mb-2"><div className="text-xs font-black text-slate-600 dark:text-slate-300">{dataset.label}</div><div className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">{LABELS.sCurveHelp}</div></div><div className="grid min-w-0 gap-2 sm:grid-cols-3 xl:grid-cols-6">{labels.map((month, monthIndex) => <NumberField error={errors[`${datasetIndex}-${monthIndex}`]} key={month} label={month} onChange={(value) => patchDraft((next) => { next.dashboard.sCurveChart.datasets[datasetIndex].data[monthIndex] = value === "" ? null : parseNumber(value); })} value={dataset.data[monthIndex] ?? ""} />)}</div></div>)}</div></div>;
 }
