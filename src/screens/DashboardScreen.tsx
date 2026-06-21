@@ -133,10 +133,10 @@ export default function DashboardScreen({
       <Sidebar isCollapsed={isSidebarCollapsed} onToggle={onSidebarToggle} />
       <main className={`min-h-screen pb-28 transition-[margin] duration-300 md:pb-0 ${isSidebarCollapsed ? "md:mr-16" : "md:mr-56"}`}>
         <Header isDark={isDark} onToggleTheme={onToggleTheme} />
-        <FilterBar dateRange={dateRange} dropdowns={dropdowns} monthOptions={monthOptions} onDateRangeChange={onDateRangeChange} onSelectionsChange={onSelectionsChange} optionUniverse={optionUniverse} selections={selections} />
+        <FilterBar actions={<><ReportableSection area="dashboard" buttonPlacement="inline" key={`dashboard-toolbar-report-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-page" sectionTitle="داشبورد مدیریتی" {...reportContext}><span className="sr-only">گزارش مشکل داشبورد مدیریتی</span></ReportableSection><button className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-300 dark:hover:bg-slate-800" onClick={onBackHome} type="button">بازگشت به خانه</button></>} dateRange={dateRange} dropdowns={dropdowns} monthOptions={monthOptions} onDateRangeChange={onDateRangeChange} onSelectionsChange={onSelectionsChange} optionUniverse={optionUniverse} selections={selections} />
 
         <section className="flex w-full flex-col gap-4 p-3 sm:p-4 lg:p-6">
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <div className="hidden">
             <ReportableSection area="dashboard" buttonPlacement="inline" key={`dashboard-page-report-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-page" sectionTitle="داشبورد مدیریتی" {...reportContext}>
               <span className="sr-only">گزارش مشکل داشبورد مدیریتی</span>
             </ReportableSection>

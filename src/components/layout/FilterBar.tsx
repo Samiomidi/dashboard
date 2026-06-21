@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDownIcon, FilterIcon, XIcon } from "../icons";
 import type {
   DateRangeState,
@@ -118,6 +118,7 @@ const PERSIAN_MONTHS = [
 ];
 
 interface FilterBarProps {
+  actions?: ReactNode;
   dropdowns: FilterOptionGroup[];
   monthOptions?: string[];
   onSelectionsChange: (selections: FilterSelections) => void;
@@ -128,6 +129,7 @@ interface FilterBarProps {
 }
 
 export function FilterBar({
+  actions,
   dropdowns,
   monthOptions = PERSIAN_MONTHS,
   onSelectionsChange,
@@ -174,7 +176,8 @@ export function FilterBar({
         ))}
       </div>
 
-      <div className="mr-auto flex items-center gap-2">
+      <div className="mr-auto flex flex-wrap items-center gap-2">
+        {actions}
         <button
           aria-label="مشاهده فیلترهای اعمال شده"
           className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-700 shadow-sm shadow-emerald-900/5 transition hover:border-emerald-200 hover:bg-emerald-100 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
@@ -187,7 +190,7 @@ export function FilterBar({
         </button>
 
         <button
-          className="flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
+          className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
           onClick={() => setIsModalOpen(true)}
           type="button"
         >

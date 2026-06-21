@@ -20,6 +20,7 @@ const HomeScreen = lazy(() => import("./screens/HomeScreen"));
 const DashboardScreen = lazy(() => import("./screens/DashboardScreen"));
 const ReportingScreen = lazy(() => import("./screens/ReportingScreen"));
 const AdminScreen = lazy(() => import("./screens/AdminScreen"));
+const LoginScreen = lazy(() => import("./screens/LoginScreen"));
 
 const routeLoaderContent: Record<AppMode, { title: string; description: string }> = {
   admin: { title: "در حال ورود به پنل ادمین", description: "اطلاعات پایه و ابزارهای مدیریتی سامانه در حال آماده‌سازی است." },
@@ -59,6 +60,7 @@ function openReportingTab(sectionId?: string) { const tab = sectionId?.includes(
 function optionsForPreview(filters: { id: string; options: string[] }[], id: keyof FilterSelections) { return [...(filters.find((filter) => filter.id === id)?.options ?? [])]; }
 
 export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isDark, setIsDark] = useState(() => (loadStoredTheme() ?? INITIAL_DASHBOARD_DATA.preferences?.theme) === "dark");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [pendingBugReport, setPendingBugReport] = useState<PendingBugReportDraft | null>(null);
@@ -73,6 +75,12 @@ export default function App() {
   const currentBugReportScreenshotContext = useMemo(() => { if (!pendingBugReport) return undefined; if (mode === "dashboard") return buildCurrentBugReportContext({ dateRange, filteredProjects, focusedProjectId: focusedProject.id, monthOptions: getMonthOptions(dashboardData.filters), optionUniverse: baseDropdowns, selections: sanitizedSelections }); return getDraftBugReportContext(pendingBugReport); }, [baseDropdowns, dashboardData.filters, dateRange, filteredProjects, focusedProject.id, mode, pendingBugReport, sanitizedSelections]);
 
   useEffect(() => { sessionStorage.setItem("bugReportReturnActive", bugReturnTarget ? "1" : "0"); window.dispatchEvent(new CustomEvent("bugreport:return-state", { detail: { active: Boolean(bugReturnTarget) } })); }, [bugReturnTarget, mode]);
+
+  useEffect(() => {
+    function logout() { sessionStorage.removeItem("dashboard-authenticated"); window.history.replaceState({}, "", "/"); setIsAuthenticated(false); }
+    window.addEventListener("dashboard:logout", logout);
+    return () => window.removeEventListener("dashboard:logout", logout);
+  }, []);
 
   useEffect(() => {
     function tabLabelFromPath(pathname: string) {
@@ -111,6 +119,8 @@ export default function App() {
   function handleFinalSubmit(nextProject) { const calculated = saveProject(nextProject); setPendingDraft(null); focusDashboardOnProject(calculated); navigate("dashboard"); }
   function handleSaveProject(nextProject) { const calculated = saveProject(nextProject); setPendingDraft(null); return calculated; }
   async function handleSubmitBugReport(payload: { attachments: BugReportAttachment[]; message: string; screenshots: BugReportScreenshot[] }) { if (!pendingBugReport) return; const nextData = appendBugReport(dashboardData, pendingBugReport, payload.message, payload.attachments, payload.screenshots); persistData(nextData); setPendingBugReport(null); }
+
+  if (!isAuthenticated) return <Suspense fallback={null}><LoginScreen onLogin={() => { sessionStorage.setItem("dashboard-authenticated", "1"); window.history.replaceState({}, "", "/home"); setIsAuthenticated(true); window.dispatchEvent(new PopStateEvent("popstate")); }} /></Suspense>;
 
   return <div dir="rtl" className={["min-h-screen font-sans text-slate-800 transition-colors duration-300", isDark ? "dark bg-[#07111f] text-slate-100" : "bg-slate-100"].join(" ")}><Suspense fallback={<RouteLoader mode={routeLoaderMode} />}>{mode === "home" && <><HomeScreen isDark={isDark} onOpenAdmin={() => navigate("admin")} onOpenDashboard={() => navigate("dashboard")} onOpenReporting={() => navigate("reporting")} onToggleTheme={handleToggleTheme} /><button className="fixed left-4 top-20 z-20 rounded-lg border border-emerald-200 bg-white px-4 py-3 text-sm font-black text-emerald-700 shadow-xl shadow-slate-200/70 transition hover:-translate-y-0.5 hover:bg-emerald-50 dark:border-emerald-400/30 dark:bg-[#0b1626] dark:text-emerald-300 dark:shadow-black/30 dark:hover:bg-emerald-500/10" onClick={() => navigate("admin")} type="button">پنل ادمین اطلاعات پایه</button></>}{mode === "dashboard" && <DashboardScreen SCurveChartComponent={SCurveChart} dateRange={dateRange} dropdowns={filterDropdowns} filteredProjects={filteredProjects} isDark={isDark} isSidebarCollapsed={isSidebarCollapsed} onBackHome={() => navigate("home")} onConfirmDraft={() => setPendingDraft(null)} onDateRangeChange={setDateRange} onOpenBugReport={setPendingBugReport} onReturnToReporting={() => navigate("reporting")} onSelectionsChange={setFilterSelections} onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)} onToggleTheme={handleToggleTheme} optionUniverse={baseDropdowns} monthOptions={getMonthOptions(dashboardData.filters)} pendingDraft={pendingDraft} selectedProject={focusedProject} selections={sanitizedSelections} />}{mode === "reporting" && <ReportingScreen clone={clone} data={dashboardData} deriveProject={deriveProject} downloadTabExcel={downloadTabExcel} getFilterOptions={getFilterOptions} importTabExcel={importTabExcel} isDark={isDark} isSidebarCollapsed={isSidebarCollapsed} onBackHome={() => navigate("home")} onFinalSubmit={handleFinalSubmit} onOpenBugReport={setPendingBugReport} onSaveProject={handleSaveProject} onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)} onTemporaryPreview={handleTemporaryPreview} onToggleTheme={handleToggleTheme} selectedProjectId={selectedProjectId} tabNames={tabNames} />}{mode === "admin" && <AdminScreen data={dashboardData} isDark={isDark} onBackHome={() => navigate("home")} onDataChange={(nextData) => { persistData({ ...nextData, preferences: { ...(nextData.preferences ?? {}), theme: isDark ? "dark" : "light" } }); }} onOpenBugReport={setPendingBugReport} onToggleTheme={handleToggleTheme} tools={{ adminChangeSummary, buildAdminProject, clone, downloadAdminExcel, downloadSectionExcel, getClientTypeMap, getFilterOptions, importAdminExcel, importSectionExcel, initialDashboardData, matchesSearch, normalizeAdminData, reviewAdminImport, setDraftFilterOptions }} />}</Suspense>{isRouteLoading ? <RouteLoader mode={routeLoaderMode} /> : null}<BugReportModal currentScreenshotContext={currentBugReportScreenshotContext} draft={pendingBugReport} isOpen={Boolean(pendingBugReport)} onClose={() => setPendingBugReport(null)} onSubmit={handleSubmitBugReport} /></div>;
 }

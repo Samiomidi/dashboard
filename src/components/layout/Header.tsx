@@ -44,6 +44,13 @@ export function Header({ isDark, onToggleTheme }: HeaderProps) {
         </h1>
       </div>
       <div className="flex items-center gap-2 text-slate-700 sm:gap-4 dark:text-slate-200">
+        <button
+          className="logout-icon-button h-9 w-9 rounded-lg text-rose-500 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10"
+          onClick={() => window.dispatchEvent(new CustomEvent("dashboard:logout"))}
+          type="button"
+        >
+          خروج از حساب
+        </button>
         {canReturnToBugReport ? (
           <button
             className="h-9 rounded-lg bg-rose-600 px-3 text-xs font-black text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-700"

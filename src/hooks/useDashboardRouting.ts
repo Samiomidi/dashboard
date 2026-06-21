@@ -5,6 +5,7 @@ export type AppMode = "admin" | "dashboard" | "home" | "reporting";
 const routes: Record<string, AppMode> = {
   "/admin": "admin",
   "/": "home",
+  "/home": "home",
   "/dashboard": "dashboard",
   "/reporting": "reporting",
 };
@@ -12,7 +13,7 @@ const routes: Record<string, AppMode> = {
 const paths: Record<AppMode, string> = {
   admin: "/admin",
   dashboard: "/dashboard",
-  home: "/",
+  home: "/home",
   reporting: "/reporting",
 };
 
