@@ -26,6 +26,31 @@ function inferCurrencyTypeFromBudgetRow(project: ProjectRecord) {
   return "";
 }
 
+function projectBudget(project: ProjectRecord) {
+  const equivalentBudget = parseNumber(project.dashboard.budgetEquivalent?.[1]);
+  if (equivalentBudget) return equivalentBudget;
+
+  const rialBudget = parseNumber(project.dashboard.budgetRows?.[0]?.[1]);
+  const currencyBudget = parseNumber(project.dashboard.budgetRows?.[1]?.[1]);
+  const exchangeRate = parseNumber(project.dashboard.budgetRows?.[2]?.[1]);
+  return rialBudget + currencyBudget * exchangeRate;
+}
+
+function kpiGaugePercent(ratio: number) {
+  return Math.max(0, Math.min(100, Math.round(ratio * 100)));
+}
+
+function kpiDisplayValue(ratio: number) {
+  if (!Number.isFinite(ratio)) return "0٪";
+  return `${Math.max(0, Math.round(ratio * 100)).toLocaleString("fa-IR")}٪`;
+}
+
+function updateKpi(project: ProjectRecord, title: string, ratio: number) {
+  return project.dashboard.kpis.map((kpi) =>
+    kpi.title === title ? { ...kpi, title, value: kpiDisplayValue(ratio), percent: kpiGaugePercent(ratio) } : kpi,
+  );
+}
+
 export function deriveProject(project: ProjectRecord): ProjectRecord {
   const next = clone(project);
   ensureFinancialPlanDataset(next);
@@ -35,9 +60,6 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   const actual = lastNumber(findDataset(chart, "واقعی").data);
   const spentProgress = lastNumber(findDataset(chart, "صرف").data);
   const financialRealization = financialRealizationRatio(next);
-
-  const cpi = planned ? spentProgress / planned : 0;
-  const spi = planned ? actual / planned : 0;
 
   next.dashboard.progress.percent = Math.round(actual);
   next.dashboard.progress.stats = [
@@ -54,14 +76,14 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
     {
       ...next.dashboard.kpis[0],
       title: "CPI",
-      value: percentValue(cpi),
-      percent: ratioPercent(cpi),
+      value: percentValue(planned ? spentProgress / planned : 0),
+      percent: ratioPercent(planned ? spentProgress / planned : 0),
     },
     {
       ...next.dashboard.kpis[1],
       title: "SPI",
-      value: percentValue(spi),
-      percent: ratioPercent(spi),
+      value: percentValue(planned ? actual / planned : 0),
+      percent: ratioPercent(planned ? actual / planned : 0),
     },
     financialKpi(
       next.dashboard.kpis.find((kpi) => kpi.title.includes("مالی")) ?? next.dashboard.kpis[2],
@@ -69,6 +91,14 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
     ),
   ];
   next.dashboard.budgetUsageChart = financialRealizationChart(financialRealization);
+
+  const budget = projectBudget(next);
+  const actualCost = parseNumber(next.dashboard.costRows?.[0]?.[1]);
+  const earnedValue = budget * (actual / 100);
+  const plannedValue = budget * (planned / 100);
+
+  next.dashboard.kpis = updateKpi(next, "CPI", actualCost ? earnedValue / actualCost : 0);
+  next.dashboard.kpis = updateKpi(next, "SPI", plannedValue ? earnedValue / plannedValue : 0);
 
   return next;
 }
