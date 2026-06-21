@@ -1,5 +1,6 @@
 import type { ProjectDashboard, ProjectRecord } from "../types/dashboard";
 import { clone, parseNumber } from "../utils/common";
+import { financialRealizationChart, plannedFinancialAmountToDate, receivedAmount } from "./financialRealizationService";
 
 function formatRial(value: number) {
   return `${value.toLocaleString("fa-IR")} ریال`;
@@ -27,6 +28,12 @@ function sumDashboardRowValues(
   return filteredProjects.reduce((sum, project) => {
     return sum + parseNumber(rowsSelector(project)[rowIndex]?.[1]);
   }, 0);
+}
+
+function aggregateFinancialRealizationChart(projects: ProjectRecord[]) {
+  const planned = projects.reduce((sum, project) => sum + plannedFinancialAmountToDate(project), 0);
+  const received = projects.reduce((sum, project) => sum + receivedAmount(project), 0);
+  return financialRealizationChart(planned ? received / planned : 0);
 }
 
 export function buildDashboardBudgetView(
@@ -66,6 +73,7 @@ export function buildDashboardBudgetView(
       formatCurrency(total, currencyType),
     ] as [string, string]),
   ];
+  nextDashboard.budgetUsageChart = aggregateFinancialRealizationChart(effectiveProjects);
 
   if (filteredProjects.length <= 1) {
     return nextDashboard;
