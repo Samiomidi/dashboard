@@ -17,10 +17,10 @@ export default function HomeScreen({
   onToggleTheme,
 }: HomeScreenProps) {
   return (
-    <main className="flex min-h-screen flex-col bg-slate-100 transition-colors dark:bg-[#07111f]">
+    <main className="home-shell flex min-h-screen flex-col bg-slate-100 transition-colors dark:bg-[#07111f]">
       <Header isDark={isDark} onToggleTheme={onToggleTheme} />
-      <section className="flex flex-1 items-center justify-center p-4">
-        <div className="w-full max-w-3xl rounded-lg border border-slate-200 bg-white p-5 text-center shadow-xl shadow-slate-200/70 dark:border-slate-800 dark:bg-[#0b1626] dark:shadow-black/30">
+      <section className="home-landing-section flex flex-1 items-center justify-center p-4">
+        <div className="home-landing-card w-full max-w-3xl rounded-lg border border-slate-200 bg-white p-5 text-center shadow-xl shadow-slate-200/70 dark:border-slate-800 dark:bg-[#0b1626] dark:shadow-black/30">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
             <FolderIcon className="h-7 w-7" />
           </div>
