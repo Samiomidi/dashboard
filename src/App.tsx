@@ -12,6 +12,7 @@ import { createInitialFilterSelections, getMonthOptions, type DateRangeState, ty
 import { loadDashboardData } from "./services/dashboardStorage";
 import { reviewAdminImport } from "./services/adminImportReviewService";
 import { appendBugReport, type BugReportScreenshotContext, type PendingBugReportDraft } from "./services/bugReportService";
+import { getReportingPathForTab, readStoredReportingDraft } from "./services/reportingDraftStorage";
 import { loadStoredTheme, saveStoredTheme } from "./services/themeStorage";
 import { clone, matchesSearch } from "./utils/common";
 import type { BugReportAttachment, BugReportDashboardFilterState, BugReportFilterContext, BugReportScreenshot, DashboardData, ProjectRecord } from "./types/dashboard";
@@ -126,8 +127,19 @@ function optionsForPreview(filters: { id: string; options: string[] }[], id: key
   return [...(filters.find((filter) => filter.id === id)?.options ?? [])];
 }
 
+function getInitialAuthenticationState() {
+  if (typeof window === "undefined") return false;
+  return sessionStorage.getItem("dashboard-authenticated") === "1";
+}
+
+function getInitialOnlineState() {
+  if (typeof navigator === "undefined") return true;
+  return navigator.onLine;
+}
+
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(getInitialAuthenticationState);
+  const [isOnline, setIsOnline] = useState(getInitialOnlineState);
   const [isDark, setIsDark] = useState(() => (loadStoredTheme() ?? INITIAL_DASHBOARD_DATA.preferences?.theme) === "dark");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [pendingBugReport, setPendingBugReport] = useState<PendingBugReportDraft | null>(null);
@@ -144,6 +156,31 @@ export default function App() {
     if (mode === "dashboard") return buildCurrentBugReportContext({ dateRange, filteredProjects, focusedProjectId: focusedProject.id, monthOptions: getMonthOptions(dashboardData.filters), optionUniverse: baseDropdowns, selections: sanitizedSelections });
     return getDraftBugReportContext(pendingBugReport);
   }, [baseDropdowns, dashboardData.filters, dateRange, filteredProjects, focusedProject.id, mode, pendingBugReport, sanitizedSelections]);
+
+  useEffect(() => {
+    function handleOnline() {
+      setIsOnline(true);
+    }
+
+    function handleOffline() {
+      setIsOnline(false);
+    }
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const storedDraft = readStoredReportingDraft();
+    if (!storedDraft || mode === "reporting") return;
+    window.history.replaceState({}, "", getReportingPathForTab(storedDraft.projectTab));
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, [isAuthenticated, mode]);
 
   useEffect(() => {
     sessionStorage.setItem("bugReportReturnActive", bugReturnTarget ? "1" : "0");
@@ -301,11 +338,23 @@ export default function App() {
     setPendingBugReport(null);
   }
 
+  function handleLogin() {
+    const storedDraft = readStoredReportingDraft();
+    const nextPath = storedDraft ? getReportingPathForTab(storedDraft.projectTab) : "/home";
+    sessionStorage.setItem("dashboard-authenticated", "1");
+    window.history.replaceState({}, "", nextPath);
+    setIsAuthenticated(true);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+
   if (!isAuthenticated) {
     return (
-      <Suspense fallback={null}>
-        <LoginScreen onLogin={() => { sessionStorage.setItem("dashboard-authenticated", "1"); window.history.replaceState({}, "", "/home"); setIsAuthenticated(true); window.dispatchEvent(new PopStateEvent("popstate")); }} />
-      </Suspense>
+      <>
+        <Suspense fallback={null}>
+          <LoginScreen onLogin={handleLogin} />
+        </Suspense>
+        {!isOnline ? <OfflineConnectionOverlay /> : null}
+      </>
     );
   }
 
@@ -324,6 +373,7 @@ export default function App() {
       </Suspense>
       {isRouteLoading ? <RouteLoader mode={routeLoaderMode} /> : null}
       <BugReportModal currentScreenshotContext={currentBugReportScreenshotContext} draft={pendingBugReport} isOpen={Boolean(pendingBugReport)} onClose={() => setPendingBugReport(null)} onSubmit={handleSubmitBugReport} />
+      {!isOnline ? <OfflineConnectionOverlay /> : null}
     </div>
   );
 }
@@ -331,4 +381,33 @@ export default function App() {
 function RouteLoader({ mode }: { mode: AppMode }) {
   const content = routeLoaderContent[mode];
   return <div className="fixed inset-0 z-[280] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md"><div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-600/60 bg-[#07111f]/95 p-6 text-center shadow-2xl shadow-black/50"><div className="absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-cyan-300/70 to-transparent" /><div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full border border-cyan-300/20 bg-cyan-400/5 shadow-[0_0_45px_rgba(34,211,238,0.18)]"><div className="relative h-24 w-24 animate-[spin_1.4s_linear_infinite] rounded-full border border-cyan-300/30 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 shadow-inner">{Array.from({ length: 12 }).map((_, index) => <span className="absolute left-1/2 top-1/2 h-2 w-10 origin-left rounded-full bg-gradient-to-r from-cyan-200/90 to-slate-500/20" key={index} style={{ transform: `rotate(${index * 30}deg) translateX(7px)` }} />)}<div className="absolute inset-7 rounded-full border border-emerald-300/50 bg-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.28)]" /></div></div><div className="mt-5 text-lg font-black text-white">{content.title}</div><p className="mt-2 text-sm font-bold leading-7 text-slate-400">{content.description}</p><div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-l from-cyan-300 via-emerald-300 to-cyan-300" /></div></div></div>;
+}
+
+function OfflineConnectionOverlay() {
+  return (
+    <div className="fixed inset-0 z-[360] flex items-center justify-center bg-slate-950/85 p-4 text-right backdrop-blur-md">
+      <div className="w-full max-w-lg rounded-3xl border border-rose-300/30 bg-white p-6 shadow-2xl shadow-black/40 dark:border-rose-400/30 dark:bg-[#07111f]">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-2xl dark:bg-rose-500/10">
+            ⚠️
+          </div>
+          <div>
+            <h2 className="text-lg font-black text-slate-900 dark:text-white">
+              اتصال به اینترنت برقرار نیست
+            </h2>
+            <p className="mt-3 text-sm font-bold leading-7 text-slate-600 dark:text-slate-300">
+              برای جلوگیری از نمایش اطلاعات قدیمی یا نسخه کش‌شده، تا زمان اتصال مجدد امکان ادامه کار وجود ندارد. اگر در پنل گزارش‌دهی در حال ورود اطلاعات بوده‌اید، آخرین تغییرات ذخیره‌نشده به‌صورت موقت روی همین دستگاه نگهداری شده و پس از اتصال مجدد به همان بخش برگردانده می‌شوید.
+            </p>
+          </div>
+        </div>
+        <button
+          className="mt-5 h-11 w-full rounded-xl bg-emerald-600 px-4 text-sm font-black text-white transition hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950"
+          onClick={() => window.location.reload()}
+          type="button"
+        >
+          بررسی مجدد اتصال
+        </button>
+      </div>
+    </div>
+  );
 }
