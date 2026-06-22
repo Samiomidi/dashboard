@@ -179,34 +179,179 @@ function renderDraftBadge(message = "تغییرات ذخیره‌نشده پنل
 
 function showConfirm(onConfirm: () => void) {
   if (isRestoringAdminDraft) return;
-  document.getElementById("admin-unsaved-guard-modal")?.remove();
+  const previousOverlay = document.getElementById("admin-unsaved-guard-modal");
+  previousOverlay?.remove();
+
   const overlay = document.createElement("div");
   overlay.id = "admin-unsaved-guard-modal";
   overlay.dir = "rtl";
   overlay.style.position = "fixed";
   overlay.style.inset = "0";
-  overlay.style.zIndex = "420";
+  overlay.style.zIndex = "400";
   overlay.style.display = "flex";
-  overlay.style.alignItems = "center";
+  overlay.style.alignItems = window.matchMedia("(min-width: 640px)").matches ? "center" : "flex-end";
   overlay.style.justifyContent = "center";
-  overlay.style.background = "rgba(15, 23, 42, 0.78)";
-  overlay.style.backdropFilter = "blur(8px)";
-  overlay.innerHTML = `
-    <div style="width:min(92vw,460px);border-radius:24px;background:#fff;padding:22px;border:1px solid #fecaca;box-shadow:0 30px 80px rgba(0,0,0,.35);font-family:Tahoma,Arial,sans-serif;text-align:right">
-      <h2 style="margin:0;color:#0f172a;font-size:18px;font-weight:900">تغییرات ذخیره‌نشده دارید</h2>
-      <p style="margin:12px 0 0;color:#475569;font-size:13px;font-weight:700;line-height:2">در پنل ادمین اطلاعاتی تغییر کرده که هنوز ذخیره نشده است. اگر ادامه دهید، پیش‌نویس موقت کنار گذاشته می‌شود.</p>
-      <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;flex-wrap:wrap">
-        <button data-admin-guard-cancel type="button" style="height:40px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:900;padding:0 16px;cursor:pointer">ادامه ویرایش</button>
-        <button data-admin-guard-confirm type="button" style="height:40px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;padding:0 16px;cursor:pointer">خروج بدون ذخیره</button>
-      </div>
-    </div>`;
-  document.body.appendChild(overlay);
-  overlay.querySelector("[data-admin-guard-cancel]")?.addEventListener("click", () => overlay.remove());
-  overlay.querySelector("[data-admin-guard-confirm]")?.addEventListener("click", () => {
-    clearStoredAdminDraft();
+  overlay.style.overflowY = "auto";
+  overlay.style.background = "rgba(2, 6, 23, 0.6)";
+  overlay.style.backdropFilter = "blur(4px)";
+  overlay.style.padding = window.matchMedia("(min-width: 640px)").matches ? "24px" : "12px 8px max(12px, env(safe-area-inset-bottom))";
+
+  const backdropButton = document.createElement("button");
+  backdropButton.type = "button";
+  backdropButton.setAttribute("aria-label", "بستن پنجره تایید");
+  backdropButton.style.position = "fixed";
+  backdropButton.style.inset = "0";
+  backdropButton.style.cursor = "default";
+  backdropButton.style.border = "0";
+  backdropButton.style.background = "transparent";
+
+  const card = document.createElement("div");
+  card.style.position = "relative";
+  card.style.display = "flex";
+  card.style.maxHeight = "calc(100dvh - 1.5rem)";
+  card.style.width = "100%";
+  card.style.maxWidth = "32rem";
+  card.style.flexDirection = "column";
+  card.style.overflow = "hidden";
+  card.style.borderRadius = "16px";
+  card.style.border = "1px solid #e2e8f0";
+  card.style.background = "#ffffff";
+  card.style.boxShadow = "0 25px 50px -12px rgba(15, 23, 42, 0.25)";
+  card.style.fontFamily = "Tahoma, Arial, sans-serif";
+
+  const header = document.createElement("div");
+  header.style.display = "flex";
+  header.style.flexShrink = "0";
+  header.style.alignItems = "flex-start";
+  header.style.justifyContent = "space-between";
+  header.style.gap = "12px";
+  header.style.borderBottom = "1px solid #f1f5f9";
+  header.style.padding = "16px 20px";
+
+  const headerStart = document.createElement("div");
+  headerStart.style.display = "flex";
+  headerStart.style.minWidth = "0";
+  headerStart.style.alignItems = "flex-start";
+  headerStart.style.gap = "12px";
+
+  const iconBox = document.createElement("div");
+  iconBox.style.display = "flex";
+  iconBox.style.height = "40px";
+  iconBox.style.width = "40px";
+  iconBox.style.flexShrink = "0";
+  iconBox.style.alignItems = "center";
+  iconBox.style.justifyContent = "center";
+  iconBox.style.borderRadius = "12px";
+  iconBox.style.background = "#fff1f2";
+  iconBox.style.color = "#e11d48";
+  iconBox.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>`;
+
+  const titleWrap = document.createElement("div");
+  titleWrap.style.minWidth = "0";
+
+  const title = document.createElement("h3");
+  title.textContent = "تغییرات ذخیره‌نشده دارید";
+  title.style.margin = "0";
+  title.style.color = "#0f172a";
+  title.style.fontSize = "16px";
+  title.style.fontWeight = "900";
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.setAttribute("aria-label", "بستن");
+  closeButton.style.display = "flex";
+  closeButton.style.height = "40px";
+  closeButton.style.width = "40px";
+  closeButton.style.flexShrink = "0";
+  closeButton.style.alignItems = "center";
+  closeButton.style.justifyContent = "center";
+  closeButton.style.border = "0";
+  closeButton.style.borderRadius = "8px";
+  closeButton.style.background = "transparent";
+  closeButton.style.color = "#94a3b8";
+  closeButton.style.cursor = "pointer";
+  closeButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>`;
+
+  const body = document.createElement("div");
+  body.style.minHeight = "0";
+  body.style.flex = "1";
+  body.style.overflowY = "auto";
+  body.style.padding = "16px 20px";
+  body.style.color = "#475569";
+  body.style.fontSize = "14px";
+  body.style.lineHeight = "1.9";
+  body.textContent = "در پنل ادمین اطلاعاتی تغییر کرده که هنوز ذخیره نشده است. در صورت ادامه، تغییرات ذخیره‌نشده این بخش کنار گذاشته می‌شود.";
+
+  const footer = document.createElement("div");
+  footer.style.flexShrink = "0";
+  footer.style.borderTop = "1px solid #f1f5f9";
+  footer.style.padding = "16px 20px";
+
+  const actions = document.createElement("div");
+  actions.style.display = "flex";
+  actions.style.flexDirection = window.matchMedia("(min-width: 640px)").matches ? "row" : "column-reverse";
+  actions.style.gap = "8px";
+  actions.style.justifyContent = "flex-end";
+
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.textContent = "انصراف";
+  cancelButton.style.height = "44px";
+  cancelButton.style.borderRadius = "12px";
+  cancelButton.style.border = "1px solid #e2e8f0";
+  cancelButton.style.background = "#ffffff";
+  cancelButton.style.color = "#475569";
+  cancelButton.style.padding = "0 16px";
+  cancelButton.style.fontSize = "14px";
+  cancelButton.style.fontWeight = "900";
+  cancelButton.style.cursor = "pointer";
+
+  const confirmButton = document.createElement("button");
+  confirmButton.type = "button";
+  confirmButton.textContent = "خروج بدون ذخیره";
+  confirmButton.style.height = "44px";
+  confirmButton.style.borderRadius = "12px";
+  confirmButton.style.border = "0";
+  confirmButton.style.background = "#dc2626";
+  confirmButton.style.color = "#ffffff";
+  confirmButton.style.padding = "0 16px";
+  confirmButton.style.fontSize = "14px";
+  confirmButton.style.fontWeight = "900";
+  confirmButton.style.cursor = "pointer";
+
+  function close() {
     overlay.remove();
+    document.removeEventListener("keydown", handleKeyDown);
+  }
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.key === "Escape") close();
+  }
+
+  backdropButton.addEventListener("click", close);
+  closeButton.addEventListener("click", close);
+  cancelButton.addEventListener("click", close);
+  confirmButton.addEventListener("click", () => {
+    clearStoredAdminDraft();
+    close();
     onConfirm();
   });
+  document.addEventListener("keydown", handleKeyDown);
+
+  titleWrap.appendChild(title);
+  headerStart.appendChild(iconBox);
+  headerStart.appendChild(titleWrap);
+  header.appendChild(headerStart);
+  header.appendChild(closeButton);
+  actions.appendChild(cancelButton);
+  actions.appendChild(confirmButton);
+  footer.appendChild(actions);
+  card.appendChild(header);
+  card.appendChild(body);
+  card.appendChild(footer);
+  overlay.appendChild(backdropButton);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
 }
 
 function shouldMarkDirty(buttonText: string) {
