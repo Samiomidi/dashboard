@@ -1,10 +1,5 @@
 import { BaseChart } from "./BaseChart";
 import { FormulaTooltip } from "../ui/FormulaTooltip";
-import {
-  FINANCIAL_KPI_TITLE,
-  FINANCIAL_REALIZATION_FORMULA,
-  FINANCIAL_REALIZATION_SOURCE,
-} from "../../services/financialRealizationService";
 import { formatDashboardDisplayValue, parseNumber } from "../../utils/common";
 
 const KPI_FORMULAS: Record<string, { formula: string; source: string }> = {
@@ -16,13 +11,9 @@ const KPI_FORMULAS: Record<string, { formula: string; source: string }> = {
     formula: "SPI = EV ÷ PV × ۱۰۰",
     source: "EV از درصد پیشرفت واقعی ضربدر بودجه کل پروژه و PV از درصد پیشرفت برنامه‌ای ضربدر بودجه کل پروژه محاسبه می‌شود.",
   },
-  [FINANCIAL_KPI_TITLE]: {
-    formula: FINANCIAL_REALIZATION_FORMULA,
-    source: FINANCIAL_REALIZATION_SOURCE,
-  },
   مالی: {
-    formula: FINANCIAL_REALIZATION_FORMULA,
-    source: FINANCIAL_REALIZATION_SOURCE,
+    formula: "شاخص مالی = مبلغ دریافتی تا کنون ÷ هزینه انجام‌شده کل × ۱۰۰",
+    source: "مبلغ دریافتی تا کنون از ردیف مبلغ کل دریافتی تا کنون در اطلاعات قرارداد خوانده می‌شود و هزینه انجام‌شده کل از ردیف اول اطلاعات هزینه‌ها و صورت‌وضعیت‌ها محاسبه می‌شود.",
   },
 };
 
