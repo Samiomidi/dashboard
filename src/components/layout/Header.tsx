@@ -36,7 +36,7 @@ export function Header({ isDark, onToggleTheme }: HeaderProps) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur transition-colors sm:px-4 md:px-6 dark:border-slate-800 dark:bg-[#0b1626]/90">
+    <header className="dashboard-header sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur transition-colors sm:px-4 md:px-6 dark:border-slate-800 dark:bg-[#0b1626]/90">
       <div className="flex min-w-0 items-center gap-2">
         <GridIcon className="h-5 w-5 text-slate-700 dark:text-emerald-300" />
         <h1 className="truncate text-base font-extrabold text-slate-800 sm:text-xl dark:text-slate-100">
