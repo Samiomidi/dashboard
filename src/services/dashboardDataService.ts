@@ -10,6 +10,7 @@ import {
   lastNumber,
   percentValue,
   ratioPercent,
+  receivedAmount,
 } from "./financialRealizationService";
 
 export const COST_TO_BUDGET_TITLE = "نسبت هزینه به بودجه کل";
@@ -64,6 +65,8 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   const actual = lastNumber(findDataset(chart, "واقعی").data);
   const spentProgress = lastNumber(findDataset(chart, "صرف").data);
   const financialRealization = financialRealizationRatio(next);
+  const actualCost = parseNumber(next.dashboard.costRows?.[0]?.[1]);
+  const financialKpiRatio = actualCost ? receivedAmount(next) / actualCost : 0;
 
   next.dashboard.progress.percent = Math.round(actual);
   next.dashboard.progress.stats = [
@@ -91,13 +94,12 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
     },
     financialKpi(
       next.dashboard.kpis.find((kpi) => kpi.title.includes("مالی")) ?? next.dashboard.kpis[2],
-      financialRealization,
+      financialKpiRatio,
     ),
   ];
   next.dashboard.budgetUsageChart = financialRealizationChart(financialRealization);
 
   const budget = projectBudget(next);
-  const actualCost = parseNumber(next.dashboard.costRows?.[0]?.[1]);
   const costToBudgetPercent = ratioPercent(budget ? actualCost / budget : 0);
   next.dashboard.costToBudgetChart = {
     ...next.dashboard.costToBudgetChart,
