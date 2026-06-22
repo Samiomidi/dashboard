@@ -13,6 +13,9 @@ type StoredAdminDraft = {
 
 const ADMIN_DRAFT_KEY = "dashboard-admin-unsaved-draft-v1";
 const INSTALL_FLAG = "__dashboardAdminUnsavedGuardInstalled";
+const RESTORE_MESSAGE = "نسخه ذخیره‌نشده قبلی بازیابی شد. پس از بررسی، تغییرات را ثبت نهایی کنید.";
+
+let isRestoringAdminDraft = false;
 
 const adminTabRoutes: Record<string, string> = {
   "گزارش‌های باگ": "/admin/bug-reports",
@@ -54,7 +57,7 @@ function readStoredAdminDraft(): StoredAdminDraft | null {
 }
 
 function writeStoredAdminDraft() {
-  if (!isAdminPath()) return;
+  if (!isAdminPath() || isRestoringAdminDraft) return;
   const fields = adminFields().map((field) => ({
     checked: field instanceof HTMLInputElement ? field.checked : undefined,
     tagName: field.tagName,
@@ -112,6 +115,9 @@ function restoreStoredAdminDraft() {
   const draft = readStoredAdminDraft();
   if (!draft || !isAdminPath()) return;
 
+  isRestoringAdminDraft = true;
+  document.getElementById("admin-unsaved-guard-modal")?.remove();
+
   if (draft.path && window.location.pathname !== draft.path) {
     window.history.replaceState({}, "", draft.path);
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -135,9 +141,14 @@ function restoreStoredAdminDraft() {
         setNativeValue(field, savedField.value);
         dispatchFieldEvents(field);
       });
-      renderDraftBadge("نسخه ذخیره‌نشده پنل ادمین بازیابی شد. پس از بررسی، اطلاعات را ذخیره کنید.");
+      renderDraftBadge(RESTORE_MESSAGE);
     }, delay);
   });
+
+  window.setTimeout(() => {
+    isRestoringAdminDraft = false;
+    renderDraftBadge(RESTORE_MESSAGE);
+  }, 2600);
 }
 
 function renderDraftBadge(message = "تغییرات ذخیره‌نشده پنل ادمین موقتاً روی همین دستگاه نگهداری شده است.") {
@@ -152,21 +163,22 @@ function renderDraftBadge(message = "تغییرات ذخیره‌نشده پنل
     badge.style.bottom = "16px";
     badge.style.zIndex = "390";
     badge.style.maxWidth = "420px";
-    badge.style.border = "1px solid rgba(245, 158, 11, 0.45)";
+    badge.style.border = "1px solid rgba(16, 185, 129, 0.35)";
     badge.style.borderRadius = "16px";
-    badge.style.background = "rgba(15, 23, 42, 0.95)";
-    badge.style.color = "#fef3c7";
+    badge.style.background = "rgba(236, 253, 245, 0.98)";
+    badge.style.color = "#047857";
     badge.style.padding = "12px 14px";
     badge.style.fontSize = "12px";
     badge.style.fontWeight = "800";
     badge.style.lineHeight = "1.9";
-    badge.style.boxShadow = "0 16px 40px rgba(0,0,0,0.28)";
+    badge.style.boxShadow = "0 16px 40px rgba(15, 23, 42, 0.18)";
     document.body.appendChild(badge);
   }
   badge.textContent = message;
 }
 
 function showConfirm(onConfirm: () => void) {
+  if (isRestoringAdminDraft) return;
   document.getElementById("admin-unsaved-guard-modal")?.remove();
   const overlay = document.createElement("div");
   overlay.id = "admin-unsaved-guard-modal";
@@ -211,7 +223,7 @@ export function installAdminUnsavedGuard() {
   globalWindow[INSTALL_FLAG] = true;
 
   function markDirtySoon() {
-    if (!isAdminPath()) return;
+    if (!isAdminPath() || isRestoringAdminDraft) return;
     window.setTimeout(writeStoredAdminDraft, 80);
   }
 
@@ -225,6 +237,10 @@ export function installAdminUnsavedGuard() {
       const button = (event.target as HTMLElement).closest("button");
       if (!button) return;
       const text = button.textContent?.trim() ?? "";
+
+      if (isRestoringAdminDraft) {
+        return;
+      }
 
       if (navigationLabels.has(text) && hasStoredAdminDraft()) {
         event.preventDefault();
@@ -255,7 +271,7 @@ export function installAdminUnsavedGuard() {
 
   window.addEventListener("popstate", () => {
     if (!isAdminPath() || !hasStoredAdminDraft()) return;
-    renderDraftBadge();
+    renderDraftBadge(RESTORE_MESSAGE);
   });
 
   [700, 1400, 2400].forEach((delay) => window.setTimeout(restoreStoredAdminDraft, delay));
