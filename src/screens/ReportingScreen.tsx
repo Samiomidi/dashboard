@@ -10,6 +10,14 @@ import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
 import { validateReportingProject } from "../services/formValidation";
+import {
+  clearStoredReportingDraft,
+  getReportingPathForTab,
+  getReportingTabFromPath,
+  readStoredReportingDraft,
+  writeStoredReportingDraft,
+  type ReportingTab,
+} from "../services/reportingDraftStorage";
 import type { PendingBugReportDraft } from "../services/bugReportService";
 import type { DashboardData, ProjectRecord } from "../types/dashboard";
 
@@ -40,8 +48,6 @@ interface ReportingScreenProps {
   tabNames: Record<"general" | "progress" | "financial", string>;
 }
 
-type ReportingTab = "general" | "progress" | "financial";
-
 interface ConfirmState {
   confirmLabel: string;
   description: string;
@@ -69,17 +75,23 @@ export default function ReportingScreen({
   selectedProjectId,
   tabNames,
 }: ReportingScreenProps) {
+  const restoredDraft = useMemo(() => readStoredReportingDraft(), []);
   const initialProject =
+    restoredDraft?.project ??
     data.projects.find((project) => project.id === selectedProjectId) ??
     data.projects[0];
   const projectMenuKey =
     sidebarItems[0]?.id ?? sidebarItems[0]?.label ?? "projects";
 
-  const [activeMenu, setActiveMenu] = useState(projectMenuKey);
-  const [projectTab, setProjectTab] = useState<ReportingTab>("general");
+  const [activeMenu, setActiveMenu] = useState(restoredDraft?.activeMenu ?? projectMenuKey);
+  const [projectTab, setProjectTab] = useState<ReportingTab>(restoredDraft?.projectTab ?? getReportingTabFromPath());
   const [draft, setDraft] = useState(() => clone(initialProject));
-  const [message, setMessage] = useState("");
-  const [isGeneralEditing, setIsGeneralEditing] = useState(false);
+  const [message, setMessage] = useState(
+    restoredDraft
+      ? "نسخه ذخیره‌نشده قبلی بازیابی شد. پس از بررسی، تغییرات را ثبت موقت یا نهایی کنید."
+      : "",
+  );
+  const [isGeneralEditing, setIsGeneralEditing] = useState(restoredDraft?.isGeneralEditing ?? false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -105,7 +117,16 @@ export default function ReportingScreen({
   ];
 
   useEffect(() => {
+    if (!restoredDraft) return;
+    lastAppliedSelectedProjectIdRef.current = restoredDraft.project.id;
+    if (window.location.pathname !== getReportingPathForTab(restoredDraft.projectTab)) {
+      window.history.replaceState({}, "", getReportingPathForTab(restoredDraft.projectTab));
+    }
+  }, [restoredDraft]);
+
+  useEffect(() => {
     if (!window.location.pathname.startsWith("/reporting")) return;
+    if (restoredDraft) return;
     const targetProjectId = sessionStorage.getItem("bugReportTargetProjectId");
     const targetProjectName = sessionStorage.getItem("bugReportTargetProjectName");
     const targetProject = data.projects.find((project) => project.id === targetProjectId || project.name === targetProjectName);
@@ -129,13 +150,31 @@ export default function ReportingScreen({
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {
       if (!hasUnsavedChanges) return;
+      writeStoredReportingDraft({ activeMenu, isGeneralEditing, project: calculatedDraft, projectTab });
       event.preventDefault();
       event.returnValue = "";
     }
 
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [hasUnsavedChanges]);
+  }, [activeMenu, calculatedDraft, hasUnsavedChanges, isGeneralEditing, projectTab]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) {
+      clearStoredReportingDraft();
+      return;
+    }
+
+    writeStoredReportingDraft({ activeMenu, isGeneralEditing, project: calculatedDraft, projectTab });
+  }, [activeMenu, calculatedDraft, hasUnsavedChanges, isGeneralEditing, projectTab]);
+
+  function updateProjectTab(nextTab: ReportingTab) {
+    setProjectTab(nextTab);
+    const nextPath = getReportingPathForTab(nextTab);
+    if (window.location.pathname !== nextPath) {
+      window.history.replaceState({}, "", nextPath);
+    }
+  }
 
   function patchDraft(updater: (project: ProjectRecord) => void) {
     setDraft((current) => {
@@ -149,6 +188,7 @@ export default function ReportingScreen({
     const savedProject =
       data.projects.find((project) => project.id === draft.id) ??
       data.projects[0];
+    clearStoredReportingDraft();
     setDraft(clone(savedProject));
     setIsGeneralEditing(false);
     setMessage("");
@@ -163,6 +203,7 @@ export default function ReportingScreen({
       data.projects.find((project) => project.id === projectId) ??
         data.projects[0],
     );
+    clearStoredReportingDraft();
     setDraft(nextProject);
     setMessage("");
     setIsGeneralEditing(false);
@@ -179,7 +220,7 @@ export default function ReportingScreen({
     openConfirm({
       confirmLabel: "تغییر پروژه",
       description:
-        "در صورت تغییر پروژه، تغییرات ذخیره‌نشده پروژه فعلی از بین می‌رود و اطلاعات پروژه جدید نمایش داده می‌شود.",
+        "در صورت تغییر پروژه، تغییرات ذخیره‌نشده پروژه فعلی حذف می‌شود و اطلاعات پروژه جدید نمایش داده می‌شود.",
       isDanger: true,
       onConfirm: () => selectProject(projectId),
       title: "آیا از تغییر پروژه اطمینان دارید؟",
@@ -190,18 +231,18 @@ export default function ReportingScreen({
     if (nextTab === projectTab) return;
 
     if (!hasUnsavedChanges) {
-      setProjectTab(nextTab);
+      updateProjectTab(nextTab);
       return;
     }
 
     openConfirm({
       confirmLabel: "تغییر تب",
       description:
-        "در صورت تغییر تب، تغییرات ذخیره‌نشده این پروژه از بین می‌رود و تب جدید با آخرین اطلاعات ثبت‌شده نمایش داده می‌شود.",
+        "در صورت تغییر تب، تغییرات ذخیره‌نشده این پروژه حذف می‌شود و تب جدید با آخرین اطلاعات ثبت‌شده نمایش داده می‌شود.",
       isDanger: true,
       onConfirm: () => {
         resetDraftToSavedProject();
-        setProjectTab(nextTab);
+        updateProjectTab(nextTab);
       },
       title: "آیا از تغییر تب اطمینان دارید؟",
     });
@@ -216,9 +257,12 @@ export default function ReportingScreen({
     openConfirm({
       confirmLabel: "خروج از صفحه",
       description:
-        "در صورت خروج از این صفحه، تغییرات ذخیره‌نشده از بین می‌رود و صفحه اصلی نمایش داده می‌شود.",
+        "در صورت خروج از این صفحه، تغییرات ذخیره‌نشده حذف می‌شود و صفحه اصلی نمایش داده می‌شود.",
       isDanger: true,
-      onConfirm: onBackHome,
+      onConfirm: () => {
+        clearStoredReportingDraft();
+        onBackHome();
+      },
       title: "آیا از خروج از صفحه اطمینان دارید؟",
     });
   }
@@ -236,6 +280,7 @@ export default function ReportingScreen({
     if (!ensureValidBeforeSubmit()) return;
 
     const savedProject = onSaveProject(deriveProject(draft));
+    clearStoredReportingDraft();
     setDraft(clone(savedProject));
     setIsGeneralEditing(false);
     setMessage("اطلاعات کلی پروژه ذخیره شد.");
@@ -254,6 +299,16 @@ export default function ReportingScreen({
     } finally {
       event.target.value = "";
     }
+  }
+
+  function submitTemporaryPreview() {
+    clearStoredReportingDraft();
+    onTemporaryPreview(calculatedDraft);
+  }
+
+  function submitFinalProject() {
+    clearStoredReportingDraft();
+    onFinalSubmit(calculatedDraft);
   }
 
   return (
@@ -462,7 +517,7 @@ export default function ReportingScreen({
                           confirmLabel: "ثبت موقت و نمایش داشبورد",
                           description:
                             "اطلاعات این تب به‌صورت موقت ذخیره می‌شود و نتیجه آن بلافاصله در داشبورد نمایش داده خواهد شد.",
-                          onConfirm: () => onTemporaryPreview(calculatedDraft),
+                          onConfirm: submitTemporaryPreview,
                           title: "ثبت موقت انجام شود؟",
                         });
                       }}
@@ -478,7 +533,7 @@ export default function ReportingScreen({
                           confirmLabel: "ثبت نهایی",
                           description:
                             "با ثبت نهایی، آخرین اطلاعات پروژه ذخیره می‌شود و همین نسخه مبنای داشبورد مدیریتی قرار می‌گیرد.",
-                          onConfirm: () => onFinalSubmit(calculatedDraft),
+                          onConfirm: submitFinalProject,
                           title: "ثبت نهایی اطلاعات پروژه انجام شود؟",
                         });
                       }}
