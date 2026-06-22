@@ -1,4 +1,4 @@
-import { CSSProperties, FormEvent, useState } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 
 const introFloatingLogoStyle: CSSProperties = {
   position: "fixed",
