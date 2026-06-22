@@ -1,4 +1,3 @@
-import { BaseChart } from "./BaseChart";
 import { FormulaTooltip } from "../ui/FormulaTooltip";
 import { formatDashboardDisplayValue, parseNumber } from "../../utils/common";
 
@@ -64,3 +63,4 @@ export function GaugeChart({ title, value, percent, color }) {
     </div>
   );
 }
+import { BaseChart } from "./BaseChart";

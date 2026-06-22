@@ -130,8 +130,8 @@ export default function DashboardScreen({
 
   return (
     <>
-      <Sidebar isCollapsed={isSidebarCollapsed} onToggle={onSidebarToggle} />
-      <main className={`min-h-screen pb-28 transition-[margin] duration-300 md:pb-0 ${isSidebarCollapsed ? "md:mr-16" : "md:mr-56"}`}>
+      <Sidebar isCollapsed={isSidebarCollapsed} onToggle={onSidebarToggle} showBrandIcon={false} showBrandTitle={false} />
+      <main className="min-h-screen pb-28 transition-[margin] duration-300 md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0">
         <Header isDark={isDark} onToggleTheme={onToggleTheme} />
         <FilterBar actions={<><ReportableSection area="dashboard" buttonPlacement="inline" key={`dashboard-toolbar-report-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-page" sectionTitle="داشبورد مدیریتی" {...reportContext}><span className="sr-only">گزارش مشکل داشبورد مدیریتی</span></ReportableSection><button className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-300 dark:hover:bg-slate-800" onClick={onBackHome} type="button">بازگشت به خانه</button></>} dateRange={dateRange} dropdowns={dropdowns} monthOptions={monthOptions} onDateRangeChange={onDateRangeChange} onSelectionsChange={onSelectionsChange} optionUniverse={optionUniverse} selections={selections} />
 
@@ -159,7 +159,7 @@ export default function DashboardScreen({
             <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-400">هیچ پروژه‌ای با فیلترهای فعلی پیدا نشد.</div>
           ) : (
             <>
-              <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)]">
+              <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,2.35fr)_minmax(0,1.325fr)_minmax(0,1.325fr)]">
                 <ReportableSection area="dashboard" hideReportButton key={`dashboard-budget-card-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-budget-card" sectionTitle="اطلاعات بودجه" {...reportContext}><BudgetCard data={dashboard} /></ReportableSection>
                 <ReportableSection area="dashboard" hideReportButton key={`dashboard-cost-rows-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-cost-rows" sectionTitle="اطلاعات هزینه‌ها و صورت وضعیت‌ها" {...reportContext}><MetricCard accent="blue" icon={<DatabaseIcon className="h-5 w-5" />} rows={dashboard.costRows} title="اطلاعات هزینه‌ها و صورت وضعیت‌ها" /></ReportableSection>
                 <ReportableSection area="dashboard" hideReportButton key={`dashboard-contract-rows-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-contract-rows" sectionTitle="اطلاعات قرارداد" {...reportContext}><MetricCard accent="green" icon={<DocumentIcon className="h-5 w-5" />} rows={dashboard.contractRows} title="اطلاعات قرارداد" /></ReportableSection>

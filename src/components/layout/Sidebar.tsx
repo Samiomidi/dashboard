@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { useEffect, useRef, type ComponentType } from "react";
 import { sidebarItems } from "../../data/dashboardData";
 import { BuildingIcon, PanelIcon, UserIcon } from "../icons";
 
@@ -7,6 +7,8 @@ interface SidebarProps {
   isCollapsed: boolean;
   onSelect?: (key: string, item?: (typeof sidebarItems)[number]) => void;
   onToggle?: () => void;
+  showBrandIcon?: boolean;
+  showBrandTitle?: boolean;
   title?: string;
 }
 
@@ -23,17 +25,36 @@ export function Sidebar({
   isCollapsed,
   onSelect,
   onToggle,
+  showBrandIcon = true,
+  showBrandTitle = true,
   title = "داشبورد مدیریتی",
 }: SidebarProps) {
+  const sidebarRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const sidebar = sidebarRef.current;
+    if (!sidebar) return;
+    const updateWidth = () =>
+      document.documentElement.style.setProperty(
+        "--dashboard-sidebar-width",
+        `${sidebar.getBoundingClientRect().width}px`,
+      );
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(sidebar);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <aside
       className={[
         "fixed inset-x-0 bottom-0 z-50 flex h-24 border-t border-white/10 bg-[#1e2d4a] text-slate-400 shadow-2xl shadow-slate-950/20 transition-all duration-300 md:inset-x-auto md:bottom-auto md:right-0 md:top-0 md:h-screen md:flex-col md:border-t-0 dark:bg-[#07111f] dark:text-slate-500",
-        isCollapsed ? "md:w-16" : "md:w-56",
+        isCollapsed ? "md:w-16" : "md:w-max",
       ].join(" ")}
       data-internal-report-button="true"
+      ref={sidebarRef}
     >
-      <BrandBlock isCollapsed={isCollapsed} onToggle={onToggle} title={title} />
+      <BrandBlock isCollapsed={isCollapsed} onToggle={onToggle} showBrandIcon={showBrandIcon} showBrandTitle={showBrandTitle} title={title} />
       <nav
         className={[
           "no-scrollbar flex flex-1 items-stretch gap-1 overflow-x-auto overflow-y-hidden px-1.5 py-2 md:flex-col md:px-0",
@@ -64,17 +85,21 @@ export function Sidebar({
 function BrandBlock({
   isCollapsed,
   onToggle,
+  showBrandIcon,
+  showBrandTitle,
   title,
 }: {
   isCollapsed: boolean;
   onToggle?: () => void;
+  showBrandIcon: boolean;
+  showBrandTitle: boolean;
   title: string;
 }) {
   return (
     <div className="hidden border-b border-white/10 p-3 md:block">
       <button
         aria-label={isCollapsed ? "باز کردن سایدبار" : "جمع کردن سایدبار"}
-        className="mb-3 flex h-9 w-full items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-200 transition hover:bg-white/10 hover:text-white"
+        className={`${showBrandIcon || showBrandTitle ? "mb-3" : ""} flex h-9 w-full items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-200 transition hover:bg-white/10 hover:text-white`}
         onClick={onToggle}
         type="button"
       >
@@ -85,20 +110,20 @@ function BrandBlock({
         />
       </button>
 
-      <div
-        className={`flex items-center gap-2 ${
-          isCollapsed ? "justify-center" : ""
-        }`}
+      {showBrandIcon || showBrandTitle ? <div
+        className={`flex items-center gap-2 ${isCollapsed ? "justify-center" : ""}`}
       >
-        <div className="rounded-lg bg-white/10 p-2 dark:bg-emerald-400/10">
-          <BuildingIcon className="h-7 w-7 text-emerald-300" />
-        </div>
-        {!isCollapsed && (
+        {showBrandIcon ? (
+          <div className="rounded-lg bg-white/10 p-2 dark:bg-emerald-400/10">
+            <BuildingIcon className="h-7 w-7 text-emerald-300" />
+          </div>
+        ) : null}
+        {!isCollapsed && showBrandTitle && (
           <span className="text-xs font-bold leading-5 text-slate-200">
             {title}
           </span>
         )}
-      </div>
+      </div> : null}
     </div>
   );
 }
@@ -140,7 +165,7 @@ function SidebarItem({
         "group relative flex min-w-[4.25rem] flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[10px] leading-4 transition hover:text-white min-[390px]:min-w-[4.75rem] min-[390px]:text-[11px] sm:min-w-20 sm:text-xs md:min-w-0 md:flex-row md:border-r-4 md:px-3 md:py-3 md:text-xs md:leading-5",
         isCollapsed
           ? "md:justify-center md:rounded-none"
-          : "md:justify-start md:rounded-none",
+          : "md:justify-start md:rounded-none md:px-3",
         active
           ? "bg-emerald-500/15 text-white md:border-emerald-400"
           : "border-transparent text-slate-400 dark:text-slate-500",
@@ -152,7 +177,7 @@ function SidebarItem({
       <span
         className={`${
           isCollapsed ? "md:hidden" : ""
-        } max-w-16 whitespace-normal text-center leading-4 md:max-w-36 md:truncate md:text-right md:leading-5`}
+        } max-w-16 whitespace-normal text-center leading-4 md:max-w-none md:whitespace-nowrap md:text-right md:leading-5`}
       >
         {label}
       </span>

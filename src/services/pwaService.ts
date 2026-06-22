@@ -1,5 +1,3 @@
-import "./exceljsDefinedNamesPatch";
-
 export function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) {
     return;

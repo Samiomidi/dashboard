@@ -6,6 +6,7 @@ import { useDashboardData } from "./hooks/useDashboardData";
 import { useDashboardFilters } from "./hooks/useDashboardFilters";
 import { type AppMode, useDashboardRouting } from "./hooks/useDashboardRouting";
 import { adminChangeSummary } from "./services/dashboardChangeSummary";
+import { installAdminUnsavedGuard } from "./services/adminUnsavedGuard";
 import { deriveProject, getClientTypeMap, getFilterOptions, normalizeAdminData, setDraftFilterOptions } from "./services/dashboardDataService";
 import { buildAdminProject, downloadAdminExcel, downloadSectionExcel, downloadTabExcel, importAdminExcel, importSectionExcel, importTabExcel } from "./services/dashboardExcelService";
 import { createInitialFilterSelections, getMonthOptions, type DateRangeState, type FilterSelections } from "./services/dashboardFilterService";
@@ -135,7 +136,11 @@ function getInitialAuthenticationState() {
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(getInitialAuthenticationState);
   const [isDark, setIsDark] = useState(() => (loadStoredTheme() ?? INITIAL_DASHBOARD_DATA.preferences?.theme) === "dark");
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+  }, [isDark]);
   const [pendingBugReport, setPendingBugReport] = useState<PendingBugReportDraft | null>(null);
   const [bugReturnTarget, setBugReturnTarget] = useState<BugReturnTarget | null>(null);
   const [filterSelections, setFilterSelections] = useState(() => createInitialFilterSelections(INITIAL_DASHBOARD_DATA));
@@ -143,6 +148,10 @@ export default function App() {
   const handleRemoteDataLoaded = useCallback((remoteData: DashboardData) => { setIsDark((loadStoredTheme() ?? remoteData.preferences?.theme) === "dark"); }, []);
   const { dashboardData, pendingDraft, persistData, saveProject, selectedProjectId, setPendingDraft, setSelectedProjectId } = useDashboardData({ initialData: INITIAL_DASHBOARD_DATA, onRemoteDataLoaded: handleRemoteDataLoaded });
   const { isRouteLoading, mode, navigate, routeLoaderMode } = useDashboardRouting();
+  useEffect(() => {
+    if (mode === "admin") installAdminUnsavedGuard();
+  }, [mode]);
+
   const selectedProject = dashboardData.projects.find((project) => project.id === selectedProjectId) ?? dashboardData.projects[0] ?? initialDashboardData.projects[0];
   const { baseDropdowns, filterDropdowns, filteredProjects, focusedProject, sanitizedSelections } = useDashboardFilters({ dashboardData, dateRange, filterSelections, selectedProject, selectedProjectId, setFilterSelections, setSelectedProjectId });
   const currentBugReportScreenshotContext = useMemo(() => {
@@ -184,6 +193,9 @@ export default function App() {
       return undefined;
     }
     function activatePathTab() {
+      if (mode === "admin" && window.location.pathname === "/admin") {
+        window.history.replaceState({}, "", adminTabRoutes["گزارش‌های باگ"]);
+      }
       const label = tabLabelFromPath(window.location.pathname);
       if (!label) return;
       [80, 420, 920].forEach((delay) => window.setTimeout(() => Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.trim() === label)?.click(), delay));

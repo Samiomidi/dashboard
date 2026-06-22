@@ -36,7 +36,7 @@ export function BudgetCard({ data }) {
 
       <SummaryRow icon={<TinyIcon Icon={CalculatorIcon} tone="violet" />} label={data.budgetEquivalent[0]} value={data.budgetEquivalent[1]} />
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-1.5 sm:grid-cols-2">
         <CostBox rows={data.definedCosts} title="بودجه تعریف شده" icons={definedCostIcons} />
         <CostBox rows={data.actualCosts} title="هزینه انجام شده" icons={actualCostIcons} />
       </div>
@@ -47,12 +47,19 @@ export function BudgetCard({ data }) {
 }
 
 function CostBox({ title, rows, icons }) {
+  function normalizedLabel(label: string) {
+    if (label.includes("نفرساعت")) return "طراحی و مهندسی";
+    return label.includes("متریال، تست و سایر هزینه")
+      ? "متریال، تست و سایر هزینه‌ها"
+      : label;
+  }
+
   return (
-    <div className="rounded-lg border border-slate-100 p-3 transition-colors dark:border-slate-800 dark:bg-[#0b1626]">
-      <h3 className="mb-3 text-xs font-black text-slate-900 dark:text-slate-100">{title}</h3>
-      <div className="space-y-2">
+    <div className="rounded-lg border border-slate-100 p-2 transition-colors dark:border-slate-800 dark:bg-[#0b1626]">
+      <h3 className="mb-2 text-xs font-black text-slate-900 dark:text-slate-100">{title}</h3>
+      <div className="space-y-1">
         {rows.map(([label, value], index) => (
-          <DataRow compact icon={<TinyIcon Icon={icons[index] ?? WalletIcon} tone={index === 2 ? "violet" : "blue"} />} key={label} label={label} value={value} />
+          <DataRow compact icon={<TinyIcon Icon={icons[index] ?? WalletIcon} tone={index === 2 ? "violet" : "blue"} />} key={label} label={normalizedLabel(label)} splitUnit unit={label.includes("نفرساعت") ? "نفرساعت" : ""} value={value} />
         ))}
       </div>
     </div>

@@ -47,6 +47,16 @@ const PERFORMANCE_FORMULAS: Record<string, string> = {
   "\u0628\u0631\u0646\u0627\u0645\u0647": "Planned = latest valid Planned value in S-Curve",
 };
 
+function formatReportingKpiValue(value: unknown, percent: unknown) {
+  const parsedValue = parseNumber(value);
+  let numericValue = Number.isFinite(parsedValue) ? parsedValue : parseNumber(percent);
+  if (Math.abs(numericValue) <= 2) numericValue *= 100;
+  const rounded = Math.abs(numericValue % 1) < 0.01
+    ? numericValue.toFixed(0)
+    : numericValue.toFixed(1);
+  return `${rounded}%`;
+}
+
 interface GeneralFormProps {
   clientOptions: string[];
   clientTypeMap: Record<string, string>;
@@ -122,8 +132,11 @@ export function ProjectGeneralForm({ clientOptions, clientTypeMap, contractFinan
 export function ProgressProjectForm({ calculatedDraft, draft, patchDraft, validation }: ProjectFormProps & { calculatedDraft: ProjectRecord; validation: ReportingValidationResult["progress"] }) {
   return (
     <div className="grid min-w-0 gap-5 overflow-x-hidden">
-      <div className="grid min-w-0 gap-3 md:grid-cols-3">
-        {calculatedDraft.dashboard.kpis.map((kpi) => <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]" key={kpi.title}><div className="flex min-w-0 items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400"><span className="min-w-0 truncate">{kpi.title}</span>{PERFORMANCE_FORMULAS[kpi.title] ? <FormulaTooltip formula={PERFORMANCE_FORMULAS[kpi.title]} source={LABELS.source} title={kpi.title} tone="emerald" /> : null}</div><div className="mt-1 text-lg font-black text-slate-900 dark:text-white">{kpi.value}</div><div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{LABELS.auto}</div></div>)}
+      <div className="min-w-0 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-400/25 dark:bg-emerald-500/5">
+        <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">شاخص‌های کلیدی عملکرد</h3>
+        <div className="grid min-w-0 gap-3 md:grid-cols-3">
+          {calculatedDraft.dashboard.kpis.map((kpi) => <div className="flex min-h-32 min-w-0 flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]" key={kpi.title}><div className="flex min-w-0 items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400"><span className="min-w-0 truncate">{kpi.title}</span>{PERFORMANCE_FORMULAS[kpi.title] ? <FormulaTooltip formula={PERFORMANCE_FORMULAS[kpi.title]} source={LABELS.source} title={kpi.title} tone="emerald" /> : null}</div><div className="text-xl font-black text-slate-900 dark:text-white" dir="ltr">{formatReportingKpiValue(kpi.value, kpi.percent)}</div><div className="text-[11px] font-bold leading-5 text-slate-500 dark:text-slate-400">{LABELS.auto}</div></div>)}
+        </div>
       </div>
       <div className="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700"><h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">{LABELS.lowerStats}</h3><div className="grid min-w-0 gap-3 md:grid-cols-2"><FormulaReadOnlyField label={LABELS.totalProgress} value={`${calculatedDraft.dashboard.progress.percent}${LABELS.percent}`} />{calculatedDraft.dashboard.progress.stats.map((item, index) => <FormulaReadOnlyField key={`${item.label}-${index}`} label={item.label} value={item.value} />)}</div></div>
       <SCurveEditor draft={draft} errors={validation.sCurveErrors} patchDraft={patchDraft} />

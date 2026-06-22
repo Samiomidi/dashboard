@@ -68,16 +68,10 @@ function sanitizeProject(project: ProjectRecord): ProjectRecord {
   };
 }
 
-const privateDashboardModules = import.meta.glob<{ default: DashboardData }>(
-  "./dashboard.private.json",
-  {
-  eager: true,
-  },
-);
-
-const dashboardData =
-  privateDashboardModules["./dashboard.private.json"]?.default ??
-  (publicDashboardData as unknown as DashboardData);
+// Keep the large private dataset out of the startup bundle. The data hook loads
+// it from `/api/dashboard-data` after first paint and falls back to this compact
+// public snapshot when the endpoint is unavailable.
+const dashboardData = publicDashboardData as unknown as DashboardData;
 
 const fallbackProject: ProjectRecord = {
   id: "PRJ-DEMO-001",

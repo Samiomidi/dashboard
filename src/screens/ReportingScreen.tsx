@@ -50,6 +50,7 @@ interface ReportingScreenProps {
 
 interface ConfirmState {
   confirmLabel: string;
+  dangerTone?: "default" | "soft";
   description: string;
   isDanger?: boolean;
   onConfirm: () => void;
@@ -237,6 +238,7 @@ export default function ReportingScreen({
 
     openConfirm({
       confirmLabel: "تغییر تب",
+      dangerTone: "soft",
       description:
         "در صورت تغییر تب، تغییرات ذخیره‌نشده این پروژه حذف می‌شود و تب جدید با آخرین اطلاعات ثبت‌شده نمایش داده می‌شود.",
       isDanger: true,
@@ -318,10 +320,11 @@ export default function ReportingScreen({
         isCollapsed={isSidebarCollapsed}
         onSelect={(key) => setActiveMenu(key)}
         onToggle={onSidebarToggle}
-        title="پنل گزارش‌دهی"
+        showBrandIcon={false}
+        showBrandTitle={false}
       />
       <main
-        className={`min-h-screen pb-28 transition-[margin] duration-300 md:pb-0 ${isSidebarCollapsed ? "md:mr-16" : "md:mr-56"}`}
+        className="min-h-screen pb-28 transition-[margin] duration-300 md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0"
       >
         <Header isDark={isDark} onToggleTheme={onToggleTheme} />
         <section className="grid w-full gap-4 p-3 sm:p-4 lg:p-6">
@@ -337,11 +340,22 @@ export default function ReportingScreen({
                     </h1>
                   </div>
                   <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row xl:w-auto">
-                    <ProjectSelect
-                      onChange={handleProjectChange}
-                      projects={data.projects}
-                      value={draft.id}
-                    />
+                    <ReportableSection
+                      area="reporting"
+                      buttonPlacement="inline"
+                      className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center"
+                      onOpenBugReport={onOpenBugReport}
+                      projectId={draft.id}
+                      projectName={draft.name}
+                      sectionId="reporting-toolbar"
+                      sectionTitle={`پنل گزارش‌دهی - ${tabNames[projectTab]}`}
+                    >
+                      <ProjectSelect
+                        onChange={handleProjectChange}
+                        projects={data.projects}
+                        value={draft.id}
+                      />
+                    </ReportableSection>
                     <button
                       className="h-10 shrink-0 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800"
                       onClick={handleBackHome}
@@ -413,6 +427,7 @@ export default function ReportingScreen({
                 {projectTab === "general" && (
                   <ReportableSection
                     area="reporting"
+                    hideReportButton
                     onOpenBugReport={onOpenBugReport}
                     projectId={draft.id}
                     projectName={draft.name}
@@ -459,6 +474,7 @@ export default function ReportingScreen({
                 {projectTab === "progress" && (
                   <ReportableSection
                     area="reporting"
+                    hideReportButton
                     onOpenBugReport={onOpenBugReport}
                     projectId={draft.id}
                     projectName={draft.name}
@@ -477,6 +493,7 @@ export default function ReportingScreen({
                 {projectTab === "financial" && (
                   <ReportableSection
                     area="reporting"
+                    hideReportButton
                     onOpenBugReport={onOpenBugReport}
                     projectId={draft.id}
                     projectName={draft.name}
@@ -552,6 +569,7 @@ export default function ReportingScreen({
         cancelLabel="انصراف"
         confirmLabel={confirmState?.confirmLabel ?? ""}
         description={confirmState?.description}
+        dangerTone={confirmState?.dangerTone}
         isDanger={confirmState?.isDanger}
         isOpen={Boolean(confirmState)}
         onCancel={() => setConfirmState(null)}

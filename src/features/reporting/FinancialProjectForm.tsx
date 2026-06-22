@@ -21,13 +21,13 @@ function formatNumericText(value: string) {
 
 function ComputedFinancialMetric({ formula, source, title, value }: { formula: string; source: string; title: string; value: number }) {
   return (
-    <div className="relative min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]">
-      <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
+    <div className="relative flex min-h-32 min-w-0 flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]">
+      <div className="flex min-w-0 items-center justify-between gap-2">
         <span className="min-w-0 truncate text-xs font-bold text-slate-500 dark:text-slate-400">{title}</span>
         <FormulaTooltip formula={formula} source={source} title={title} tone="emerald" />
       </div>
-      <div className="text-sm font-black text-slate-900 dark:text-slate-100">{Math.round(value)}٪</div>
-      <div className="mt-1 text-[11px] font-bold leading-5 text-slate-500 dark:text-slate-400">محاسباتی و فقط‌خواندنی</div>
+      <div className="text-xl font-black text-slate-900 dark:text-slate-100" dir="ltr">{Math.round(value)}%</div>
+      <div className="text-[11px] font-bold leading-5 text-slate-500 dark:text-slate-400">محاسباتی و فقط‌خواندنی</div>
     </div>
   );
 }
@@ -70,10 +70,10 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
     <div className="grid gap-5">
       <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-400/25 dark:bg-emerald-500/5" data-report-title data-reportable-card="true">
         <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">شاخص‌های مالی محاسباتی</h3>
-        <FormGrid>
+        <div className="grid min-w-0 gap-3 md:grid-cols-2">
           <ComputedFinancialMetric formula={COST_TO_BUDGET_FORMULA} source={COST_TO_BUDGET_SOURCE} title={COST_TO_BUDGET_TITLE} value={costToBudgetValue} />
           <ComputedFinancialMetric formula={FINANCIAL_REALIZATION_FORMULA} source={FINANCIAL_REALIZATION_SOURCE} title={FINANCIAL_KPI_TITLE} value={financialRealizationValue} />
-        </FormGrid>
+        </div>
       </div>
       <NumericPairEditor getError={(index) => validation.pairErrors[`budgetRows.${index}`]} getLabel={(label, index) => (index === 1 ? budgetCurrencyLabel : label)} getUnit={(label, index) => { if (index === 0) return "ریال"; if (index === 1) return currencyType; if (index === 2) return "ریال"; return ""; }} onChange={(rows) => patchDraft((next) => { next.dashboard.budgetRows = rows; })} rows={draft.dashboard.budgetRows} title="اطلاعات بودجه" />
       <NumericPairEditor getError={(index) => validation.pairErrors[`definedCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.definedCosts = rows; })} rows={draft.dashboard.definedCosts} title="بودجه تعریف شده" />

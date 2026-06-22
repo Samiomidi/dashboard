@@ -55,15 +55,15 @@ function MetricRow({ accent, index, label, value, color, bg }) {
   const Icon = icon.Icon;
 
   return (
-    <div className="flex items-center justify-between gap-3 py-3">
-      <div className="flex min-w-0 items-center gap-2">
+    <div className="flex items-start justify-between gap-3 py-3">
+      <div className="flex min-w-0 items-start gap-2">
         <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${icon.bg} ${icon.color} ${icon.darkBg} ${icon.darkColor}`}>
           <Icon className="h-3 w-3" />
         </div>
-        <span className="min-w-0 text-xs leading-5 text-slate-700 sm:truncate dark:text-slate-300">{label}</span>
+        <span className="min-w-0 pt-px text-xs leading-5 text-slate-700 sm:truncate dark:text-slate-300">{label}</span>
       </div>
       <div className="shrink-0 text-left">
-        <div className="whitespace-nowrap text-xs font-extrabold text-slate-800 sm:text-sm dark:text-slate-100">{main}</div>
+        <div className="whitespace-nowrap text-xs font-extrabold leading-5 text-slate-800 sm:text-sm dark:text-slate-100">{main}</div>
         {unit && <div className="text-[10px] text-slate-400 dark:text-slate-500">{unit}</div>}
       </div>
     </div>

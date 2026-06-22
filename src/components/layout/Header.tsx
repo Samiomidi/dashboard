@@ -26,6 +26,12 @@ function focusReturnedBugReport(attempt = 0) {
 
 export function Header({ isDark, onToggleTheme }: HeaderProps) {
   const [canReturnToBugReport, setCanReturnToBugReport] = useState(() => sessionStorage.getItem("bugReportReturnActive") === "1");
+  const pathname = window.location.pathname;
+  const pageTitle = pathname.startsWith("/admin")
+    ? "پنل ادمین"
+    : pathname.startsWith("/reporting")
+      ? "پنل گزارش‌دهی"
+      : "داشبورد مدیریتی";
 
   useEffect(() => {
     function handleReturnState(event: Event) {
@@ -40,7 +46,7 @@ export function Header({ isDark, onToggleTheme }: HeaderProps) {
       <div className="flex min-w-0 items-center gap-2">
         <GridIcon className="h-5 w-5 text-slate-700 dark:text-emerald-300" />
         <h1 className="truncate text-base font-extrabold text-slate-800 sm:text-xl dark:text-slate-100">
-          پنل مدیریتی
+          {pageTitle}
         </h1>
       </div>
       <div className="flex items-center gap-2 text-slate-700 sm:gap-4 dark:text-slate-200">

@@ -22,6 +22,7 @@ const INSTALL_FLAG = "__dashboardAdminUnsavedGuardInstalled";
 const RESTORE_MESSAGE = "نسخه ذخیره‌نشده قبلی بازیابی شد. پس از بررسی، تغییرات را ثبت نهایی کنید.";
 
 let isRestoringAdminDraft = false;
+let hasPendingAdminChanges = false;
 
 const adminTabRoutes: Record<string, string> = {
   "گزارش‌های باگ": "/admin/bug-reports",
@@ -69,7 +70,7 @@ function saveTabButton() {
 
 function isAdminDirty() {
   const button = saveTabButton();
-  return Boolean(button && !button.disabled);
+  return hasPendingAdminChanges || Boolean(button && !button.disabled);
 }
 
 function activeAdminTabLabel() {
@@ -133,6 +134,7 @@ function writeStoredAdminDraft() {
 }
 
 function clearStoredAdminDraft() {
+  hasPendingAdminChanges = false;
   window.localStorage.removeItem(ADMIN_DRAFT_KEY);
   document.getElementById("admin-unsaved-draft-badge")?.remove();
 }
@@ -277,7 +279,7 @@ function showConfirm(targetText: string, onConfirm: () => void) {
       <div class="shrink-0 border-t border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button class="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-600 transition hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100" type="button" data-admin-guard-cancel>انصراف</button>
-          <button class="h-11 rounded-xl bg-rose-600 px-4 text-sm font-black text-white transition hover:bg-rose-700 dark:bg-rose-500 dark:text-rose-950 dark:hover:bg-rose-400" type="button" data-admin-guard-confirm>${copy.confirmLabel}</button>
+          <button class="h-11 rounded-xl bg-rose-500 px-4 text-sm font-black text-white transition hover:bg-rose-600 dark:bg-rose-500 dark:text-white dark:hover:bg-rose-400" type="button" data-admin-guard-confirm>${copy.confirmLabel}</button>
         </div>
       </div>
     </div>`;
@@ -326,6 +328,7 @@ export function installAdminUnsavedGuard() {
 
   function markDirtySoon() {
     if (!isAdminPath() || isRestoringAdminDraft) return;
+    hasPendingAdminChanges = true;
     refreshDraftBadgeSoon();
   }
 
@@ -342,33 +345,18 @@ export function installAdminUnsavedGuard() {
 
       if (isRestoringAdminDraft) return;
 
-      if (navigationLabels.has(text) && isAdminDirty()) {
-        event.preventDefault();
-        event.stopPropagation();
-        event.stopImmediatePropagation();
-        showConfirm(text, () => window.setTimeout(() => button.click(), 40));
-        return;
-      }
-
       if (shouldClearAfterClick(text)) {
+        hasPendingAdminChanges = false;
         window.setTimeout(clearStoredAdminDraft, 700);
         return;
       }
 
-      if (shouldMarkDirty(text) || text) {
+      if (shouldMarkDirty(text)) {
         markDirtySoon();
       }
     },
     true,
   );
-
-  const observer = new MutationObserver(() => {
-    if (!isAdminPath() || isRestoringAdminDraft) return;
-    if (isAdminDirty()) renderDraftBadge();
-    else clearStoredAdminDraft();
-  });
-
-  observer.observe(document.body, { attributes: true, childList: true, subtree: true });
 
   window.addEventListener("beforeunload", () => {
     if (!isAdminPath() || !isAdminDirty()) return;

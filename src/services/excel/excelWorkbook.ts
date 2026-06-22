@@ -18,6 +18,7 @@ export function cellValue(value: ExcelJS.CellValue) {
 }
 
 export async function createWorkbook() {
+  await import("../exceljsDefinedNamesPatch");
   const mod = await import("exceljs");
   const runtime = (mod.default ?? mod) as typeof import("exceljs");
   return new runtime.Workbook();

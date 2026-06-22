@@ -19,6 +19,60 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-color: #9ca3af #f1f5f9;
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: #f1f5f9;
+}
+
+*::-webkit-scrollbar-thumb {
+  min-height: 44px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #9ca3af;
+  background-clip: content-box;
+  transition: background 180ms ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #6b7280;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+:where(.dark, .dark *) {
+  scrollbar-color: #1e3a5f #07111f;
+}
+
+:where(.dark, .dark *)::-webkit-scrollbar-track {
+  background: #07111f;
+}
+
+:where(.dark, .dark *)::-webkit-scrollbar-thumb {
+  background: #1e3a5f;
+  background-clip: content-box;
+}
+
+:where(.dark, .dark *)::-webkit-scrollbar-thumb:hover {
+  background: #294f7d;
+  background-clip: content-box;
 }
 
 html,

@@ -5,6 +5,7 @@ interface ConfirmModalProps {
   cancelLabel?: string;
   confirmLabel: string;
   description?: ReactNode;
+  dangerTone?: "default" | "soft";
   isDanger?: boolean;
   isOpen: boolean;
   onCancel: () => void;
@@ -16,6 +17,7 @@ export function ConfirmModal({
   cancelLabel = "انصراف",
   confirmLabel,
   description,
+  dangerTone = "default",
   isDanger = false,
   isOpen,
   onCancel,
@@ -99,7 +101,7 @@ export function ConfirmModal({
               <button
                 className={`h-11 rounded-xl px-4 text-sm font-black transition ${
                   isDanger
-                    ? "bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500 dark:text-rose-950 dark:hover:bg-rose-400"
+                    ? "bg-rose-500 text-white hover:bg-rose-600 dark:bg-rose-500 dark:text-white dark:hover:bg-rose-400"
                     : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
                 }`}
                 onClick={onConfirm}

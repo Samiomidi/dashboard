@@ -11,7 +11,7 @@ const routes: Record<string, AppMode> = {
 };
 
 const paths: Record<AppMode, string> = {
-  admin: "/admin",
+  admin: "/admin/bug-reports",
   dashboard: "/dashboard",
   home: "/home",
   reporting: "/reporting",
@@ -33,7 +33,7 @@ export function useDashboardRouting() {
     window.setTimeout(() => {
       setMode(nextMode);
       setIsRouteLoading(false);
-    }, 850);
+    }, 150);
   }
 
   useEffect(() => {
