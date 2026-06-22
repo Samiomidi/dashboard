@@ -1,14 +1,20 @@
-type StoredAdminField = {
+type StoredAdminInput = {
   checked?: boolean;
   tagName: string;
   type?: string;
   value: string;
 };
 
+type StoredAdminSelect = {
+  label: string;
+  value: string;
+};
+
 type StoredAdminDraft = {
-  fields: StoredAdminField[];
+  inputs: StoredAdminInput[];
   path: string;
   savedAt: string;
+  selects: StoredAdminSelect[];
 };
 
 const ADMIN_DRAFT_KEY = "dashboard-admin-unsaved-draft-v1";
@@ -27,7 +33,8 @@ const adminTabRoutes: Record<string, string> = {
   "پروژه‌ها و تخصیص‌ها": "/admin/projects",
 };
 
-const navigationLabels = new Set([...Object.keys(adminTabRoutes), "بازگشت به خانه"]);
+const adminTabLabels = Object.keys(adminTabRoutes);
+const navigationLabels = new Set([...adminTabLabels, "بازگشت به خانه"]);
 const safeSaveLabels = ["ذخیره این تب", "ثبت نهایی"];
 const dirtyActionLabels = ["افزودن", "حذف", "ورود اکسل", "ورود اطلاعات", "تأیید و ثبت", "در نظر نگرفتن"];
 
@@ -40,8 +47,53 @@ function isVisible(element: Element) {
   return rect.width > 0 || rect.height > 0 || element.getClientRects().length > 0;
 }
 
-function adminFields() {
+function cleanText(value: string | null | undefined) {
+  return String(value ?? "").replace("⌄", "").trim();
+}
+
+function buttonText(button: HTMLButtonElement | null | undefined) {
+  return cleanText(button?.textContent);
+}
+
+function findButtonByText(text: string) {
+  return Array.from(document.getElementsByTagName("button")).find((button) => buttonText(button) === text);
+}
+
+function findButtonContainingText(text: string) {
+  return Array.from(document.getElementsByTagName("button")).find((button) => buttonText(button).includes(text));
+}
+
+function saveTabButton() {
+  return Array.from(document.getElementsByTagName("button")).find((button) => buttonText(button) === "ذخیره این تب");
+}
+
+function isAdminDirty() {
+  const button = saveTabButton();
+  return Boolean(button && !button.disabled);
+}
+
+function activeAdminTabLabel() {
+  const pathLabel = Object.entries(adminTabRoutes).find(([, path]) => path === window.location.pathname)?.[0];
+  if (pathLabel) return pathLabel;
+  return adminTabLabels.find((label) => {
+    const button = findButtonByText(label);
+    return Boolean(button?.className && String(button.className).includes("bg-emerald"));
+  }) ?? "بخش فعلی";
+}
+
+function adminInputs() {
   return Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("main input:not([type='file']), main textarea, main select")).filter(isVisible);
+}
+
+function adminCustomSelects() {
+  return Array.from(document.querySelectorAll<HTMLButtonElement>("main button[type='button']"))
+    .map((button) => {
+      const value = cleanText(button.querySelector("span")?.textContent ?? button.textContent);
+      const container = button.closest("div");
+      const label = cleanText(container?.querySelector(":scope > span")?.textContent);
+      return { button, label, value };
+    })
+    .filter((item) => item.label && item.value && item.value !== "انتخاب کنید" && !navigationLabels.has(item.value) && item.value !== "ذخیره این تب" && item.value !== "خروجی اکسل همین بخش" && item.value !== "ورود اکسل همین بخش");
 }
 
 function readStoredAdminDraft(): StoredAdminDraft | null {
@@ -49,7 +101,7 @@ function readStoredAdminDraft(): StoredAdminDraft | null {
     const stored = window.localStorage.getItem(ADMIN_DRAFT_KEY);
     if (!stored) return null;
     const parsed = JSON.parse(stored) as StoredAdminDraft;
-    if (!parsed?.fields?.length) return null;
+    if (!parsed?.path || (!parsed.inputs?.length && !parsed.selects?.length)) return null;
     return parsed;
   } catch {
     return null;
@@ -58,17 +110,24 @@ function readStoredAdminDraft(): StoredAdminDraft | null {
 
 function writeStoredAdminDraft() {
   if (!isAdminPath() || isRestoringAdminDraft) return;
-  const fields = adminFields().map((field) => ({
+
+  if (!isAdminDirty()) {
+    clearStoredAdminDraft();
+    return;
+  }
+
+  const inputs = adminInputs().map((field) => ({
     checked: field instanceof HTMLInputElement ? field.checked : undefined,
     tagName: field.tagName,
     type: field instanceof HTMLInputElement ? field.type : undefined,
     value: field.value,
   }));
 
-  if (!fields.length) return;
+  const selects = adminCustomSelects().map(({ label, value }) => ({ label, value }));
+
   window.localStorage.setItem(
     ADMIN_DRAFT_KEY,
-    JSON.stringify({ fields, path: window.location.pathname, savedAt: new Date().toISOString() }),
+    JSON.stringify({ inputs, path: window.location.pathname, savedAt: new Date().toISOString(), selects }),
   );
   renderDraftBadge();
 }
@@ -93,22 +152,25 @@ function dispatchFieldEvents(element: HTMLInputElement | HTMLTextAreaElement | H
   element.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
-function findButtonByText(text: string) {
-  return Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.trim() === text);
-}
-
-function findButtonContainingText(text: string) {
-  return Array.from(document.getElementsByTagName("button")).find((button) => button.textContent?.includes(text));
-}
-
-function ensureEnoughFields(targetCount: number) {
+function ensureEnoughInputs(targetCount: number) {
   let tries = 0;
-  while (adminFields().length < targetCount && tries < 8) {
+  while (adminInputs().length < targetCount && tries < 8) {
     const addButton = findButtonContainingText("افزودن");
     if (!addButton) break;
     addButton.click();
     tries += 1;
   }
+}
+
+function chooseCustomSelectValue(savedSelect: StoredAdminSelect) {
+  const select = adminCustomSelects().find((item) => item.label === savedSelect.label);
+  if (!select || buttonText(select.button) === savedSelect.value) return;
+
+  select.button.click();
+  window.setTimeout(() => {
+    const optionButton = Array.from(document.getElementsByTagName("button")).find((button) => buttonText(button) === savedSelect.value);
+    optionButton?.click();
+  }, 80);
 }
 
 function restoreStoredAdminDraft() {
@@ -130,17 +192,18 @@ function restoreStoredAdminDraft() {
 
   [750, 1300, 2100].forEach((delay) => {
     window.setTimeout(() => {
-      ensureEnoughFields(draft.fields.length);
-      const fields = adminFields();
-      draft.fields.forEach((savedField, index) => {
-        const field = fields[index];
+      ensureEnoughInputs(draft.inputs?.length ?? 0);
+      const inputs = adminInputs();
+      draft.inputs?.forEach((savedInput, index) => {
+        const field = inputs[index];
         if (!field) return;
-        if (field instanceof HTMLInputElement && savedField.type === "checkbox") {
-          field.checked = Boolean(savedField.checked);
+        if (field instanceof HTMLInputElement && savedInput.type === "checkbox") {
+          field.checked = Boolean(savedInput.checked);
         }
-        setNativeValue(field, savedField.value);
+        setNativeValue(field, savedInput.value);
         dispatchFieldEvents(field);
       });
+      draft.selects?.forEach(chooseCustomSelectValue);
       renderDraftBadge(RESTORE_MESSAGE);
     }, delay);
   });
@@ -148,176 +211,76 @@ function restoreStoredAdminDraft() {
   window.setTimeout(() => {
     isRestoringAdminDraft = false;
     renderDraftBadge(RESTORE_MESSAGE);
-  }, 2600);
+  }, 2700);
 }
 
 function renderDraftBadge(message = "تغییرات ذخیره‌نشده پنل ادمین موقتاً روی همین دستگاه نگهداری شده است.") {
-  if (!isAdminPath()) return;
+  if (!isAdminPath() || !isAdminDirty()) {
+    document.getElementById("admin-unsaved-draft-badge")?.remove();
+    return;
+  }
+
   let badge = document.getElementById("admin-unsaved-draft-badge");
   if (!badge) {
     badge = document.createElement("div");
     badge.id = "admin-unsaved-draft-badge";
     badge.dir = "rtl";
-    badge.style.position = "fixed";
-    badge.style.left = "16px";
-    badge.style.bottom = "16px";
-    badge.style.zIndex = "390";
-    badge.style.maxWidth = "420px";
-    badge.style.border = "1px solid rgba(16, 185, 129, 0.35)";
-    badge.style.borderRadius = "16px";
-    badge.style.background = "rgba(236, 253, 245, 0.98)";
-    badge.style.color = "#047857";
-    badge.style.padding = "12px 14px";
-    badge.style.fontSize = "12px";
-    badge.style.fontWeight = "800";
-    badge.style.lineHeight = "1.9";
-    badge.style.boxShadow = "0 16px 40px rgba(15, 23, 42, 0.18)";
+    badge.className = "fixed left-4 bottom-4 z-[390] max-w-md rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold leading-7 text-emerald-700 shadow-xl shadow-slate-900/15 dark:bg-emerald-500/10 dark:text-emerald-300";
     document.body.appendChild(badge);
   }
   badge.textContent = message;
 }
 
-function showConfirm(onConfirm: () => void) {
+function confirmCopy(targetText: string) {
+  const currentTab = activeAdminTabLabel();
+  if (targetText === "بازگشت به خانه") {
+    return {
+      confirmLabel: "خروج از صفحه",
+      description: "در صورت خروج از این صفحه، تغییرات ذخیره‌نشده پنل ادمین حذف می‌شود و صفحه اصلی نمایش داده می‌شود.",
+      title: "آیا از خروج از صفحه اطمینان دارید؟",
+    };
+  }
+
+  return {
+    confirmLabel: "تغییر تب",
+    description: `در صورت تغییر تب، تغییرات ذخیره‌نشده بخش «${currentTab}» حذف می‌شود و تب «${targetText}» با آخرین اطلاعات ثبت‌شده نمایش داده می‌شود.`,
+    title: "آیا از تغییر تب اطمینان دارید؟",
+  };
+}
+
+function showConfirm(targetText: string, onConfirm: () => void) {
   if (isRestoringAdminDraft) return;
-  const previousOverlay = document.getElementById("admin-unsaved-guard-modal");
-  previousOverlay?.remove();
+  document.getElementById("admin-unsaved-guard-modal")?.remove();
+  const copy = confirmCopy(targetText);
 
   const overlay = document.createElement("div");
   overlay.id = "admin-unsaved-guard-modal";
   overlay.dir = "rtl";
-  overlay.style.position = "fixed";
-  overlay.style.inset = "0";
-  overlay.style.zIndex = "400";
-  overlay.style.display = "flex";
-  overlay.style.alignItems = window.matchMedia("(min-width: 640px)").matches ? "center" : "flex-end";
-  overlay.style.justifyContent = "center";
-  overlay.style.overflowY = "auto";
-  overlay.style.background = "rgba(2, 6, 23, 0.6)";
-  overlay.style.backdropFilter = "blur(4px)";
-  overlay.style.padding = window.matchMedia("(min-width: 640px)").matches ? "24px" : "12px 8px max(12px, env(safe-area-inset-bottom))";
-
-  const backdropButton = document.createElement("button");
-  backdropButton.type = "button";
-  backdropButton.setAttribute("aria-label", "بستن پنجره تایید");
-  backdropButton.style.position = "fixed";
-  backdropButton.style.inset = "0";
-  backdropButton.style.cursor = "default";
-  backdropButton.style.border = "0";
-  backdropButton.style.background = "transparent";
-
-  const card = document.createElement("div");
-  card.style.position = "relative";
-  card.style.display = "flex";
-  card.style.maxHeight = "calc(100dvh - 1.5rem)";
-  card.style.width = "100%";
-  card.style.maxWidth = "32rem";
-  card.style.flexDirection = "column";
-  card.style.overflow = "hidden";
-  card.style.borderRadius = "16px";
-  card.style.border = "1px solid #e2e8f0";
-  card.style.background = "#ffffff";
-  card.style.boxShadow = "0 25px 50px -12px rgba(15, 23, 42, 0.25)";
-  card.style.fontFamily = "Tahoma, Arial, sans-serif";
-
-  const header = document.createElement("div");
-  header.style.display = "flex";
-  header.style.flexShrink = "0";
-  header.style.alignItems = "flex-start";
-  header.style.justifyContent = "space-between";
-  header.style.gap = "12px";
-  header.style.borderBottom = "1px solid #f1f5f9";
-  header.style.padding = "16px 20px";
-
-  const headerStart = document.createElement("div");
-  headerStart.style.display = "flex";
-  headerStart.style.minWidth = "0";
-  headerStart.style.alignItems = "flex-start";
-  headerStart.style.gap = "12px";
-
-  const iconBox = document.createElement("div");
-  iconBox.style.display = "flex";
-  iconBox.style.height = "40px";
-  iconBox.style.width = "40px";
-  iconBox.style.flexShrink = "0";
-  iconBox.style.alignItems = "center";
-  iconBox.style.justifyContent = "center";
-  iconBox.style.borderRadius = "12px";
-  iconBox.style.background = "#fff1f2";
-  iconBox.style.color = "#e11d48";
-  iconBox.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>`;
-
-  const titleWrap = document.createElement("div");
-  titleWrap.style.minWidth = "0";
-
-  const title = document.createElement("h3");
-  title.textContent = "تغییرات ذخیره‌نشده دارید";
-  title.style.margin = "0";
-  title.style.color = "#0f172a";
-  title.style.fontSize = "16px";
-  title.style.fontWeight = "900";
-
-  const closeButton = document.createElement("button");
-  closeButton.type = "button";
-  closeButton.setAttribute("aria-label", "بستن");
-  closeButton.style.display = "flex";
-  closeButton.style.height = "40px";
-  closeButton.style.width = "40px";
-  closeButton.style.flexShrink = "0";
-  closeButton.style.alignItems = "center";
-  closeButton.style.justifyContent = "center";
-  closeButton.style.border = "0";
-  closeButton.style.borderRadius = "8px";
-  closeButton.style.background = "transparent";
-  closeButton.style.color = "#94a3b8";
-  closeButton.style.cursor = "pointer";
-  closeButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>`;
-
-  const body = document.createElement("div");
-  body.style.minHeight = "0";
-  body.style.flex = "1";
-  body.style.overflowY = "auto";
-  body.style.padding = "16px 20px";
-  body.style.color = "#475569";
-  body.style.fontSize = "14px";
-  body.style.lineHeight = "1.9";
-  body.textContent = "در پنل ادمین اطلاعاتی تغییر کرده که هنوز ذخیره نشده است. در صورت ادامه، تغییرات ذخیره‌نشده این بخش کنار گذاشته می‌شود.";
-
-  const footer = document.createElement("div");
-  footer.style.flexShrink = "0";
-  footer.style.borderTop = "1px solid #f1f5f9";
-  footer.style.padding = "16px 20px";
-
-  const actions = document.createElement("div");
-  actions.style.display = "flex";
-  actions.style.flexDirection = window.matchMedia("(min-width: 640px)").matches ? "row" : "column-reverse";
-  actions.style.gap = "8px";
-  actions.style.justifyContent = "flex-end";
-
-  const cancelButton = document.createElement("button");
-  cancelButton.type = "button";
-  cancelButton.textContent = "انصراف";
-  cancelButton.style.height = "44px";
-  cancelButton.style.borderRadius = "12px";
-  cancelButton.style.border = "1px solid #e2e8f0";
-  cancelButton.style.background = "#ffffff";
-  cancelButton.style.color = "#475569";
-  cancelButton.style.padding = "0 16px";
-  cancelButton.style.fontSize = "14px";
-  cancelButton.style.fontWeight = "900";
-  cancelButton.style.cursor = "pointer";
-
-  const confirmButton = document.createElement("button");
-  confirmButton.type = "button";
-  confirmButton.textContent = "خروج بدون ذخیره";
-  confirmButton.style.height = "44px";
-  confirmButton.style.borderRadius = "12px";
-  confirmButton.style.border = "0";
-  confirmButton.style.background = "#dc2626";
-  confirmButton.style.color = "#ffffff";
-  confirmButton.style.padding = "0 16px";
-  confirmButton.style.fontSize = "14px";
-  confirmButton.style.fontWeight = "900";
-  confirmButton.style.cursor = "pointer";
+  overlay.className = "fixed inset-0 z-[400] flex items-end justify-center overflow-y-auto bg-slate-950/60 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-6";
+  overlay.innerHTML = `
+    <button aria-label="بستن پنجره تایید" class="fixed inset-0 cursor-default" type="button" data-admin-guard-cancel></button>
+    <div class="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/25 dark:border-slate-700 dark:bg-[#0b1626] dark:shadow-black/50">
+      <div class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
+        <div class="flex min-w-0 items-start gap-3">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300">
+            <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-base font-black text-slate-900 dark:text-white">${copy.title}</h3>
+          </div>
+        </div>
+        <button aria-label="بستن" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200" type="button" data-admin-guard-cancel>
+          <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-sm leading-7 text-slate-600 sm:px-5 dark:text-slate-300">${copy.description}</div>
+      <div class="shrink-0 border-t border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button class="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-600 transition hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100" type="button" data-admin-guard-cancel>انصراف</button>
+          <button class="h-11 rounded-xl bg-rose-600 px-4 text-sm font-black text-white transition hover:bg-rose-700 dark:bg-rose-500 dark:text-rose-950 dark:hover:bg-rose-400" type="button" data-admin-guard-confirm>${copy.confirmLabel}</button>
+        </div>
+      </div>
+    </div>`;
 
   function close() {
     overlay.remove();
@@ -328,29 +291,13 @@ function showConfirm(onConfirm: () => void) {
     if (event.key === "Escape") close();
   }
 
-  backdropButton.addEventListener("click", close);
-  closeButton.addEventListener("click", close);
-  cancelButton.addEventListener("click", close);
-  confirmButton.addEventListener("click", () => {
+  overlay.querySelectorAll("[data-admin-guard-cancel]").forEach((button) => button.addEventListener("click", close));
+  overlay.querySelector("[data-admin-guard-confirm]")?.addEventListener("click", () => {
     clearStoredAdminDraft();
     close();
     onConfirm();
   });
   document.addEventListener("keydown", handleKeyDown);
-
-  titleWrap.appendChild(title);
-  headerStart.appendChild(iconBox);
-  headerStart.appendChild(titleWrap);
-  header.appendChild(headerStart);
-  header.appendChild(closeButton);
-  actions.appendChild(cancelButton);
-  actions.appendChild(confirmButton);
-  footer.appendChild(actions);
-  card.appendChild(header);
-  card.appendChild(body);
-  card.appendChild(footer);
-  overlay.appendChild(backdropButton);
-  overlay.appendChild(card);
   document.body.appendChild(overlay);
 }
 
@@ -362,14 +309,24 @@ function shouldClearAfterClick(buttonText: string) {
   return safeSaveLabels.some((label) => buttonText.includes(label));
 }
 
+function refreshDraftBadgeSoon() {
+  window.setTimeout(() => {
+    if (isAdminDirty()) {
+      writeStoredAdminDraft();
+    } else {
+      clearStoredAdminDraft();
+    }
+  }, 160);
+}
+
 export function installAdminUnsavedGuard() {
-  const globalWindow = window as typeof window & { [INSTALL_FLAG]?: boolean };
+  const globalWindow = window as typeof window & { [key: string]: boolean | undefined };
   if (globalWindow[INSTALL_FLAG]) return;
   globalWindow[INSTALL_FLAG] = true;
 
   function markDirtySoon() {
     if (!isAdminPath() || isRestoringAdminDraft) return;
-    window.setTimeout(writeStoredAdminDraft, 80);
+    refreshDraftBadgeSoon();
   }
 
   document.addEventListener("input", markDirtySoon, true);
@@ -381,17 +338,15 @@ export function installAdminUnsavedGuard() {
       if (!isAdminPath()) return;
       const button = (event.target as HTMLElement).closest("button");
       if (!button) return;
-      const text = button.textContent?.trim() ?? "";
+      const text = buttonText(button);
 
-      if (isRestoringAdminDraft) {
-        return;
-      }
+      if (isRestoringAdminDraft) return;
 
-      if (navigationLabels.has(text) && hasStoredAdminDraft()) {
+      if (navigationLabels.has(text) && isAdminDirty()) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
-        showConfirm(() => window.setTimeout(() => button.click(), 40));
+        showConfirm(text, () => window.setTimeout(() => button.click(), 40));
         return;
       }
 
@@ -400,18 +355,24 @@ export function installAdminUnsavedGuard() {
         return;
       }
 
-      if (shouldMarkDirty(text)) {
+      if (shouldMarkDirty(text) || text) {
         markDirtySoon();
       }
     },
     true,
   );
 
-  window.addEventListener("beforeunload", (event) => {
-    if (!isAdminPath() || !hasStoredAdminDraft()) return;
+  const observer = new MutationObserver(() => {
+    if (!isAdminPath() || isRestoringAdminDraft) return;
+    if (isAdminDirty()) renderDraftBadge();
+    else clearStoredAdminDraft();
+  });
+
+  observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+
+  window.addEventListener("beforeunload", () => {
+    if (!isAdminPath() || !isAdminDirty()) return;
     writeStoredAdminDraft();
-    event.preventDefault();
-    event.returnValue = "";
   });
 
   window.addEventListener("popstate", () => {
