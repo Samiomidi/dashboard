@@ -40,6 +40,13 @@ export type BugReportScreenshotContext = Pick<
   | "sectionTitle"
 >;
 
+const REPORTING_ROUTE_SECTIONS: Array<{ path: string; sectionId: string; sectionTitle: string }> = [
+  { path: "/reporting/financial", sectionId: "reporting-financial", sectionTitle: "شاخص‌های مالی" },
+  { path: "/reporting/progress", sectionId: "reporting-progress", sectionTitle: "اطلاعات پیشرفتی پروژه" },
+  { path: "/reporting/general", sectionId: "reporting-general", sectionTitle: "اطلاعات کلی پروژه" },
+  { path: "/reporting", sectionId: "reporting-general", sectionTitle: "اطلاعات کلی پروژه" },
+];
+
 export async function fileToDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -81,14 +88,42 @@ function getDraftScreenshotContext(draft: PendingBugReportDraft): BugReportScree
 
 function currentRouteArea(): BugReportItem["area"] | undefined {
   if (typeof window === "undefined") return undefined;
-  if (window.location.pathname === "/reporting") return "reporting";
-  if (window.location.pathname === "/admin") return "admin";
-  if (window.location.pathname === "/dashboard") return "dashboard";
+  if (window.location.pathname.startsWith("/reporting")) return "reporting";
+  if (window.location.pathname.startsWith("/admin")) return "admin";
+  if (window.location.pathname.startsWith("/dashboard")) return "dashboard";
   return undefined;
 }
 
-function readReportingProjectContext() {
+function readReportingRouteSection() {
+  if (typeof window === "undefined") return {};
+  const routeSection = REPORTING_ROUTE_SECTIONS.find((item) => window.location.pathname.startsWith(item.path));
+  if (routeSection) {
+    return {
+      sectionId: routeSection.sectionId,
+      sectionTitle: routeSection.sectionTitle,
+    };
+  }
+  return {};
+}
+
+function readVisibleReportSection() {
   if (typeof document === "undefined") return {};
+  const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-report-area="reporting"][data-report-section-id]'));
+  const visible = sections.find((section) => {
+    const rect = section.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  });
+  if (!visible?.dataset.reportSectionId) return {};
+
+  const heading = visible.querySelector<HTMLElement>("h1,h2,h3,[data-card-title]");
+  return {
+    sectionId: visible.dataset.reportSectionId,
+    sectionTitle: heading?.textContent?.replace(/\s+/g, " ").trim(),
+  };
+}
+
+function readReportingProjectContext() {
+  if (typeof document === "undefined") return { ...readReportingRouteSection() };
   const buttons = Array.from(document.getElementsByTagName("button"));
   const projectButton = buttons.find((button) => {
     const text = button.textContent?.replace(/\s+/g, " ").trim() ?? "";
@@ -96,10 +131,8 @@ function readReportingProjectContext() {
   });
   const rawText = projectButton?.textContent?.replace(/\s+/g, " ").trim() ?? "";
   const separatorIndex = rawText.lastIndexOf(" - ");
-  if (separatorIndex <= 0) return {};
-  const projectName = rawText.slice(0, separatorIndex).trim();
-  const projectId = rawText.slice(separatorIndex + 3).trim();
-  if (!projectName && !projectId) return {};
+  const projectName = separatorIndex > 0 ? rawText.slice(0, separatorIndex).trim() : undefined;
+  const projectId = separatorIndex > 0 ? rawText.slice(separatorIndex + 3).trim() : undefined;
   const label = [projectName, projectId].filter(Boolean).join(" - ");
   return {
     dashboardFilterState: undefined,
@@ -108,6 +141,8 @@ function readReportingProjectContext() {
     projectId: projectId || undefined,
     projectName: projectName || undefined,
     projectNames: projectName ? [projectName] : undefined,
+    ...readVisibleReportSection(),
+    ...readReportingRouteSection(),
   } satisfies BugReportScreenshotContext;
 }
 
@@ -117,7 +152,7 @@ export function createBugReportScreenshot(
   context: BugReportScreenshotContext = {},
 ): BugReportScreenshot {
   const routeArea = currentRouteArea();
-  const resolvedArea = context.area ?? routeArea;
+  const resolvedArea = routeArea ?? context.area;
   const isReportingScreenshot = resolvedArea === "reporting" || routeArea === "reporting";
   const normalizedContext = isReportingScreenshot
     ? { ...context, area: "reporting" as const, dashboardFilterState: undefined, ...readReportingProjectContext() }
