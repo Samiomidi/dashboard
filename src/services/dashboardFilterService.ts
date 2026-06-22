@@ -16,6 +16,7 @@ export interface FilterOptionGroup {
 }
 
 export interface FilterSelections {
+  [key: string]: string[];
   projects: string[];
   status: string[];
   clientType: string[];

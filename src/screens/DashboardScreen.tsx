@@ -66,7 +66,14 @@ function buildAppliedFiltersSummary({ dateRange, monthOptions, optionUniverse, s
 }
 
 function cloneSelections(selections: FilterSelections): FilterSelections {
-  return Object.fromEntries(Object.entries(selections).map(([key, value]) => [key, [...value]])) as FilterSelections;
+  return {
+    projects: [...selections.projects],
+    status: [...selections.status],
+    clientType: [...selections.clientType],
+    client: [...selections.client],
+    manager: [...selections.manager],
+    costCenter: [...selections.costCenter],
+  };
 }
 
 function optionsFor(optionUniverse: FilterOptionGroup[], id: keyof FilterSelections) {

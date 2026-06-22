@@ -10,6 +10,7 @@ import {
 import {
   buildDashboardDropdowns,
   type DateRangeState,
+  type FilterId,
   type FilterSelections,
   projectMatchesDateRange,
   projectValueByFilter,
@@ -74,7 +75,7 @@ export function useDashboardFilters({
 
   const columnFilters = useMemo<ColumnFiltersState>(
     () =>
-      (Object.entries(sanitizedSelections) as [keyof typeof sanitizedSelections, string[]][])
+      (Object.entries(sanitizedSelections) as [FilterId, string[]][])
         .map(([id, value]) => ({ id, value })),
     [sanitizedSelections],
   );
@@ -109,7 +110,7 @@ export function useDashboardFilters({
   const filteredProjects = useMemo(
     () =>
       dateFilteredProjects.filter((project) =>
-        (Object.entries(sanitizedSelections) as [keyof typeof sanitizedSelections, string[]][])
+        (Object.entries(sanitizedSelections) as [FilterId, string[]][])
           .every(([id, values]) =>
             values.length > 0 && values.includes(projectValueByFilter(project, id)),
           ),
