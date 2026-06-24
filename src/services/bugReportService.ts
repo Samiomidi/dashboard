@@ -38,7 +38,7 @@ export type BugReportScreenshotContext = Pick<
   | "projectNames"
   | "sectionId"
   | "sectionTitle"
->;
+> & { routeLabel?: string; routePath?: string };
 
 const REPORTING_ROUTE_SECTIONS: Array<{ path: string; sectionId: string; sectionTitle: string }> = [
   { path: "/reporting/financial", sectionId: "reporting-financial", sectionTitle: "شاخص‌های مالی" },
@@ -46,6 +46,94 @@ const REPORTING_ROUTE_SECTIONS: Array<{ path: string; sectionId: string; section
   { path: "/reporting/general", sectionId: "reporting-general", sectionTitle: "اطلاعات کلی پروژه" },
   { path: "/reporting", sectionId: "reporting-general", sectionTitle: "اطلاعات کلی پروژه" },
 ];
+
+const ADMIN_ROUTE_SECTIONS: Array<{ label: string; path: string; sectionId: string; sectionTitle: string }> = [
+  { label: "پنل ادمین / اطلاعات پایه / نوع کارفرما", path: "/admin/base-info/client-types", sectionId: "admin-clientTypes", sectionTitle: "اطلاعات پایه - نوع کارفرما" },
+  { label: "پنل ادمین / اطلاعات پایه / کارفرماها", path: "/admin/base-info/clients", sectionId: "admin-clients", sectionTitle: "اطلاعات پایه - کارفرماها" },
+  { label: "پنل ادمین / اطلاعات پایه / وضعیت‌های کلان", path: "/admin/base-info/statuses", sectionId: "admin-statuses", sectionTitle: "اطلاعات پایه - وضعیت‌های کلان" },
+  { label: "پنل ادمین / اطلاعات پایه / مدیران پروژه", path: "/admin/base-info/managers", sectionId: "admin-managers", sectionTitle: "اطلاعات پایه - مدیران پروژه" },
+  { label: "پنل ادمین / اطلاعات پایه / مراکز هزینه", path: "/admin/base-info/cost-centers", sectionId: "admin-costCenters", sectionTitle: "اطلاعات پایه - مراکز هزینه" },
+  { label: "پنل ادمین / اطلاعات پایه / پروژه‌ها و تخصیص‌ها", path: "/admin/base-info/projects", sectionId: "admin-projects", sectionTitle: "اطلاعات پایه - پروژه‌ها و تخصیص‌ها" },
+  { label: "پنل ادمین / اطلاعات پایه / نوع کارفرما", path: "/admin/base-info", sectionId: "admin-clientTypes", sectionTitle: "اطلاعات پایه - نوع کارفرما" },
+  { label: "پنل ادمین / گزارش‌های باگ", path: "/admin/bug-reports", sectionId: "admin-bugReports", sectionTitle: "گزارش‌های باگ" },
+  { label: "پنل ادمین / نقش‌ها", path: "/admin/roles", sectionId: "admin-roles", sectionTitle: "نقش‌ها" },
+  { label: "پنل ادمین / مدیریت کاربران / کاربران", path: "/admin/users/list", sectionId: "admin-users", sectionTitle: "مدیریت کاربران - کاربران" },
+  { label: "پنل ادمین / مدیریت کاربران / دسترسی‌ها", path: "/admin/users/access", sectionId: "admin-users", sectionTitle: "مدیریت کاربران - دسترسی‌ها" },
+  { label: "پنل ادمین / مدیریت کاربران / سمت‌ها", path: "/admin/users/titles", sectionId: "admin-users", sectionTitle: "مدیریت کاربران - سمت‌ها" },
+  { label: "پنل ادمین / مدیریت کاربران / کاربران", path: "/admin/users", sectionId: "admin-users", sectionTitle: "مدیریت کاربران - کاربران" },
+  { label: "پنل ادمین / تنظیمات عمومی", path: "/admin/settings", sectionId: "admin-generalSettings", sectionTitle: "تنظیمات عمومی" },
+  { label: "پنل ادمین / امنیت", path: "/admin/security", sectionId: "admin-security", sectionTitle: "امنیت" },
+  { label: "پنل ادمین / گزارش‌های باگ", path: "/admin", sectionId: "admin-bugReports", sectionTitle: "گزارش‌های باگ" },
+];
+
+const LEGACY_ADMIN_ROUTE_SECTIONS: Array<{ label: string; path: string; sectionId: string; sectionTitle: string }> = [
+  { label: "پنل ادمین / اطلاعات پایه / نوع کارفرما", path: "/admin/client-types", sectionId: "admin-clientTypes", sectionTitle: "اطلاعات پایه - نوع کارفرما" },
+  { label: "پنل ادمین / اطلاعات پایه / کارفرماها", path: "/admin/clients", sectionId: "admin-clients", sectionTitle: "اطلاعات پایه - کارفرماها" },
+  { label: "پنل ادمین / اطلاعات پایه / وضعیت‌های کلان", path: "/admin/statuses", sectionId: "admin-statuses", sectionTitle: "اطلاعات پایه - وضعیت‌های کلان" },
+  { label: "پنل ادمین / اطلاعات پایه / مدیران پروژه", path: "/admin/managers", sectionId: "admin-managers", sectionTitle: "اطلاعات پایه - مدیران پروژه" },
+  { label: "پنل ادمین / اطلاعات پایه / مراکز هزینه", path: "/admin/cost-centers", sectionId: "admin-costCenters", sectionTitle: "اطلاعات پایه - مراکز هزینه" },
+  { label: "پنل ادمین / اطلاعات پایه / پروژه‌ها و تخصیص‌ها", path: "/admin/projects", sectionId: "admin-projects", sectionTitle: "اطلاعات پایه - پروژه‌ها و تخصیص‌ها" },
+];
+
+function normalizedRoutePath() {
+  if (typeof window === "undefined") return undefined;
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+}
+
+function pathnameOnly() {
+  if (typeof window === "undefined") return "";
+  return window.location.pathname.replace(/\/+$/, "") || "/";
+}
+
+function browserName(userAgent: string) {
+  if (/Edg\//.test(userAgent)) return "Microsoft Edge";
+  if (/Chrome\//.test(userAgent)) return "Google Chrome";
+  if (/Firefox\//.test(userAgent)) return "Mozilla Firefox";
+  if (/Safari\//.test(userAgent)) return "Safari";
+  return "نامشخص";
+}
+
+function deviceModel() {
+  if (typeof navigator === "undefined") return "نامشخص";
+  const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean; platform?: string } };
+  const platform = nav.userAgentData?.platform || navigator.platform || "نامشخص";
+  const type = nav.userAgentData?.mobile || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "موبایل/تبلت" : "دسکتاپ";
+  return `${type} - ${platform}`;
+}
+
+function currentReporterName() {
+  if (typeof sessionStorage === "undefined") return "نامشخص";
+  try {
+    const user = JSON.parse(sessionStorage.getItem("dashboard-current-user") ?? "{}");
+    return user.fullName || user.username || "نامشخص";
+  } catch {
+    return "نامشخص";
+  }
+}
+
+function captureEnvironment() {
+  const userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  return {
+    browserName: browserName(userAgent),
+    deviceModel: deviceModel(),
+    ipAddress: "نامشخص",
+    reporterName: currentReporterName(),
+    userAgent,
+  };
+}
+
+export function routeContextFromLocation(): Partial<BugReportScreenshotContext> {
+  if (typeof window === "undefined") return {};
+  const pathname = pathnameOnly();
+  const routePath = normalizedRoutePath();
+  const adminRoute = [...ADMIN_ROUTE_SECTIONS, ...LEGACY_ADMIN_ROUTE_SECTIONS].find((item) => pathname === item.path);
+  if (adminRoute) return { area: "admin", routeLabel: adminRoute.label, routePath, sectionId: adminRoute.sectionId, sectionTitle: adminRoute.sectionTitle };
+  const reportingRoute = REPORTING_ROUTE_SECTIONS.find((item) => pathname.startsWith(item.path));
+  if (reportingRoute) return { area: "reporting", routeLabel: `پنل گزارش‌دهی / ${reportingRoute.sectionTitle}`, routePath, sectionId: reportingRoute.sectionId, sectionTitle: reportingRoute.sectionTitle };
+  if (pathname.startsWith("/dashboard")) return { area: "dashboard", routeLabel: "داشبورد مدیریتی", routePath, sectionId: "dashboard-page", sectionTitle: "داشبورد مدیریتی" };
+  if (pathname === "/" || pathname === "/home") return { routeLabel: "خانه", routePath };
+  return { routePath };
+}
 
 export async function fileToDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -83,6 +171,7 @@ function getDraftScreenshotContext(draft: PendingBugReportDraft): BugReportScree
     projectNames: draft.projectNames,
     sectionId: draft.sectionId,
     sectionTitle: draft.sectionTitle,
+    ...routeContextFromLocation(),
   };
 }
 
@@ -154,23 +243,34 @@ export function createBugReportScreenshot(
   const routeArea = currentRouteArea();
   const resolvedArea = routeArea ?? context.area;
   const isReportingScreenshot = resolvedArea === "reporting" || routeArea === "reporting";
+  const routeContext = routeContextFromLocation();
   const normalizedContext = isReportingScreenshot
-    ? { ...context, area: "reporting" as const, dashboardFilterState: undefined, ...readReportingProjectContext() }
-    : { ...context, area: resolvedArea };
+    ? { ...context, area: "reporting" as const, dashboardFilterState: undefined, dateRangeLabel: undefined, filtersSummary: undefined, ...readReportingProjectContext(), ...routeContext }
+    : resolvedArea === "admin"
+      ? { ...context, area: resolvedArea, dashboardFilterState: undefined, dateRangeLabel: undefined, filtersSummary: undefined, projectId: undefined, projectName: undefined, projectNames: undefined, ...routeContext }
+      : { ...routeContext, ...context, area: resolvedArea, routeLabel: routeContext.routeLabel, routePath: routeContext.routePath };
+  const environment = captureEnvironment();
   return {
     area: normalizedContext.area,
+    browserName: environment.browserName,
     capturedAt: new Date().toISOString(),
     dashboardFilterState: normalizedContext.dashboardFilterState,
     dataUrl,
     dateRangeLabel: normalizedContext.dateRangeLabel,
+    deviceModel: environment.deviceModel,
     filtersSummary: normalizedContext.filtersSummary,
     id: `screenshot-${Date.now()}-${number}`,
+    ipAddress: environment.ipAddress,
     number,
     projectId: normalizedContext.projectId,
     projectName: normalizedContext.projectName,
     projectNames: normalizedContext.projectNames,
+    reporterName: environment.reporterName,
+    routeLabel: normalizedContext.routeLabel,
+    routePath: normalizedContext.routePath,
     sectionId: normalizedContext.sectionId,
     sectionTitle: normalizedContext.sectionTitle,
+    userAgent: environment.userAgent,
   };
 }
 
@@ -190,8 +290,9 @@ export function appendBugReport(
         ...draftScreenshotContext,
         ...screenshot,
         number: index + 1,
+        userMessage: message,
       }))
-    : [createBugReportScreenshot(draft.screenshotDataUrl, 1, draftScreenshotContext)];
+    : [{ ...createBugReportScreenshot(draft.screenshotDataUrl, 1, draftScreenshotContext), userMessage: message }];
 
   const nextReport: BugReportItem = {
     area: draft.area,

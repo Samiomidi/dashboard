@@ -2,6 +2,9 @@ import { FolderIcon } from "../components/icons";
 import { Header } from "../components/layout/Header";
 
 interface HomeScreenProps {
+  canOpenAdmin?: boolean;
+  canOpenDashboard?: boolean;
+  canOpenReporting?: boolean;
   isDark: boolean;
   onOpenAdmin: () => void;
   onOpenDashboard: () => void;
@@ -10,6 +13,9 @@ interface HomeScreenProps {
 }
 
 export default function HomeScreen({
+  canOpenAdmin = false,
+  canOpenDashboard = true,
+  canOpenReporting = true,
   isDark,
   onOpenAdmin,
   onOpenDashboard,
@@ -20,7 +26,7 @@ export default function HomeScreen({
     <main className="home-shell flex min-h-screen flex-col bg-slate-100 transition-colors dark:bg-[#07111f]">
       <Header isDark={isDark} onToggleTheme={onToggleTheme} />
       <section className="home-landing-section flex flex-1 items-center justify-center p-4">
-        <div className="home-landing-card w-full max-w-3xl rounded-lg border border-slate-200 bg-white p-5 text-center shadow-xl shadow-slate-200/70 dark:border-slate-800 dark:bg-[#0b1626] dark:shadow-black/30">
+        <div className="home-landing-card w-full max-w-5xl rounded-lg border border-slate-200 bg-white p-5 text-center shadow-xl shadow-slate-200/70 dark:border-slate-800 dark:bg-[#0b1626] dark:shadow-black/30">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
             <FolderIcon className="h-7 w-7" />
           </div>
@@ -31,17 +37,27 @@ export default function HomeScreen({
             لطفاً مسیر موردنظر را انتخاب کنید.
           </p>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <HomeButton
-              onClick={onOpenReporting}
-              subtitle="ورود اطلاعات و ثبت گزارش"
-              title="ورود به پنل گزارش‌دهی"
-            />
-            <HomeButton
-              onClick={onOpenDashboard}
-              subtitle="مشاهده داشبوردهای مدیریتی"
-              title="ورود به داشبورد مدیریتی"
-            />
+          <div className={`mt-6 grid gap-3 ${canOpenAdmin ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2"}`}>
+            {canOpenReporting ? (
+              <HomeButton
+                onClick={onOpenReporting}
+                subtitle="ورود اطلاعات و ثبت گزارش"
+                title="ورود به پنل گزارش‌دهی"
+              />
+            ) : null}
+            {canOpenDashboard ? (
+              <HomeButton
+                onClick={onOpenDashboard}
+                subtitle="مشاهده داشبوردهای مدیریتی"
+                title="ورود به داشبورد مدیریتی"
+              />
+            ) : null}            {canOpenAdmin ? (
+              <HomeButton
+                onClick={onOpenAdmin}
+                subtitle="مدیریت کاربران، دسترسی‌ها و اطلاعات پایه"
+                title="پنل ادمین"
+              />
+            ) : null}
           </div>
         </div>
       </section>

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
+import type { AccessUser } from "../types/dashboard";
 
-export default function LoginScreen({ onLogin }: { onLogin: () => void }) {
+export default function LoginScreen({ onLogin, users = [] }: { onLogin: (user: AccessUser) => void; users?: AccessUser[] }) {
   const [showLogin, setShowLogin] = useState(() => window.location.pathname === "/login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -15,15 +16,15 @@ export default function LoginScreen({ onLogin }: { onLogin: () => void }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (username !== "admin" || password !== "123") {
+    const matchedUser = users.find((user) => user.username === username.trim() && user.password === password && user.status === "active");
+    if (!matchedUser) {
       setError("نام کاربری یا رمز عبور صحیح نیست.");
       return;
     }
     setError("");
     setLoading(true);
-    window.setTimeout(onLogin, 650);
+    window.setTimeout(() => onLogin(matchedUser), 650);
   }
-
   return <main className={`login-shell ${showLogin ? "login-open" : "login-intro"}`} dir="rtl">
     <div className="login-orb login-orb-one" />
     <div className="login-orb login-orb-two" />

@@ -44,6 +44,7 @@ import {
   type PendingBugReportDraft,
 } from "./services/bugReportService";
 import {
+  clearStoredReportingDraft,
   getReportingPathForTab,
   readStoredReportingDraft,
 } from "./services/reportingDraftStorage";
@@ -54,6 +55,7 @@ import type {
   BugReportDashboardFilterState,
   BugReportFilterContext,
   BugReportScreenshot,
+  AccessUser,
   DashboardData,
   ProjectRecord,
 } from "./types/dashboard";
@@ -96,12 +98,12 @@ const tabNames = {
 };
 const adminTabRoutes: Record<string, string> = {
   "گزارش‌های باگ": "/admin/bug-reports",
-  "نوع کارفرما": "/admin/client-types",
-  کارفرماها: "/admin/clients",
-  "وضعیت‌های کلان": "/admin/statuses",
-  "مدیران پروژه": "/admin/managers",
-  "مراکز هزینه": "/admin/cost-centers",
-  "پروژه‌ها و تخصیص‌ها": "/admin/projects",
+  "نوع کارفرما": "/admin/base-info/client-types",
+  کارفرماها: "/admin/base-info/clients",
+  "وضعیت‌های کلان": "/admin/base-info/statuses",
+  "مدیران پروژه": "/admin/base-info/managers",
+  "مراکز هزینه": "/admin/base-info/cost-centers",
+  "پروژه‌ها و تخصیص‌ها": "/admin/base-info/projects",
 };
 const reportingTabRoutes = {
   financial: "/reporting/financial",
@@ -125,6 +127,7 @@ type ScreenshotOpenDetail = {
   projectNames?: string[];
   returnBugReportId?: string;
   returnScreenshotId?: string;
+  routePath?: string;
   sectionId?: string;
 };
 
@@ -250,6 +253,7 @@ function smoothScrollPageTop() {
 
 function openBugReportTab() {
   window.history.replaceState({}, "", "/admin/bug-reports");
+  window.dispatchEvent(new PopStateEvent("popstate"));
   window.setTimeout(() => {
     Array.from(document.getElementsByTagName("button"))
       .find((button) => button.textContent?.includes("گزارش‌های باگ"))
@@ -282,13 +286,71 @@ function optionsForPreview(
 
 function getInitialAuthenticationState() {
   if (typeof window === "undefined") return false;
-  return sessionStorage.getItem("dashboard-authenticated") === "1";
+  return sessionStorage.getItem("dashboard-authenticated") === "1" && Boolean(sessionStorage.getItem("dashboard-current-user"));
+}
+
+function userFullName(user?: Partial<AccessUser> | null) {
+  if (!user) return "";
+  return `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.username || "";
+}
+
+function readCurrentUser(): AccessUser | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return JSON.parse(sessionStorage.getItem("dashboard-current-user") ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+function roleForUser(data: DashboardData, user?: AccessUser | null) {
+  return data.accessControl?.roles.find((role) => role.id === user?.roleId);
+}
+
+function userHasPermission(data: DashboardData, user: AccessUser | null, permission: string) {
+  const role = roleForUser(data, user);
+  return Boolean(role?.permissions.includes("adminAll") || role?.permissions.includes(permission));
+}
+
+function currentUserCanOpenAdmin(data: DashboardData, user: AccessUser | null) {
+  return userHasPermission(data, user, "manageUsers");
+}
+
+function projectIdsForUser(data: DashboardData, user: AccessUser | null) {
+  if (!user) return new Set<string>();
+  if (userHasPermission(data, user, "adminAll") || userHasPermission(data, user, "manageUsers")) {
+    return new Set(data.projects.map((project) => project.id));
+  }
+  const users = data.accessControl?.users ?? [];
+  const ownIds = user.projectIds ?? [];
+  const subordinateIds = users
+    .filter((item) => item.managerId === user.id)
+    .flatMap((item) => item.projectIds ?? []);
+  const ownerIds = (data.accessControl?.dataOwners ?? [])
+    .filter((owner) => owner.userId === user.id || owner.approverUserId === user.id)
+    .map((owner) => owner.projectId);
+  return new Set([...ownIds, ...subordinateIds, ...ownerIds]);
+}
+
+function editableProjectIdsForUser(data: DashboardData, user: AccessUser | null) {
+  if (!user) return new Set<string>();
+  if (currentUserCanOpenAdmin(data, user)) {
+    return new Set(data.projects.map((project) => project.id));
+  }
+  if (user.roleId === "dataContributor" || user.title === "مدیر پروژه") {
+    const managedProjectIds = data.projects
+      .filter((project) => project.managerUserId === user.id)
+      .map((project) => project.id);
+    if (managedProjectIds.length) return new Set(managedProjectIds);
+  }
+  return new Set(user.projectIds ?? []);
 }
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(
     getInitialAuthenticationState,
   );
+  const [currentUser, setCurrentUser] = useState<AccessUser | null>(readCurrentUser);
   const [isDark, setIsDark] = useState(
     () =>
       (loadStoredTheme() ?? INITIAL_DASHBOARD_DATA.preferences?.theme) ===
@@ -322,17 +384,53 @@ export default function App() {
     initialData: INITIAL_DASHBOARD_DATA,
     onRemoteDataLoaded: handleRemoteDataLoaded,
   });
+  const allowedProjectIds = useMemo(
+    () => projectIdsForUser(dashboardData, currentUser),
+    [dashboardData, currentUser],
+  );
+  const editableProjectIds = useMemo(
+    () => editableProjectIdsForUser(dashboardData, currentUser),
+    [dashboardData, currentUser],
+  );
+  const scopedDashboardData = useMemo(() => {
+    if (!currentUser) return dashboardData;
+    if (currentUserCanOpenAdmin(dashboardData, currentUser)) return dashboardData;
+    const projects = dashboardData.projects.filter((project) => allowedProjectIds.has(project.id));
+    return { ...dashboardData, projects: projects.length ? projects : [] };
+  }, [allowedProjectIds, currentUser, dashboardData]);
+  const scopedReportingData = useMemo(() => {
+    if (!currentUser) return dashboardData;
+    if (currentUserCanOpenAdmin(dashboardData, currentUser)) return dashboardData;
+    return {
+      ...dashboardData,
+      projects: dashboardData.projects.filter((project) => editableProjectIds.has(project.id)),
+    };
+  }, [currentUser, dashboardData, editableProjectIds]);
   const { isRouteLoading, mode, navigate, routeLoaderMode } =
     useDashboardRouting();
   useEffect(() => {
     if (mode === "admin") installAdminUnsavedGuard();
   }, [mode]);
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    if (mode === "admin" && !currentUserCanOpenAdmin(dashboardData, currentUser)) navigate("home");
+    if (
+      mode === "dashboard" &&
+      !userHasPermission(dashboardData, currentUser, "viewDashboard") &&
+      !userHasPermission(dashboardData, currentUser, "viewPublished")
+    ) navigate("home");
+    if (
+      mode === "reporting" &&
+      !userHasPermission(dashboardData, currentUser, "createDraft") &&
+      !userHasPermission(dashboardData, currentUser, "submitData")
+    ) navigate("home");
+  }, [currentUser, dashboardData, isAuthenticated, mode, navigate]);
 
   const selectedProject =
-    dashboardData.projects.find(
+    scopedDashboardData.projects.find(
       (project) => project.id === selectedProjectId,
     ) ??
-    dashboardData.projects[0] ??
+    scopedDashboardData.projects[0] ??
     initialDashboardData.projects[0];
   const {
     baseDropdowns,
@@ -341,7 +439,7 @@ export default function App() {
     focusedProject,
     sanitizedSelections,
   } = useDashboardFilters({
-    dashboardData,
+    dashboardData: scopedDashboardData,
     dateRange,
     filterSelections,
     selectedProject,
@@ -356,14 +454,14 @@ export default function App() {
         dateRange,
         filteredProjects,
         focusedProjectId: focusedProject.id,
-        monthOptions: getMonthOptions(dashboardData.filters),
+        monthOptions: getMonthOptions(scopedDashboardData.filters),
         optionUniverse: baseDropdowns,
         selections: sanitizedSelections,
       });
     return getDraftBugReportContext(pendingBugReport);
   }, [
     baseDropdowns,
-    dashboardData.filters,
+    scopedDashboardData.filters,
     dateRange,
     filteredProjects,
     focusedProject.id,
@@ -376,19 +474,28 @@ export default function App() {
     if (!isAuthenticated) return;
     const storedDraft = readStoredReportingDraft();
     if (!storedDraft || mode === "reporting") return;
+    if (!scopedDashboardData.projects.some((project) => project.id === storedDraft.project.id)) {
+      clearStoredReportingDraft();
+      return;
+    }
     window.history.replaceState(
       {},
       "",
       getReportingPathForTab(storedDraft.projectTab),
     );
     window.dispatchEvent(new PopStateEvent("popstate"));
-  }, [isAuthenticated, mode]);
+  }, [isAuthenticated, mode, scopedDashboardData.projects]);
 
   useEffect(() => {
     sessionStorage.setItem(
       "bugReportReturnActive",
       bugReturnTarget ? "1" : "0",
     );
+    if (bugReturnTarget?.bugReportId) {
+      sessionStorage.setItem("bugReportReturnReportId", bugReturnTarget.bugReportId);
+    } else {
+      sessionStorage.removeItem("bugReportReturnReportId");
+    }
     window.dispatchEvent(
       new CustomEvent("bugreport:return-state", {
         detail: { active: Boolean(bugReturnTarget) },
@@ -399,7 +506,13 @@ export default function App() {
   useEffect(() => {
     function logout() {
       sessionStorage.removeItem("dashboard-authenticated");
+      sessionStorage.removeItem("dashboard-current-user");
+      clearStoredReportingDraft();
       window.history.replaceState({}, "", "/");
+      setCurrentUser(null);
+      setPendingDraft(null);
+      setFilterSelections(createInitialFilterSelections(INITIAL_DASHBOARD_DATA));
+      setDateRange(DEFAULT_DATE_RANGE);
       setIsAuthenticated(false);
     }
     window.addEventListener("dashboard:logout", logout);
@@ -469,7 +582,7 @@ export default function App() {
         detail.projectNames?.length === 1
           ? detail.projectNames[0]
           : detail.projectName;
-      return dashboardData.projects.find(
+      return scopedDashboardData.projects.find(
         (project) =>
           project.id === detail.projectId ||
           project.name === singleProjectName ||
@@ -488,7 +601,7 @@ export default function App() {
         detail.projectNames?.length === 1
           ? detail.projectNames[0]
           : detail.projectName;
-      const matchedProject = dashboardData.projects.find(
+      const matchedProject = scopedDashboardData.projects.find(
         (project) =>
           project.id === detail.projectId ||
           project.name === singleProjectName ||
@@ -517,7 +630,12 @@ export default function App() {
       if (detail?.area === "admin") {
         rememberReturnTarget(detail);
         navigate("admin");
-        openBugReportTab();
+        if (detail.routePath?.startsWith("/admin")) {
+          window.history.replaceState({}, "", detail.routePath);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        } else {
+          openBugReportTab();
+        }
         smoothScrollPageTop();
         return;
       }
@@ -535,9 +653,18 @@ export default function App() {
             ? `[data-bug-report-id="${target.bugReportId}"]`
             : "";
         if (!selector) return;
-        document
-          .querySelector<HTMLElement>(selector)
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element) return;
+        const report = element.closest<HTMLElement>("[data-bug-report-id]") ?? element;
+        report.scrollIntoView({ behavior: "smooth", block: "center" });
+        report.style.borderColor = "rgb(16 185 129)";
+        report.style.boxShadow = "0 0 0 4px rgb(16 185 129 / 0.32)";
+        report.style.transition = "border-color 300ms, box-shadow 300ms";
+        window.setTimeout(() => {
+          report.style.borderColor = "";
+          report.style.boxShadow = "";
+          report.style.transition = "";
+        }, 4500);
       }, 760);
     }
     function handleNavigate(event: Event) {
@@ -575,7 +702,7 @@ export default function App() {
       );
       window.removeEventListener("bugreport:navigate", handleNavigate);
     };
-  }, [bugReturnTarget, dashboardData.projects, navigate, setSelectedProjectId]);
+  }, [bugReturnTarget, scopedDashboardData.projects, navigate, setSelectedProjectId]);
 
   function handleToggleTheme() {
     const nextIsDark = !isDark;
@@ -597,6 +724,9 @@ export default function App() {
   }
 
   function handleTemporaryPreview(nextProject) {
+    if (!currentUserCanOpenAdmin(dashboardData, currentUser) && !editableProjectIds.has(nextProject.id)) {
+      throw new Error("شما مجاز به انجام این تغییر نیستید.");
+    }
     const calculated = saveProject(nextProject);
     setPendingDraft(calculated);
     focusDashboardOnProject(calculated);
@@ -604,6 +734,9 @@ export default function App() {
   }
 
   function handleFinalSubmit(nextProject) {
+    if (!currentUserCanOpenAdmin(dashboardData, currentUser) && !editableProjectIds.has(nextProject.id)) {
+      throw new Error("شما مجاز به انجام این تغییر نیستید.");
+    }
     const calculated = saveProject(nextProject);
     setPendingDraft(null);
     focusDashboardOnProject(calculated);
@@ -611,6 +744,9 @@ export default function App() {
   }
 
   function handleSaveProject(nextProject) {
+    if (!currentUserCanOpenAdmin(dashboardData, currentUser) && !editableProjectIds.has(nextProject.id)) {
+      throw new Error("شما مجاز به انجام این تغییر نیستید.");
+    }
     const calculated = saveProject(nextProject);
     setPendingDraft(null);
     return calculated;
@@ -633,12 +769,33 @@ export default function App() {
     setPendingBugReport(null);
   }
 
-  function handleLogin() {
+  function handleLogin(user: AccessUser) {
+    const userProjectIds = editableProjectIdsForUser(dashboardData, user);
+    const isAdminUser = currentUserCanOpenAdmin(dashboardData, user);
+    const allowedProjects = isAdminUser
+      ? dashboardData.projects
+      : dashboardData.projects.filter((project) => userProjectIds.has(project.id));
     const storedDraft = readStoredReportingDraft();
-    const nextPath = storedDraft
-      ? getReportingPathForTab(storedDraft.projectTab)
+    const usableDraft = storedDraft && allowedProjects.some((project) => project.id === storedDraft.project.id)
+      ? storedDraft
+      : null;
+    if (!usableDraft) clearStoredReportingDraft();
+    const nextPath = usableDraft
+      ? getReportingPathForTab(usableDraft.projectTab)
       : "/home";
     sessionStorage.setItem("dashboard-authenticated", "1");
+    sessionStorage.setItem(
+      "dashboard-current-user",
+      JSON.stringify({ ...user, fullName: user.username === "admin" ? "ادمین" : userFullName(user) }),
+    );
+    setCurrentUser(user);
+    setPendingDraft(null);
+    setDateRange(DEFAULT_DATE_RANGE);
+    setSelectedProjectId(allowedProjects[0]?.id ?? dashboardData.projects[0]?.id ?? "");
+    setFilterSelections({
+      ...createInitialFilterSelections(dashboardData),
+      projects: allowedProjects.map((project) => project.name),
+    });
     window.history.replaceState({}, "", nextPath);
     setIsAuthenticated(true);
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -647,7 +804,7 @@ export default function App() {
   if (!isAuthenticated) {
     return (
       <Suspense fallback={null}>
-        <LoginScreen onLogin={handleLogin} />
+        <LoginScreen onLogin={handleLogin} users={dashboardData.accessControl?.users ?? []} />
       </Suspense>
     );
   }
@@ -662,22 +819,22 @@ export default function App() {
     >
       <Suspense fallback={<RouteLoader mode={routeLoaderMode} />}>
         {mode === "home" && (
-          <>
-            <HomeScreen
-              isDark={isDark}
-              onOpenAdmin={() => navigate("admin")}
-              onOpenDashboard={() => navigate("dashboard")}
-              onOpenReporting={() => navigate("reporting")}
-              onToggleTheme={handleToggleTheme}
-            />
-            <button
-              className="home-admin-shortcut fixed left-4 top-20 z-20 rounded-lg border border-emerald-200 bg-white px-4 py-3 text-sm font-black text-emerald-700 shadow-xl shadow-slate-200/70 transition hover:-translate-y-0.5 hover:bg-emerald-50 dark:border-emerald-400/30 dark:bg-[#0b1626] dark:text-emerald-300 dark:shadow-black/30 dark:hover:bg-emerald-500/10"
-              onClick={() => navigate("admin")}
-              type="button"
-            >
-              پنل ادمین اطلاعات پایه
-            </button>
-          </>
+          <HomeScreen
+            canOpenAdmin={currentUserCanOpenAdmin(dashboardData, currentUser)}
+            canOpenDashboard={
+              userHasPermission(dashboardData, currentUser, "viewDashboard") ||
+              userHasPermission(dashboardData, currentUser, "viewPublished")
+            }
+            canOpenReporting={
+              userHasPermission(dashboardData, currentUser, "createDraft") ||
+              userHasPermission(dashboardData, currentUser, "submitData")
+            }
+            isDark={isDark}
+            onOpenAdmin={() => navigate("admin")}
+            onOpenDashboard={() => navigate("dashboard")}
+            onOpenReporting={() => navigate("reporting")}
+            onToggleTheme={handleToggleTheme}
+          />
         )}
         {mode === "dashboard" && (
           <DashboardScreen
@@ -696,7 +853,7 @@ export default function App() {
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onToggleTheme={handleToggleTheme}
             optionUniverse={baseDropdowns}
-            monthOptions={getMonthOptions(dashboardData.filters)}
+            monthOptions={getMonthOptions(scopedDashboardData.filters)}
             pendingDraft={pendingDraft}
             selectedProject={focusedProject}
             selections={sanitizedSelections}
@@ -705,7 +862,7 @@ export default function App() {
         {mode === "reporting" && (
           <ReportingScreen
             clone={clone}
-            data={dashboardData}
+            data={scopedReportingData}
             deriveProject={deriveProject}
             downloadTabExcel={downloadTabExcel}
             getFilterOptions={getFilterOptions}
@@ -727,6 +884,7 @@ export default function App() {
           <AdminScreen
             data={dashboardData}
             isDark={isDark}
+            isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
             onDataChange={(nextData) => {
               persistData({
@@ -738,6 +896,7 @@ export default function App() {
               });
             }}
             onOpenBugReport={setPendingBugReport}
+            onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onToggleTheme={handleToggleTheme}
             tools={{
               adminChangeSummary,

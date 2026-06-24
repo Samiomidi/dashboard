@@ -1,15 +1,50 @@
 {
   "sidebarItems": [
-    { "id": "projects", "label": "پروژه‌ها", "icon": "folder", "active": true },
-    { "id": "documents", "label": "مدارک", "icon": "document" },
-    { "id": "human-resources", "label": "منابع انسانی", "icon": "users" },
-    { "id": "legal", "label": "حقوقی", "icon": "scale" },
-    { "id": "financial", "label": "مالی", "icon": "wallet" },
-    { "id": "productivity", "label": "بهره‌وری", "icon": "trend" },
-    { "id": "settings", "label": "تنظیمات", "icon": "settings" },
-    { "id": "profile", "label": "پروفایل", "icon": "user" }
+    {
+      "id": "projects",
+      "label": "پروژه‌ها",
+      "icon": "folder",
+      "active": true
+    },
+    {
+      "id": "documents",
+      "label": "مدارک",
+      "icon": "document"
+    },
+    {
+      "id": "human-resources",
+      "label": "منابع انسانی",
+      "icon": "users"
+    },
+    {
+      "id": "legal",
+      "label": "حقوقی",
+      "icon": "scale"
+    },
+    {
+      "id": "financial",
+      "label": "مالی",
+      "icon": "wallet"
+    },
+    {
+      "id": "productivity",
+      "label": "بهره‌وری",
+      "icon": "trend"
+    },
+    {
+      "id": "settings",
+      "label": "تنظیمات",
+      "icon": "settings"
+    },
+    {
+      "id": "profile",
+      "label": "پروفایل",
+      "icon": "user"
+    }
   ],
-  "preferences": { "theme": "light" },
+  "preferences": {
+    "theme": "light"
+  },
   "bugReports": [],
   "filters": {
     "filterGroups": [
@@ -32,12 +67,21 @@
       {
         "id": "status",
         "label": "وضعیت پروژه",
-        "options": ["در حال اجرا", "متوقف شده", "تکمیل شده", "در انتظار تایید"]
+        "options": [
+          "در حال اجرا",
+          "متوقف شده",
+          "تکمیل شده",
+          "در انتظار تایید"
+        ]
       },
       {
         "id": "clientType",
         "label": "نوع کارفرما",
-        "options": ["داخل هلدینگ", "خارج هلدینگ", "کارفرما ندارد"]
+        "options": [
+          "داخل هلدینگ",
+          "خارج هلدینگ",
+          "کارفرما ندارد"
+        ]
       },
       {
         "id": "client",
@@ -68,8 +112,32 @@
       "پویا اکبری",
       "نگار سلطانی"
     ],
-    "costCenterCodes": ["100001", "100014", "100028", "100043", "100057", "100066", "100079", "100083", "100094", "100108"],
-    "monthOptions": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"],
+    "costCenterCodes": [
+      "100001",
+      "100014",
+      "100028",
+      "100043",
+      "100057",
+      "100066",
+      "100079",
+      "100083",
+      "100094",
+      "100108"
+    ],
+    "monthOptions": [
+      "فروردین",
+      "اردیبهشت",
+      "خرداد",
+      "تیر",
+      "مرداد",
+      "شهریور",
+      "مهر",
+      "آبان",
+      "آذر",
+      "دی",
+      "بهمن",
+      "اسفند"
+    ],
     "clientTypesByClient": {
       "شرکت توسعه فناوری آریا": "خارج هلدینگ",
       "شرکت بازرگانی سپهر": "خارج هلدینگ",
@@ -80,8 +148,687 @@
       "شرکت پخش افق": "خارج هلدینگ",
       "شرکت فروش دیجیتال مهر": "خارج هلدینگ",
       "اداره حقوقی و اسناد": "داخل هلدینگ",
-      "شبکه شعب شرق": "داخل هلدینگ"
+      "شبکه شعب شرق": "خارج هلدینگ"
     }
+  },
+  "accessControl": {
+    "roles": [
+      {
+        "id": "dataContributor",
+        "name": "واردکننده دیتا",
+        "tone": "emerald",
+        "description": "ثبت و اصلاح اطلاعات پروژه‌های منتسب و ارسال برای تایید.",
+        "scope": "پروژه‌های اساین‌شده",
+        "nextStep": "تاییدکننده داده",
+        "permissions": [
+          "createDraft",
+          "submitData"
+        ]
+      },
+      {
+        "id": "dataApprover",
+        "name": "تاییدکننده داده",
+        "tone": "cyan",
+        "description": "بررسی داده‌های واردکنندگان، تایید، رد یا درخواست اصلاح.",
+        "scope": "زیرمجموعه سازمانی",
+        "nextStep": "مدیرعامل",
+        "permissions": [
+          "viewDashboard",
+          "approveSenior"
+        ]
+      },
+      {
+        "id": "executiveViewer",
+        "name": "مدیرعامل",
+        "tone": "amber",
+        "description": "مشاهده داده‌های تاییدشده مدیران ارشد و تایید نهایی انتشار.",
+        "scope": "داده‌های تایید ارشد",
+        "nextStep": "مدیران هلدینگ",
+        "permissions": [
+          "viewDashboard",
+          "approveCeo"
+        ]
+      },
+      {
+        "id": "holdingViewer",
+        "name": "مدیر هلدینگ",
+        "tone": "violet",
+        "description": "مشاهده فقط داده‌هایی که مدیرعامل تایید و منتشر کرده است.",
+        "scope": "داده‌های تایید مدیرعامل",
+        "nextStep": "پایان جریان",
+        "permissions": [
+          "viewPublished"
+        ]
+      },
+      {
+        "id": "admin",
+        "name": "ادمین",
+        "tone": "slate",
+        "description": "مدیریت کامل سامانه، کاربران، نقش‌ها، داده‌ها و تنظیمات.",
+        "scope": "همه سامانه",
+        "nextStep": "همه مراحل",
+        "permissions": [
+          "adminAll",
+          "manageUsers",
+          "viewDashboard",
+          "createDraft",
+          "submitData",
+          "approveSenior",
+          "approveCeo",
+          "viewPublished"
+        ]
+      }
+    ],
+    "users": [
+      {
+        "id": "u-pm-01",
+        "firstName": "مریم",
+        "lastName": "نادری",
+        "username": "pm.naderi",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000001",
+        "email": "pm.naderi@holding.example",
+        "personnelCode": "P-00001",
+        "managerId": "u-senior-01",
+        "projectIds": [
+          "PRJ-1403-001"
+        ]
+      },
+      {
+        "id": "u-pm-02",
+        "firstName": "علی",
+        "lastName": "رضایی",
+        "username": "pm.rezaei",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000002",
+        "email": "pm.rezaei@holding.example",
+        "personnelCode": "P-00002",
+        "managerId": "u-senior-01",
+        "projectIds": [
+          "PRJ-1403-002"
+        ]
+      },
+      {
+        "id": "u-pm-03",
+        "firstName": "سارا",
+        "lastName": "کیانی",
+        "username": "pm.kiani",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000003",
+        "email": "pm.kiani@holding.example",
+        "personnelCode": "P-00003",
+        "managerId": "u-senior-01",
+        "projectIds": [
+          "PRJ-1403-003"
+        ]
+      },
+      {
+        "id": "u-pm-04",
+        "firstName": "حامد",
+        "lastName": "احمدی",
+        "username": "pm.ahmadi",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000004",
+        "email": "pm.ahmadi@holding.example",
+        "personnelCode": "P-00004",
+        "managerId": "u-senior-01",
+        "projectIds": [
+          "PRJ-1403-004"
+        ]
+      },
+      {
+        "id": "u-pm-05",
+        "firstName": "نیما",
+        "lastName": "شریفی",
+        "username": "pm.sharifi",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000005",
+        "email": "pm.sharifi@holding.example",
+        "personnelCode": "P-00005",
+        "managerId": "u-senior-02",
+        "projectIds": [
+          "PRJ-1403-005"
+        ]
+      },
+      {
+        "id": "u-pm-06",
+        "firstName": "الهام",
+        "lastName": "مرادی",
+        "username": "pm.moradi",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000006",
+        "email": "pm.moradi@holding.example",
+        "personnelCode": "P-00006",
+        "managerId": "u-senior-02",
+        "projectIds": [
+          "PRJ-1403-006"
+        ]
+      },
+      {
+        "id": "u-pm-07",
+        "firstName": "رضا",
+        "lastName": "کاظمی",
+        "username": "pm.kazemi",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000007",
+        "email": "pm.kazemi@holding.example",
+        "personnelCode": "P-00007",
+        "managerId": "u-senior-02",
+        "projectIds": [
+          "PRJ-1403-007"
+        ]
+      },
+      {
+        "id": "u-pm-08",
+        "firstName": "فاطمه",
+        "lastName": "جعفری",
+        "username": "pm.jafari",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000008",
+        "email": "pm.jafari@holding.example",
+        "personnelCode": "P-00008",
+        "managerId": "u-senior-03",
+        "projectIds": [
+          "PRJ-1403-008"
+        ]
+      },
+      {
+        "id": "u-pm-09",
+        "firstName": "پویا",
+        "lastName": "اکبری",
+        "username": "pm.akbari",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000009",
+        "email": "pm.akbari@holding.example",
+        "personnelCode": "P-00009",
+        "managerId": "u-senior-03",
+        "projectIds": [
+          "PRJ-1403-009"
+        ]
+      },
+      {
+        "id": "u-pm-10",
+        "firstName": "نگار",
+        "lastName": "سلطانی",
+        "username": "pm.soltani",
+        "password": "123456",
+        "title": "مدیر پروژه",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000010",
+        "email": "pm.soltani@holding.example",
+        "personnelCode": "P-00010",
+        "managerId": "u-senior-03",
+        "projectIds": [
+          "PRJ-1403-010"
+        ]
+      },
+      {
+        "id": "u-fin-01",
+        "firstName": "سینا",
+        "lastName": "مرادیان",
+        "username": "finance.moradian",
+        "password": "123456",
+        "title": "کارشناس مالی",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000001",
+        "email": "finance.moradian@holding.example",
+        "personnelCode": "P-00001",
+        "managerId": "u-senior-02",
+        "projectIds": [
+          "PRJ-1403-001",
+          "PRJ-1403-004",
+          "PRJ-1403-007"
+        ]
+      },
+      {
+        "id": "u-fin-02",
+        "firstName": "ترانه",
+        "lastName": "حسینی",
+        "username": "finance.hosseini",
+        "password": "123456",
+        "title": "کارشناس مالی",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000002",
+        "email": "finance.hosseini@holding.example",
+        "personnelCode": "P-00002",
+        "managerId": "u-senior-02",
+        "projectIds": [
+          "PRJ-1403-002",
+          "PRJ-1403-005",
+          "PRJ-1403-008"
+        ]
+      },
+      {
+        "id": "u-fin-03",
+        "firstName": "بابک",
+        "lastName": "حیدری",
+        "username": "finance.heydari",
+        "password": "123456",
+        "title": "کارشناس مالی",
+        "roleId": "dataContributor",
+        "status": "active",
+        "mobile": "09120000003",
+        "email": "finance.heydari@holding.example",
+        "personnelCode": "P-00003",
+        "managerId": "u-senior-02",
+        "projectIds": [
+          "PRJ-1403-003",
+          "PRJ-1403-006",
+          "PRJ-1403-009",
+          "PRJ-1403-010"
+        ]
+      },
+      {
+        "id": "u-senior-01",
+        "firstName": "رضا",
+        "lastName": "کریمی",
+        "username": "senior.karimi",
+        "password": "123456",
+        "title": "مدیر ارشد",
+        "roleId": "dataApprover",
+        "status": "active",
+        "mobile": "09120000001",
+        "email": "senior.karimi@holding.example",
+        "personnelCode": "P-00001",
+        "managerId": "u-ceo-01",
+        "projectIds": []
+      },
+      {
+        "id": "u-senior-02",
+        "firstName": "لیلا",
+        "lastName": "صادقی",
+        "username": "senior.sadeghi",
+        "password": "123456",
+        "title": "مدیر ارشد",
+        "roleId": "dataApprover",
+        "status": "active",
+        "mobile": "09120000002",
+        "email": "senior.sadeghi@holding.example",
+        "personnelCode": "P-00002",
+        "managerId": "u-ceo-01",
+        "projectIds": []
+      },
+      {
+        "id": "u-senior-03",
+        "firstName": "فرهاد",
+        "lastName": "موسوی",
+        "username": "senior.mousavi",
+        "password": "123456",
+        "title": "مدیر ارشد",
+        "roleId": "dataApprover",
+        "status": "active",
+        "mobile": "09120000003",
+        "email": "senior.mousavi@holding.example",
+        "personnelCode": "P-00003",
+        "managerId": "u-ceo-01",
+        "projectIds": []
+      },
+      {
+        "id": "u-ceo-01",
+        "firstName": "مریم",
+        "lastName": "احمدی",
+        "username": "ceo.ahmadi",
+        "password": "123456",
+        "title": "مدیرعامل",
+        "roleId": "executiveViewer",
+        "status": "active",
+        "mobile": "09120000001",
+        "email": "ceo.ahmadi@holding.example",
+        "personnelCode": "P-00001",
+        "managerId": "",
+        "projectIds": []
+      },
+      {
+        "id": "u-hold-01",
+        "firstName": "حسین",
+        "lastName": "مرادی",
+        "username": "holding.moradi",
+        "password": "123456",
+        "title": "مدیر هلدینگ",
+        "roleId": "holdingViewer",
+        "status": "active",
+        "mobile": "09120000001",
+        "email": "holding.moradi@holding.example",
+        "personnelCode": "P-00001",
+        "managerId": "u-ceo-01",
+        "projectIds": [
+          "PRJ-1403-001",
+          "PRJ-1403-003",
+          "PRJ-1403-006",
+          "PRJ-1403-010"
+        ]
+      },
+      {
+        "id": "u-hold-02",
+        "firstName": "آزاده",
+        "lastName": "رستمی",
+        "username": "holding.rostami",
+        "password": "123456",
+        "title": "مدیر هلدینگ",
+        "roleId": "holdingViewer",
+        "status": "active",
+        "mobile": "09120000002",
+        "email": "holding.rostami@holding.example",
+        "personnelCode": "P-00002",
+        "managerId": "u-ceo-01",
+        "projectIds": [
+          "PRJ-1403-002",
+          "PRJ-1403-004",
+          "PRJ-1403-005",
+          "PRJ-1403-007",
+          "PRJ-1403-008",
+          "PRJ-1403-009"
+        ]
+      },
+      {
+        "id": "u-admin-01",
+        "firstName": "ادمین",
+        "lastName": "سامانه",
+        "username": "admin",
+        "password": "123456",
+        "title": "ادمین سیستم",
+        "roleId": "admin",
+        "status": "active",
+        "mobile": "09120000001",
+        "email": "admin@holding.example",
+        "personnelCode": "P-00001",
+        "managerId": "",
+        "projectIds": [
+          "PRJ-1403-001",
+          "PRJ-1403-002",
+          "PRJ-1403-003",
+          "PRJ-1403-004",
+          "PRJ-1403-005",
+          "PRJ-1403-006",
+          "PRJ-1403-007",
+          "PRJ-1403-008",
+          "PRJ-1403-009",
+          "PRJ-1403-010"
+        ]
+      }
+    ],
+    "jobTitles": [
+      "مدیر پروژه",
+      "کارشناس مالی",
+      "مدیر ارشد",
+      "مدیرعامل",
+      "مدیر هلدینگ",
+      "ادمین سیستم",
+      "کارشناس قراردادها",
+      "کارشناس PMO"
+    ],
+    "dataOwners": [
+      {
+        "projectId": "PRJ-1403-001",
+        "dataSection": "general",
+        "userId": "u-pm-01",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-001",
+        "dataSection": "progress",
+        "userId": "u-pm-01",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-001",
+        "dataSection": "financial",
+        "userId": "u-fin-01",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-001",
+        "dataSection": "contract",
+        "userId": "u-pm-01",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-002",
+        "dataSection": "general",
+        "userId": "u-pm-02",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-002",
+        "dataSection": "progress",
+        "userId": "u-pm-02",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-002",
+        "dataSection": "financial",
+        "userId": "u-fin-02",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-002",
+        "dataSection": "contract",
+        "userId": "u-pm-02",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-003",
+        "dataSection": "general",
+        "userId": "u-pm-03",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-003",
+        "dataSection": "progress",
+        "userId": "u-pm-03",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-003",
+        "dataSection": "financial",
+        "userId": "u-fin-03",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-003",
+        "dataSection": "contract",
+        "userId": "u-pm-03",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-004",
+        "dataSection": "general",
+        "userId": "u-pm-04",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-004",
+        "dataSection": "progress",
+        "userId": "u-pm-04",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-004",
+        "dataSection": "financial",
+        "userId": "u-fin-01",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-004",
+        "dataSection": "contract",
+        "userId": "u-pm-04",
+        "approverUserId": "u-senior-01"
+      },
+      {
+        "projectId": "PRJ-1403-005",
+        "dataSection": "general",
+        "userId": "u-pm-05",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-005",
+        "dataSection": "progress",
+        "userId": "u-pm-05",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-005",
+        "dataSection": "financial",
+        "userId": "u-fin-02",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-005",
+        "dataSection": "contract",
+        "userId": "u-pm-05",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-006",
+        "dataSection": "general",
+        "userId": "u-pm-06",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-006",
+        "dataSection": "progress",
+        "userId": "u-pm-06",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-006",
+        "dataSection": "financial",
+        "userId": "u-fin-03",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-006",
+        "dataSection": "contract",
+        "userId": "u-pm-06",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-007",
+        "dataSection": "general",
+        "userId": "u-pm-07",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-007",
+        "dataSection": "progress",
+        "userId": "u-pm-07",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-007",
+        "dataSection": "financial",
+        "userId": "u-fin-01",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-007",
+        "dataSection": "contract",
+        "userId": "u-pm-07",
+        "approverUserId": "u-senior-02"
+      },
+      {
+        "projectId": "PRJ-1403-008",
+        "dataSection": "general",
+        "userId": "u-pm-08",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-008",
+        "dataSection": "progress",
+        "userId": "u-pm-08",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-008",
+        "dataSection": "financial",
+        "userId": "u-fin-02",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-008",
+        "dataSection": "contract",
+        "userId": "u-pm-08",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-009",
+        "dataSection": "general",
+        "userId": "u-pm-09",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-009",
+        "dataSection": "progress",
+        "userId": "u-pm-09",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-009",
+        "dataSection": "financial",
+        "userId": "u-fin-03",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-009",
+        "dataSection": "contract",
+        "userId": "u-pm-09",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-010",
+        "dataSection": "general",
+        "userId": "u-pm-10",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-010",
+        "dataSection": "progress",
+        "userId": "u-pm-10",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-010",
+        "dataSection": "financial",
+        "userId": "u-fin-03",
+        "approverUserId": "u-senior-03"
+      },
+      {
+        "projectId": "PRJ-1403-010",
+        "dataSection": "contract",
+        "userId": "u-pm-10",
+        "approverUserId": "u-senior-03"
+      }
+    ]
   },
   "projects": [
     {
@@ -91,22 +838,295 @@
       "clientType": "خارج هلدینگ",
       "client": "شرکت توسعه فناوری آریا",
       "manager": "مریم نادری",
+      "managerUserId": "u-pm-01",
       "costCenterCode": "100001",
+      "contractFinancialType": "ریالی، ارزی",
+      "currencyType": "دلار",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "68,000,000,000 ریال"], ["بودجه ارزی", "120,000 دلار"], ["نرخ تبدیل", "580,000 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "137,600,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "18,400"], ["پیمانکاری", "21,500,000,000 ریال"], ["متریال، تست و سایر هزینه", "8,800,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "12,750"], ["پیمانکاری", "14,300,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "5,400,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "57,200,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "80,400,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "62,000,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "51,000,000,000 ریال"], ["مانده پرداخت", "11,000,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "142,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "9,000,000,000 ریال"], ["مبلغ کل دریافتی تا کنون", "51,000,000,000 ریال"], ["مبلغ باقی‌مانده قرارداد", "91,000,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "شرکت توسعه فناوری آریا"], ["کد پروژه", "PRJ-1403-001"], ["مدیر پروژه", "مریم نادری"], ["تاریخ پایان برنامه‌ای", "1404/09/30"], ["تاریخ شروع", "1403/02/01"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "68,000,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "120,000 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "580,000 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "137,600,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "6,200"
+          ],
+          [
+            "پیمانکاری",
+            "33,024,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "15,136,000,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "3,658"
+          ],
+          [
+            "پیمانکاری",
+            "19,484,160,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "8,930,240,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "56,416,000,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "81,184,000,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "63,323,520,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "51,925,286,400 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "11,398,233,600 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "143,104,000,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "4,293,120,000 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "51,925,286,400 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "91,178,713,600 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "شرکت توسعه فناوری آریا"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-001"
+          ],
+          [
+            "مدیر پروژه",
+            "مریم نادری"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1404/09/30"
+          ],
+          [
+            "تاریخ شروع",
+            "1403/02/01"
+          ]
+        ],
         "projectStatus": "در حال اجرا",
-        "kpis": [{ "title": "CPI", "value": "0.93", "percent": 93, "color": "#059669" }, { "title": "SPI", "value": "0.96", "percent": 96, "color": "#3b82f6" }, { "title": "مالی", "value": "0.77", "percent": 77, "color": "#16a34a" }],
-        "progress": { "percent": 67, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "72٪", "highlight": true }, { "label": "صرف شده", "value": "61٪" }, { "label": "برنامه", "value": "70٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [58, 42], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [61, 39], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [0, 8, 17, 27, 39, 50, 60, 70, 80, 90, 97, 100], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [0, 7, 15, 24, 34, 45, 56, 67, null, null, null, null], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [0, 10, 21, 31, 43, 55, 64, 72, null, null, null, null], "color": "#16a34a" }, { "label": "صرف شده", "data": [0, 6, 14, 23, 33, 42, 52, 61, null, null, null, null], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "0.90",
+            "percent": 90,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.92",
+            "percent": 92,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.59",
+            "percent": 59,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 67,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "74٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "59٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "75٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            59,
+            41
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            59,
+            41
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                5,
+                12,
+                19,
+                22,
+                29,
+                36,
+                39,
+                46,
+                52,
+                null,
+                null,
+                null
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                12,
+                19,
+                26,
+                29,
+                36,
+                43,
+                46,
+                53,
+                59,
+                null,
+                null,
+                null
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                5,
+                10,
+                15,
+                19,
+                25,
+                30,
+                34,
+                40,
+                44,
+                null,
+                null,
+                null
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                5,
+                10,
+                15,
+                19,
+                25,
+                30,
+                34,
+                40,
+                44,
+                null,
+                null,
+                null
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     },
     {
@@ -116,22 +1136,295 @@
       "clientType": "خارج هلدینگ",
       "client": "شرکت بازرگانی سپهر",
       "manager": "علی رضایی",
+      "managerUserId": "u-pm-02",
       "costCenterCode": "100014",
+      "contractFinancialType": "ریالی، ارزی",
+      "currencyType": "دلار",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "44,500,000,000 ریال"], ["بودجه ارزی", "35,000 دلار"], ["نرخ تبدیل", "575,000 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "64,625,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "11,600"], ["پیمانکاری", "8,200,000,000 ریال"], ["متریال، تست و سایر هزینه", "4,100,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "1,900"], ["پیمانکاری", "1,200,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "650,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "57,900,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "6,725,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "2,800,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "1,500,000,000 ریال"], ["مانده پرداخت", "1,300,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "69,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "4,500,000,000 ریال"], ["مبلغ کل دریافتی تا کنون", "1,500,000,000 ریال"], ["مبلغ باقی‌مانده قرارداد", "67,500,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "شرکت بازرگانی سپهر"], ["کد پروژه", "PRJ-1403-002"], ["مدیر پروژه", "علی رضایی"], ["تاریخ پایان برنامه‌ای", "1404/06/31"], ["تاریخ شروع", "1403/10/01"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "44,500,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "35,000 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "575,000 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "64,625,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "7,650"
+          ],
+          [
+            "پیمانکاری",
+            "15,510,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "7,108,750,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "1,071"
+          ],
+          [
+            "پیمانکاری",
+            "2,171,400,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "995,225,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "55,577,500,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "9,047,500,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "7,057,050,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "5,786,781,000 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "1,270,269,000 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "67,985,500,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "2,719,420,000 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "5,786,781,000 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "62,198,719,000 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "شرکت بازرگانی سپهر"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-002"
+          ],
+          [
+            "مدیر پروژه",
+            "علی رضایی"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1404/12/20"
+          ],
+          [
+            "تاریخ شروع",
+            "1403/07/15"
+          ]
+        ],
         "projectStatus": "در انتظار تایید",
-        "kpis": [{ "title": "CPI", "value": "1.08", "percent": 100, "color": "#059669" }, { "title": "SPI", "value": "0.88", "percent": 88, "color": "#3b82f6" }, { "title": "مالی", "value": "0.22", "percent": 22, "color": "#16a34a" }],
-        "progress": { "percent": 12, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "18٪", "highlight": true }, { "label": "صرف شده", "value": "10٪" }, { "label": "برنامه", "value": "14٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [10, 90], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [10, 90], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [0, 0, 0, 0, 0, 0, 2, 7, 14, 29, 46, 62], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [0, 0, 0, 0, 0, 0, 1, 5, 12, null, null, null], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [0, 0, 0, 0, 0, 0, 4, 10, 18, null, null, null], "color": "#16a34a" }, { "label": "صرف شده", "data": [0, 0, 0, 0, 0, 0, 1, 4, 10, null, null, null], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "0.99",
+            "percent": 99,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.75",
+            "percent": 75,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.14",
+            "percent": 14,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 18,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "26٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "14٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "26٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            14,
+            86
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            14,
+            86
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                1,
+                4,
+                7,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                9,
+                12,
+                15,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                1,
+                2,
+                4,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                1,
+                2,
+                4,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     },
     {
@@ -141,197 +1434,2381 @@
       "clientType": "داخل هلدینگ",
       "client": "معاونت فناوری هلدینگ",
       "manager": "سارا کیانی",
+      "managerUserId": "u-pm-03",
       "costCenterCode": "100028",
+      "contractFinancialType": "ریالی، ارزی",
+      "currencyType": "دلار",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "96,000,000,000 ریال"], ["بودجه ارزی", "210,000 دلار"], ["نرخ تبدیل", "560,000 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "213,600,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "9,800"], ["پیمانکاری", "74,000,000,000 ریال"], ["متریال، تست و سایر هزینه", "86,000,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "10,100"], ["پیمانکاری", "71,500,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "82,200,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "27,300,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "186,300,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "180,000,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "174,500,000,000 ریال"], ["مانده پرداخت", "5,500,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "218,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "0 ریال"], ["مبلغ کل دریافتی تا کنون", "174,500,000,000 ریال"], ["مبلغ باقی‌مانده قرارداد", "43,500,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "معاونت فناوری هلدینگ"], ["کد پروژه", "PRJ-1403-003"], ["مدیر پروژه", "سارا کیانی"], ["تاریخ پایان برنامه‌ای", "1403/12/25"], ["تاریخ شروع", "1402/11/15"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "96,000,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "210,000 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "560,000 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "213,600,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "9,100"
+          ],
+          [
+            "پیمانکاری",
+            "51,264,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "23,496,000,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "8,736"
+          ],
+          [
+            "پیمانکاری",
+            "49,213,440,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "22,556,160,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "8,544,000,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "205,056,000,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "159,943,680,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "131,153,817,600 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "28,789,862,400 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "227,270,400,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "11,363,520,000 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "131,153,817,600 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "96,116,582,400 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "معاونت فناوری هلدینگ"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-003"
+          ],
+          [
+            "مدیر پروژه",
+            "سارا کیانی"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1403/10/30"
+          ],
+          [
+            "تاریخ شروع",
+            "1402/11/01"
+          ]
+        ],
         "projectStatus": "تکمیل شده",
-        "kpis": [{ "title": "CPI", "value": "1.02", "percent": 100, "color": "#059669" }, { "title": "SPI", "value": "1.00", "percent": 100, "color": "#3b82f6" }, { "title": "مالی", "value": "0.94", "percent": 94, "color": "#16a34a" }],
-        "progress": { "percent": 100, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "100٪", "highlight": true }, { "label": "صرف شده", "value": "87٪" }, { "label": "برنامه", "value": "100٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [87, 13], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [87, 13], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [8, 18, 29, 41, 52, 64, 76, 86, 94, 98, 100, 100], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [7, 17, 31, 44, 56, 67, 78, 89, 96, 99, 100, 100], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [10, 21, 35, 48, 60, 73, 84, 92, 98, 100, 100, 100], "color": "#16a34a" }, { "label": "صرف شده", "data": [6, 15, 25, 37, 48, 58, 69, 77, 83, 86, 87, 87], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "0.83",
+            "percent": 83,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.94",
+            "percent": 94,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.96",
+            "percent": 96,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 100,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "100٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "96٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "100٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            96,
+            4
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            96,
+            4
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                8,
+                18,
+                27,
+                33,
+                43,
+                52,
+                58,
+                68,
+                77,
+                83,
+                93,
+                100
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                8,
+                18,
+                27,
+                33,
+                43,
+                52,
+                58,
+                68,
+                77,
+                83,
+                93,
+                100
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                8,
+                16,
+                24,
+                32,
+                40,
+                48,
+                56,
+                64,
+                72,
+                80,
+                88,
+                96
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                8,
+                16,
+                24,
+                32,
+                40,
+                48,
+                56,
+                64,
+                72,
+                80,
+                88,
+                96
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     },
     {
-      "id": "PRJ-1404-004",
+      "id": "PRJ-1403-004",
       "name": "داشبورد مالی هلدینگ",
       "status": "در حال اجرا",
       "clientType": "داخل هلدینگ",
       "client": "شرکت سرمایه‌گذاری پارس",
       "manager": "حامد احمدی",
+      "managerUserId": "u-pm-04",
       "costCenterCode": "100043",
+      "contractFinancialType": "ریالی",
+      "currencyType": "",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "38,000,000,000 ریال"], ["بودجه ارزی", "0 دلار"], ["نرخ تبدیل", "0 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "38,000,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "8,900"], ["پیمانکاری", "3,600,000,000 ریال"], ["متریال، تست و سایر هزینه", "1,800,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "5,700"], ["پیمانکاری", "2,200,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "920,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "14,100,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "23,900,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "18,700,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "16,400,000,000 ریال"], ["مانده پرداخت", "2,300,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "41,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "1,200,000,000 ریال"], ["مبلغ کل دریافتی تا کنون", "16,400,000,000 ریال"], ["مبلغ باقی‌مانده قرارداد", "24,600,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "شرکت سرمایه‌گذاری پارس"], ["کد پروژه", "PRJ-1404-004"], ["مدیر پروژه", "حامد احمدی"], ["تاریخ پایان برنامه‌ای", "1404/11/30"], ["تاریخ شروع", "1404/01/20"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "38,000,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "0 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "0 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "38,000,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "10,550"
+          ],
+          [
+            "پیمانکاری",
+            "9,120,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "4,180,000,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "6,541"
+          ],
+          [
+            "پیمانکاری",
+            "5,654,400,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "2,591,600,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "14,440,000,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "23,560,000,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "18,376,800,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "15,068,976,000 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "3,307,824,000 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "40,888,000,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "1,226,640,000 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "15,068,976,000 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "25,819,024,000 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "شرکت سرمایه‌گذاری پارس"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-004"
+          ],
+          [
+            "مدیر پروژه",
+            "حامد احمدی"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1404/06/31"
+          ],
+          [
+            "تاریخ شروع",
+            "1403/03/20"
+          ]
+        ],
         "projectStatus": "در حال اجرا",
-        "kpis": [{ "title": "CPI", "value": "0.91", "percent": 91, "color": "#059669" }, { "title": "SPI", "value": "1.04", "percent": 100, "color": "#3b82f6" }, { "title": "مالی", "value": "0.69", "percent": 69, "color": "#16a34a" }],
-        "progress": { "percent": 58, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "63٪", "highlight": true }, { "label": "صرف شده", "value": "63٪" }, { "label": "برنامه", "value": "56٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [63, 37], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [63, 37], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [3, 9, 17, 27, 38, 47, 56, 66, 76, 86, 94, 100], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [4, 10, 20, 31, 42, 51, 58, null, null, null, null, null], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [6, 14, 24, 36, 47, 56, 63, null, null, null, null, null], "color": "#16a34a" }, { "label": "صرف شده", "data": [2, 8, 18, 30, 43, 53, 63, null, null, null, null, null], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "0.90",
+            "percent": 90,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.91",
+            "percent": 91,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.62",
+            "percent": 62,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 58,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "65٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "62٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "66٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            62,
+            38
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            62,
+            38
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                5,
+                11,
+                17,
+                19,
+                25,
+                31,
+                34,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                12,
+                18,
+                24,
+                26,
+                32,
+                38,
+                41,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                5,
+                11,
+                16,
+                20,
+                26,
+                31,
+                36,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                5,
+                11,
+                16,
+                20,
+                26,
+                31,
+                36,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     },
     {
-      "id": "PRJ-1404-005",
+      "id": "PRJ-1403-005",
       "name": "اتوماسیون منابع انسانی",
       "status": "متوقف شده",
       "clientType": "داخل هلدینگ",
       "client": "مدیریت منابع انسانی هلدینگ",
       "manager": "نیما شریفی",
+      "managerUserId": "u-pm-05",
       "costCenterCode": "100057",
+      "contractFinancialType": "ریالی، ارزی",
+      "currencyType": "دلار",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "29,000,000,000 ریال"], ["بودجه ارزی", "15,000 دلار"], ["نرخ تبدیل", "570,000 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "37,550,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "7,200"], ["پیمانکاری", "4,500,000,000 ریال"], ["متریال، تست و سایر هزینه", "1,100,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "2,400"], ["پیمانکاری", "1,600,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "480,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "26,900,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "10,650,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "7,300,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "5,900,000,000 ریال"], ["مانده پرداخت", "1,400,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "39,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "6,800,000,000 ریال"], ["مبلغ کل دریافتی تا کنون", "5,900,000,000 ریال"], ["مبلغ باقی‌مانده قرارداد", "33,100,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "مدیریت منابع انسانی هلدینگ"], ["کد پروژه", "PRJ-1404-005"], ["مدیر پروژه", "نیما شریفی"], ["تاریخ پایان برنامه‌ای", "1405/03/31"], ["تاریخ شروع", "1404/02/10"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "29,000,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "15,000 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "570,000 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "37,550,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "12,000"
+          ],
+          [
+            "پیمانکاری",
+            "9,012,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "4,130,500,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "1,800"
+          ],
+          [
+            "پیمانکاری",
+            "1,351,800,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "619,575,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "31,917,500,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "5,632,500,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "4,393,350,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "3,602,547,000 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "790,803,000 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "40,854,400,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "1,634,176,000 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "3,602,547,000 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "37,251,853,000 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "مدیریت منابع انسانی هلدینگ"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-005"
+          ],
+          [
+            "مدیر پروژه",
+            "نیما شریفی"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1404/04/30"
+          ],
+          [
+            "تاریخ شروع",
+            "1403/01/18"
+          ]
+        ],
         "projectStatus": "متوقف شده",
-        "kpis": [{ "title": "CPI", "value": "0.82", "percent": 82, "color": "#059669" }, { "title": "SPI", "value": "0.57", "percent": 57, "color": "#3b82f6" }, { "title": "مالی", "value": "0.55", "percent": 55, "color": "#16a34a" }],
-        "progress": { "percent": 23, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "31٪", "highlight": true }, { "label": "صرف شده", "value": "28٪" }, { "label": "برنامه", "value": "40٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [28, 72], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [28, 72], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [0, 6, 14, 23, 32, 40, 49, 58, 67, 78, 90, 100], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [0, 5, 12, 19, 23, 23, null, null, null, null, null, null], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [0, 8, 17, 25, 31, 31, null, null, null, null, null, null], "color": "#16a34a" }, { "label": "صرف شده", "data": [0, 4, 11, 19, 28, 28, null, null, null, null, null, null], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "0.99",
+            "percent": 99,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.79",
+            "percent": 79,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.15",
+            "percent": 15,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 23,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "31٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "15٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "31٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            15,
+            85
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            15,
+            85
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                2,
+                5,
+                8,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                10,
+                13,
+                16,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                1,
+                3,
+                4,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                1,
+                3,
+                4,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     },
     {
-      "id": "PRJ-1404-006",
+      "id": "PRJ-1403-006",
       "name": "سامانه پایش تولید",
       "status": "در حال اجرا",
       "clientType": "خارج هلدینگ",
       "client": "شرکت تولیدی نوآوران",
       "manager": "الهام مرادی",
+      "managerUserId": "u-pm-06",
       "costCenterCode": "100066",
+      "contractFinancialType": "ریالی، ارزی",
+      "currencyType": "دلار",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "52,000,000,000 ریال"], ["بودجه ارزی", "80,000 دلار"], ["نرخ تبدیل", "590,000 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "99,200,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "13,700"], ["پیمانکاری", "16,000,000,000 ریال"], ["متریال، تست و سایر هزینه", "10,500,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "8,250"], ["پیمانکاری", "9,300,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "6,200,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "49,800,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "49,400,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "41,000,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "34,000,000,000 ریال"], ["مانده پرداخت", "7,000,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "104,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "2,000,000,000 ریال"], ["مبلغ کل دریافتی تا کنون", "34,000,000,000 ریال"], ["مبلغ باقی‌مانده قرارداد", "70,000,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "شرکت تولیدی نوآوران"], ["کد پروژه", "PRJ-1404-006"], ["مدیر پروژه", "الهام مرادی"], ["تاریخ پایان برنامه‌ای", "1405/01/31"], ["تاریخ شروع", "1403/12/01"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "52,000,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "80,000 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "590,000 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "99,200,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "13,450"
+          ],
+          [
+            "پیمانکاری",
+            "23,808,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "10,912,000,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "6,725"
+          ],
+          [
+            "پیمانکاری",
+            "11,904,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "5,456,000,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "49,600,000,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "49,600,000,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "38,688,000,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "31,724,160,000 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "6,963,840,000 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "109,120,000,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "5,456,000,000 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "31,724,160,000 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "77,395,840,000 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "شرکت تولیدی نوآوران"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-006"
+          ],
+          [
+            "مدیر پروژه",
+            "الهام مرادی"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1404/08/15"
+          ],
+          [
+            "تاریخ شروع",
+            "1403/02/25"
+          ]
+        ],
         "projectStatus": "در حال اجرا",
-        "kpis": [{ "title": "CPI", "value": "1.01", "percent": 100, "color": "#059669" }, { "title": "SPI", "value": "0.92", "percent": 92, "color": "#3b82f6" }, { "title": "مالی", "value": "0.69", "percent": 69, "color": "#16a34a" }],
-        "progress": { "percent": 54, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "60٪", "highlight": true }, { "label": "صرف شده", "value": "50٪" }, { "label": "برنامه", "value": "59٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [50, 50], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [50, 50], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [5, 12, 21, 32, 43, 51, 59, 68, 77, 86, 95, 100], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [4, 11, 19, 29, 39, 47, 54, null, null, null, null, null], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [7, 15, 25, 36, 46, 54, 60, null, null, null, null, null], "color": "#16a34a" }, { "label": "صرف شده", "data": [3, 10, 18, 28, 38, 45, 50, null, null, null, null, null], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "0.92",
+            "percent": 92,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.90",
+            "percent": 90,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.50",
+            "percent": 50,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 54,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "63٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "50٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "62٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            50,
+            50
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            50,
+            50
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                4,
+                10,
+                16,
+                18,
+                24,
+                29,
+                31,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                13,
+                19,
+                25,
+                27,
+                33,
+                38,
+                40,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                4,
+                9,
+                13,
+                17,
+                21,
+                25,
+                29,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                4,
+                9,
+                13,
+                17,
+                21,
+                25,
+                29,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     },
     {
-      "id": "PRJ-1404-007",
+      "id": "PRJ-1403-007",
       "name": "یکپارچه‌سازی انبارها",
       "status": "در حال اجرا",
       "clientType": "خارج هلدینگ",
       "client": "شرکت پخش افق",
       "manager": "رضا کاظمی",
+      "managerUserId": "u-pm-07",
       "costCenterCode": "100079",
+      "contractFinancialType": "ریالی، ارزی",
+      "currencyType": "دلار",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "73,000,000,000 ریال"], ["بودجه ارزی", "45,000 دلار"], ["نرخ تبدیل", "585,000 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "99,325,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "16,200"], ["پیمانکاری", "12,400,000,000 ریال"], ["متریال، تست و سایر هزینه", "7,900,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "6,900"], ["پیمانکاری", "5,300,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "3,700,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "61,600,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "37,725,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "29,000,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "21,500,000,000 ریال"], ["مانده پرداخت", "7,500,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "101,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "3,600,000,000 ریال"], ["مبلغ کل دریافتی تا کنون", "21,500,000,000 ریال"], ["مبلغ باقی‌مانده قرارداد", "79,500,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "شرکت پخش افق"], ["کد پروژه", "PRJ-1404-007"], ["مدیر پروژه", "رضا کاظمی"], ["تاریخ پایان برنامه‌ای", "1405/05/31"], ["تاریخ شروع", "1404/03/01"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "73,000,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "45,000 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "585,000 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "99,325,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "14,900"
+          ],
+          [
+            "پیمانکاری",
+            "23,838,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "10,925,750,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "5,364"
+          ],
+          [
+            "پیمانکاری",
+            "8,581,680,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "3,933,270,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "63,568,000,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "35,757,000,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "27,890,460,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "22,870,177,200 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "5,020,282,800 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "110,449,400,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "3,313,482,000 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "22,870,177,200 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "87,579,222,800 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "شرکت پخش افق"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-007"
+          ],
+          [
+            "مدیر پروژه",
+            "رضا کاظمی"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1404/11/10"
+          ],
+          [
+            "تاریخ شروع",
+            "1403/05/10"
+          ]
+        ],
         "projectStatus": "در حال اجرا",
-        "kpis": [{ "title": "CPI", "value": "0.95", "percent": 95, "color": "#059669" }, { "title": "SPI", "value": "0.84", "percent": 84, "color": "#3b82f6" }, { "title": "مالی", "value": "0.57", "percent": 57, "color": "#16a34a" }],
-        "progress": { "percent": 36, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "44٪", "highlight": true }, { "label": "صرف شده", "value": "38٪" }, { "label": "برنامه", "value": "43٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [38, 62], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [38, 62], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [0, 0, 7, 15, 25, 34, 43, 53, 64, 75, 88, 100], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [0, 0, 6, 13, 21, 29, 36, null, null, null, null, null], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [0, 0, 8, 18, 28, 37, 44, null, null, null, null, null], "color": "#16a34a" }, { "label": "صرف شده", "data": [0, 0, 5, 14, 23, 31, 38, null, null, null, null, null], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "0.95",
+            "percent": 95,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.86",
+            "percent": 86,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.36",
+            "percent": 36,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 36,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "43٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "36٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "44٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            36,
+            64
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            36,
+            64
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                3,
+                7,
+                11,
+                12,
+                16,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                10,
+                14,
+                18,
+                19,
+                23,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                3,
+                6,
+                9,
+                12,
+                15,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                3,
+                6,
+                9,
+                12,
+                15,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     },
     {
-      "id": "PRJ-1404-008",
+      "id": "PRJ-1403-008",
       "name": "اپلیکیشن میدانی فروش",
       "status": "تکمیل شده",
       "clientType": "خارج هلدینگ",
       "client": "شرکت فروش دیجیتال مهر",
       "manager": "فاطمه جعفری",
+      "managerUserId": "u-pm-08",
       "costCenterCode": "100083",
+      "contractFinancialType": "ریالی، ارزی",
+      "currencyType": "دلار",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "31,000,000,000 ریال"], ["بودجه ارزی", "22,000 دلار"], ["نرخ تبدیل", "565,000 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "43,430,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "7,800"], ["پیمانکاری", "6,300,000,000 ریال"], ["متریال، تست و سایر هزینه", "2,400,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "7,300"], ["پیمانکاری", "5,900,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "2,150,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "4,930,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "38,500,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "37,200,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "34,800,000,000 ریال"], ["مانده پرداخت", "2,400,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "45,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "0 ریال"], ["مبلغ کل دریافتی تا کنون", "34,800,000,000 ریال"], ["مبلغ باقی‌مانده قرارداد", "10,200,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "شرکت فروش دیجیتال مهر"], ["کد پروژه", "PRJ-1404-008"], ["مدیر پروژه", "فاطمه جعفری"], ["تاریخ پایان برنامه‌ای", "1404/04/31"], ["تاریخ شروع", "1403/05/15"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "31,000,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "22,000 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "565,000 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "43,430,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "16,350"
+          ],
+          [
+            "پیمانکاری",
+            "10,423,200,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "4,777,300,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "15,696"
+          ],
+          [
+            "پیمانکاری",
+            "10,006,272,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "4,586,208,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "1,737,200,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "41,692,800,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "32,520,384,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "26,666,714,880 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "5,853,669,120 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "48,815,320,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "1,952,612,800 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "26,666,714,880 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "22,148,605,120 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "شرکت فروش دیجیتال مهر"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-008"
+          ],
+          [
+            "مدیر پروژه",
+            "فاطمه جعفری"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1403/08/30"
+          ],
+          [
+            "تاریخ شروع",
+            "1402/09/01"
+          ]
+        ],
         "projectStatus": "تکمیل شده",
-        "kpis": [{ "title": "CPI", "value": "0.98", "percent": 98, "color": "#059669" }, { "title": "SPI", "value": "1.03", "percent": 100, "color": "#3b82f6" }, { "title": "مالی", "value": "0.90", "percent": 90, "color": "#16a34a" }],
-        "progress": { "percent": 100, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "100٪", "highlight": true }, { "label": "صرف شده", "value": "89٪" }, { "label": "برنامه", "value": "100٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [89, 11], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [89, 11], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [12, 24, 36, 49, 62, 74, 84, 92, 97, 100, 100, 100], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [10, 23, 38, 52, 66, 78, 88, 95, 99, 100, 100, 100], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [14, 29, 43, 57, 71, 83, 92, 98, 100, 100, 100, 100], "color": "#16a34a" }, { "label": "صرف شده", "data": [9, 21, 34, 47, 60, 71, 80, 86, 88, 89, 89, 89], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "0.83",
+            "percent": 83,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.94",
+            "percent": 94,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.96",
+            "percent": 96,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 100,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "100٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "96٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "100٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            96,
+            4
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            96,
+            4
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                8,
+                18,
+                27,
+                33,
+                43,
+                52,
+                58,
+                68,
+                77,
+                83,
+                93,
+                100
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                8,
+                18,
+                27,
+                33,
+                43,
+                52,
+                58,
+                68,
+                77,
+                83,
+                93,
+                100
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                8,
+                16,
+                24,
+                32,
+                40,
+                48,
+                56,
+                64,
+                72,
+                80,
+                88,
+                96
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                8,
+                16,
+                24,
+                32,
+                40,
+                48,
+                56,
+                64,
+                72,
+                80,
+                88,
+                96
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     },
     {
-      "id": "PRJ-1405-009",
+      "id": "PRJ-1403-009",
       "name": "سامانه مدیریت اسناد",
       "status": "در انتظار تایید",
       "clientType": "داخل هلدینگ",
       "client": "اداره حقوقی و اسناد",
       "manager": "پویا اکبری",
+      "managerUserId": "u-pm-09",
       "costCenterCode": "100094",
+      "contractFinancialType": "ریالی، ارزی",
+      "currencyType": "دلار",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "25,000,000,000 ریال"], ["بودجه ارزی", "8,000 دلار"], ["نرخ تبدیل", "600,000 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "29,800,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "5,900"], ["پیمانکاری", "3,200,000,000 ریال"], ["متریال، تست و سایر هزینه", "950,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "800"], ["پیمانکاری", "400,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "120,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "27,600,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "2,200,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "900,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "0 ریال"], ["مانده پرداخت", "900,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "31,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "2,400,000,000 ریال"], ["مبلغ کل دریافتی تا کنون", "0 ریال"], ["مبلغ باقی‌مانده قرارداد", "31,000,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "اداره حقوقی و اسناد"], ["کد پروژه", "PRJ-1405-009"], ["مدیر پروژه", "پویا اکبری"], ["تاریخ پایان برنامه‌ای", "1405/10/30"], ["تاریخ شروع", "1405/01/15"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "25,000,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "8,000 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "600,000 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "29,800,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "17,800"
+          ],
+          [
+            "پیمانکاری",
+            "7,152,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "3,278,000,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "1,246"
+          ],
+          [
+            "پیمانکاری",
+            "500,640,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "229,460,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "27,714,000,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "2,086,000,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "1,627,080,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "1,334,205,600 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "292,874,400 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "33,852,800,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "1,692,640,000 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "1,334,205,600 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "32,518,594,400 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "اداره حقوقی و اسناد"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-009"
+          ],
+          [
+            "مدیر پروژه",
+            "پویا اکبری"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1404/12/29"
+          ],
+          [
+            "تاریخ شروع",
+            "1403/09/01"
+          ]
+        ],
         "projectStatus": "در انتظار تایید",
-        "kpis": [{ "title": "CPI", "value": "1.15", "percent": 100, "color": "#059669" }, { "title": "SPI", "value": "0.76", "percent": 76, "color": "#3b82f6" }, { "title": "مالی", "value": "0.00", "percent": 0, "color": "#16a34a" }],
-        "progress": { "percent": 7, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "12٪", "highlight": true }, { "label": "صرف شده", "value": "7٪" }, { "label": "برنامه", "value": "9٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [7, 93], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [7, 93], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [1, 4, 9, 17, 28, 40, 53, 66, 78, 90, 97, 100], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [1, 3, 7, null, null, null, null, null, null, null, null, null], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [2, 6, 12, null, null, null, null, null, null, null, null, null], "color": "#16a34a" }, { "label": "صرف شده", "data": [1, 3, 7, null, null, null, null, null, null, null, null, null], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "1.01",
+            "percent": 101,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.72",
+            "percent": 72,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.07",
+            "percent": 7,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 12,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "21٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "7٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "20٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            7,
+            93
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            7,
+            93
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                1,
+                3,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                10,
+                12,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                1,
+                1,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                1,
+                1,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     },
     {
-      "id": "PRJ-1405-010",
+      "id": "PRJ-1403-010",
       "name": "نوسازی شبکه شعب",
       "status": "در حال اجرا",
-      "clientType": "داخل هلدینگ",
+      "clientType": "خارج هلدینگ",
       "client": "شبکه شعب شرق",
       "manager": "نگار سلطانی",
+      "managerUserId": "u-pm-10",
       "costCenterCode": "100108",
+      "contractFinancialType": "ریالی، ارزی",
+      "currencyType": "دلار",
       "dashboard": {
-        "budgetRows": [["بودجه ریالی", "88,000,000,000 ریال"], ["بودجه ارزی", "160,000 دلار"], ["نرخ تبدیل", "595,000 ریال"]],
-        "budgetEquivalent": ["معادل ریالی کل بودجه", "183,200,000,000 ریال"],
-        "definedCosts": [["نفرساعت", "12,300"], ["پیمانکاری", "63,000,000,000 ریال"], ["متریال، تست و سایر هزینه", "34,000,000,000 ریال"]],
-        "actualCosts": [["نفرساعت", "4,150"], ["پیمانکاری", "18,500,000,000 ریال"], ["متریال، تست و سایر هزینه‌ها", "12,800,000,000 ریال"]],
-        "budgetRemaining": ["باقی‌مانده بودجه", "128,300,000,000 ریال"],
-        "costRows": [["هزینه انجام شده کل", "54,900,000,000 ریال"], ["صورت وضعیت‌های تایید شده", "42,000,000,000 ریال"], ["صورت وضعیت‌های پرداخت شده", "31,000,000,000 ریال"], ["مانده پرداخت", "11,000,000,000 ریال"]],
-        "contractRows": [["مبلغ کل قرارداد/متمم/الحاقیه‌ها", "190,000,000,000 ریال"], ["قرارداد/متمم/الحاقیه‌های بلاتکلیف", "12,500,000,000 ریال"], ["مبلغ کل دریافتی تا کنون", "31,000,000,000 ریال"], ["مبلغ باقی‌مانده قرارداد", "159,000,000,000 ریال"]],
-        "projectInfo": [["کارفرما", "شبکه شعب شرق"], ["کد پروژه", "PRJ-1405-010"], ["مدیر پروژه", "نگار سلطانی"], ["تاریخ پایان برنامه‌ای", "1406/02/31"], ["تاریخ شروع", "1404/11/01"]],
+        "budgetRows": [
+          [
+            "بودجه ریالی",
+            "88,000,000,000 ریال"
+          ],
+          [
+            "بودجه ارزی",
+            "160,000 دلار"
+          ],
+          [
+            "نرخ تبدیل",
+            "595,000 ریال"
+          ]
+        ],
+        "budgetEquivalent": [
+          "معادل ریالی کل بودجه",
+          "183,200,000,000 ریال"
+        ],
+        "definedCosts": [
+          [
+            "نفرساعت",
+            "19,250"
+          ],
+          [
+            "پیمانکاری",
+            "43,968,000,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه",
+            "20,152,000,000 ریال"
+          ]
+        ],
+        "actualCosts": [
+          [
+            "نفرساعت",
+            "5,198"
+          ],
+          [
+            "پیمانکاری",
+            "11,871,360,000 ریال"
+          ],
+          [
+            "متریال، تست و سایر هزینه‌ها",
+            "5,441,040,000 ریال"
+          ]
+        ],
+        "budgetRemaining": [
+          "باقی‌مانده بودجه",
+          "133,736,000,000 ریال"
+        ],
+        "costRows": [
+          [
+            "هزینه انجام شده کل",
+            "49,464,000,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های تایید شده",
+            "38,581,920,000 ریال"
+          ],
+          [
+            "صورت وضعیت‌های پرداخت شده",
+            "31,637,174,400 ریال"
+          ],
+          [
+            "مانده پرداخت",
+            "6,944,745,600 ریال"
+          ]
+        ],
+        "contractRows": [
+          [
+            "مبلغ کل قرارداد/متمم/الحاقیه‌ها",
+            "210,313,600,000 ریال"
+          ],
+          [
+            "قرارداد/متمم/الحاقیه‌های بلاتکلیف",
+            "6,309,408,000 ریال"
+          ],
+          [
+            "مبلغ کل دریافتی تا کنون",
+            "31,637,174,400 ریال"
+          ],
+          [
+            "مبلغ باقی‌مانده قرارداد",
+            "178,676,425,600 ریال"
+          ]
+        ],
+        "projectInfo": [
+          [
+            "کارفرما",
+            "شبکه شعب شرق"
+          ],
+          [
+            "کد پروژه",
+            "PRJ-1403-010"
+          ],
+          [
+            "مدیر پروژه",
+            "نگار سلطانی"
+          ],
+          [
+            "تاریخ پایان برنامه‌ای",
+            "1405/02/31"
+          ],
+          [
+            "تاریخ شروع",
+            "1403/04/01"
+          ]
+        ],
         "projectStatus": "در حال اجرا",
-        "kpis": [{ "title": "CPI", "value": "0.89", "percent": 89, "color": "#059669" }, { "title": "SPI", "value": "0.93", "percent": 93, "color": "#3b82f6" }, { "title": "مالی", "value": "0.56", "percent": 56, "color": "#16a34a" }],
-        "progress": { "percent": 31, "subtitle": "پیشرفت کل فیزیکی پروژه", "stats": [{ "label": "مدارک", "value": "35٪", "highlight": true }, { "label": "صرف شده", "value": "30٪" }, { "label": "برنامه", "value": "33٪" }] },
-        "costToBudgetChart": { "labels": ["هزینه شده", "باقی‌مانده"], "data": [30, 70], "colors": ["#ef4444", "#e5e7eb"] },
-        "budgetUsageChart": { "labels": ["مصرف شده", "باقی‌مانده"], "data": [30, 70], "colors": ["#3b82f6", "#e5e7eb"] },
-        "sCurveChart": { "labels": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"], "datasets": [{ "label": "برنامه‌ای", "data": [0, 0, 0, 4, 10, 18, 25, 33, 43, 56, 71, 86], "color": "#3b82f6" }, { "label": "پیشرفت واقعی", "data": [0, 0, 0, 3, 9, 17, 24, 31, null, null, null, null], "color": "#059669" }, { "label": "پیشرفت مدارک", "data": [0, 0, 0, 5, 12, 21, 29, 35, null, null, null, null], "color": "#16a34a" }, { "label": "صرف شده", "data": [0, 0, 0, 4, 11, 18, 25, 30, null, null, null, null], "color": "#f59e0b" }] }
+        "kpis": [
+          {
+            "title": "CPI",
+            "value": "0.97",
+            "percent": 97,
+            "color": "#059669"
+          },
+          {
+            "title": "SPI",
+            "value": "0.84",
+            "percent": 84,
+            "color": "#3b82f6"
+          },
+          {
+            "title": "مالی",
+            "value": "0.27",
+            "percent": 27,
+            "color": "#16a34a"
+          }
+        ],
+        "progress": {
+          "percent": 31,
+          "subtitle": "پیشرفت کل فیزیکی پروژه",
+          "stats": [
+            {
+              "label": "مدارک",
+              "value": "38٪",
+              "highlight": true
+            },
+            {
+              "label": "صرف شده",
+              "value": "27٪"
+            },
+            {
+              "label": "برنامه",
+              "value": "39٪"
+            }
+          ]
+        },
+        "costToBudgetChart": {
+          "labels": [
+            "هزینه شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            27,
+            73
+          ],
+          "colors": [
+            "#ef4444",
+            "#e5e7eb"
+          ]
+        },
+        "budgetUsageChart": {
+          "labels": [
+            "مصرف شده",
+            "باقی‌مانده"
+          ],
+          "data": [
+            27,
+            73
+          ],
+          "colors": [
+            "#0ea5e9",
+            "#e5e7eb"
+          ]
+        },
+        "sCurveChart": {
+          "labels": [
+            "فروردین",
+            "اردیبهشت",
+            "خرداد",
+            "تیر",
+            "مرداد",
+            "شهریور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دی",
+            "بهمن",
+            "اسفند"
+          ],
+          "datasets": [
+            {
+              "label": "برنامه‌ای",
+              "data": [
+                8,
+                17,
+                25,
+                33,
+                42,
+                50,
+                58,
+                67,
+                75,
+                83,
+                92,
+                100
+              ],
+              "color": "#3b82f6"
+            },
+            {
+              "label": "پیشرفت واقعی",
+              "data": [
+                2,
+                6,
+                10,
+                10,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#059669"
+            },
+            {
+              "label": "پیشرفت مدارک",
+              "data": [
+                9,
+                13,
+                17,
+                17,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#16a34a"
+            },
+            {
+              "label": "صرف شده",
+              "data": [
+                2,
+                5,
+                7,
+                9,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#f59e0b"
+            },
+            {
+              "label": "مالی",
+              "data": [
+                2,
+                5,
+                7,
+                9,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "color": "#8b5cf6"
+            }
+          ]
+        }
       }
     }
   ]

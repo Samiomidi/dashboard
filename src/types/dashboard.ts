@@ -62,6 +62,7 @@ export interface ProjectRecord {
   clientType: string;
   client: string;
   manager: string;
+  managerUserId?: string;
   costCenterCode: string;
   contractFinancialType?: string;
   currencyType?: string;
@@ -93,6 +94,46 @@ export interface DashboardPreferences {
   theme?: "dark" | "light";
 }
 
+export interface AccessRole {
+  description: string;
+  id: string;
+  name: string;
+  nextStep: string;
+  permissions: string[];
+  scope: string;
+  tone: string;
+}
+
+export interface AccessUser {
+  email: string;
+  firstName: string;
+  id: string;
+  lastName: string;
+  managerId: string;
+  mobile: string;
+  password: string;
+  personnelCode: string;
+  projectIds: string[];
+  roleId: string;
+  status: "active" | "inactive";
+  title: string;
+  username: string;
+}
+
+export interface ProjectDataOwner {
+  approverUserId?: string;
+  dataSection: "financial" | "progress" | "contract" | "general";
+  projectId: string;
+  userId: string;
+}
+
+export interface DashboardAccessControl {
+  dataOwners: ProjectDataOwner[];
+  jobTitles: string[];
+  roles: AccessRole[];
+  users: AccessUser[];
+}
+
 export interface BugReportAttachment {
   dataUrl: string;
   id: string;
@@ -119,14 +160,22 @@ export interface BugReportScreenshot {
   dashboardFilterState?: BugReportDashboardFilterState;
   dataUrl: string;
   dateRangeLabel?: string;
+  browserName?: string;
+  deviceModel?: string;
   filtersSummary?: BugReportFilterContext[];
   id: string;
+  ipAddress?: string;
   number: number;
   projectId?: string;
   projectName?: string;
   projectNames?: string[];
+  reporterName?: string;
+  routeLabel?: string;
+  routePath?: string;
   sectionId?: string;
   sectionTitle?: string;
+  userAgent?: string;
+  userMessage?: string;
 }
 
 export interface BugReportItem {
@@ -149,6 +198,7 @@ export interface BugReportItem {
 }
 
 export interface DashboardData {
+  accessControl?: DashboardAccessControl;
   bugReports?: BugReportItem[];
   filters: DashboardFilters;
   projects: ProjectRecord[];

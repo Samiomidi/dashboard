@@ -130,13 +130,11 @@ function writeStoredAdminDraft() {
     ADMIN_DRAFT_KEY,
     JSON.stringify({ inputs, path: window.location.pathname, savedAt: new Date().toISOString(), selects }),
   );
-  renderDraftBadge();
 }
 
 function clearStoredAdminDraft() {
   hasPendingAdminChanges = false;
   window.localStorage.removeItem(ADMIN_DRAFT_KEY);
-  document.getElementById("admin-unsaved-draft-badge")?.remove();
 }
 
 function hasStoredAdminDraft() {
@@ -206,31 +204,12 @@ function restoreStoredAdminDraft() {
         dispatchFieldEvents(field);
       });
       draft.selects?.forEach(chooseCustomSelectValue);
-      renderDraftBadge(RESTORE_MESSAGE);
     }, delay);
   });
 
   window.setTimeout(() => {
     isRestoringAdminDraft = false;
-    renderDraftBadge(RESTORE_MESSAGE);
   }, 2700);
-}
-
-function renderDraftBadge(message = "تغییرات ذخیره‌نشده پنل ادمین موقتاً روی همین دستگاه نگهداری شده است.") {
-  if (!isAdminPath() || !isAdminDirty()) {
-    document.getElementById("admin-unsaved-draft-badge")?.remove();
-    return;
-  }
-
-  let badge = document.getElementById("admin-unsaved-draft-badge");
-  if (!badge) {
-    badge = document.createElement("div");
-    badge.id = "admin-unsaved-draft-badge";
-    badge.dir = "rtl";
-    badge.className = "fixed left-4 bottom-4 z-[390] max-w-md rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold leading-7 text-emerald-700 shadow-xl shadow-slate-900/15 dark:bg-emerald-500/10 dark:text-emerald-300";
-    document.body.appendChild(badge);
-  }
-  badge.textContent = message;
 }
 
 function confirmCopy(targetText: string) {
@@ -365,7 +344,6 @@ export function installAdminUnsavedGuard() {
 
   window.addEventListener("popstate", () => {
     if (!isAdminPath() || !hasStoredAdminDraft()) return;
-    renderDraftBadge(RESTORE_MESSAGE);
   });
 
   [700, 1400, 2400].forEach((delay) => window.setTimeout(restoreStoredAdminDraft, delay));

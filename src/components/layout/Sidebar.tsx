@@ -2,10 +2,15 @@ import { useEffect, useRef, type ComponentType } from "react";
 import { sidebarItems } from "../../data/dashboardData";
 import { BuildingIcon, PanelIcon, UserIcon } from "../icons";
 
+type SidebarNavItem = (typeof sidebarItems)[number] & {
+  icon: ComponentType<{ className?: string }>;
+};
+
 interface SidebarProps {
   activeKey?: string;
   isCollapsed: boolean;
-  onSelect?: (key: string, item?: (typeof sidebarItems)[number]) => void;
+  items?: SidebarNavItem[];
+  onSelect?: (key: string, item?: SidebarNavItem) => void;
   onToggle?: () => void;
   showBrandIcon?: boolean;
   showBrandTitle?: boolean;
@@ -20,9 +25,24 @@ interface SidebarItemProps {
   onClick?: () => void;
 }
 
+function currentSidebarUser() {
+  if (typeof sessionStorage === "undefined") {
+    return { name: "کاربر", title: "" };
+  }
+  try {
+    const user = JSON.parse(sessionStorage.getItem("dashboard-current-user") ?? "{}");
+    const name = user.fullName || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || "کاربر";
+    const title = user.title || user.roleName || (user.username === "admin" ? "ادمین" : "");
+    return { name: user.username === "admin" ? "ادمین" : name, title };
+  } catch {
+    return { name: "کاربر", title: "" };
+  }
+}
+
 export function Sidebar({
   activeKey,
   isCollapsed,
+  items = sidebarItems as SidebarNavItem[],
   onSelect,
   onToggle,
   showBrandIcon = true,
@@ -63,7 +83,7 @@ export function Sidebar({
             : "md:overflow-x-hidden md:overflow-y-auto",
         ].join(" ")}
       >
-        {sidebarItems.map((item) => {
+        {items.map((item) => {
           const key = item.id ?? item.label;
           return (
             <SidebarItem
@@ -129,6 +149,7 @@ function BrandBlock({
 }
 
 function UserBlock({ isCollapsed }: { isCollapsed: boolean }) {
+  const user = currentSidebarUser();
   return (
     <div
       className={`hidden border-t border-white/10 px-2 py-3 md:flex ${
@@ -143,15 +164,14 @@ function UserBlock({ isCollapsed }: { isCollapsed: boolean }) {
       {!isCollapsed && (
         <div className="min-w-0">
           <div className="truncate text-xs font-bold text-slate-200">
-            مدیرعامل
+            {user.name}
           </div>
-          <div className="truncate text-[10px] text-slate-500">مدیریت کل</div>
+          {user.title ? <div className="truncate text-[10px] text-slate-500">{user.title}</div> : null}
         </div>
       )}
     </div>
   );
 }
-
 function SidebarItem({
   label,
   icon: Icon,

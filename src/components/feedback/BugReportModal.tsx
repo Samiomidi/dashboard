@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BugIcon, PaperclipIcon, XIcon } from "../icons";
 import type { BugReportAttachment, BugReportFilterContext, BugReportScreenshot } from "../../types/dashboard";
 import type { BugReportScreenshotContext, PendingBugReportDraft } from "../../services/bugReportService";
-import { createBugReportScreenshot, filesToAttachments } from "../../services/bugReportService";
+import { createBugReportScreenshot, filesToAttachments, routeContextFromLocation } from "../../services/bugReportService";
 
 type Area = PendingBugReportDraft["area"];
 type Rect = { x: number; y: number; width: number; height: number };
@@ -23,9 +23,9 @@ const AUTO_SCROLL_EDGE = 72;
 const AUTO_SCROLL_STEP = 28;
 
 function currentArea(): Area | undefined {
-  if (window.location.pathname === "/reporting") return "reporting";
-  if (window.location.pathname === "/admin") return "admin";
-  if (window.location.pathname === "/dashboard") return "dashboard";
+  if (window.location.pathname.startsWith("/reporting")) return "reporting";
+  if (window.location.pathname.startsWith("/admin")) return "admin";
+  if (window.location.pathname.startsWith("/dashboard")) return "dashboard";
   return undefined;
 }
 
@@ -92,7 +92,7 @@ function routedContext(draft: PendingBugReportDraft, current?: BugReportScreensh
       dateRangeLabel: undefined,
     };
   }
-  if (area === "admin") return { ...draftContext(draft), ...current, area: "admin", sectionId: "admin", sectionTitle: "پنل ادمین" };
+  if (area === "admin") return { ...draftContext(draft), ...current, ...routeContextFromLocation(), area: "admin" };
   if (area === "dashboard") return { ...draftContext(draft), ...current, area: "dashboard", sectionId: "dashboard-page", sectionTitle: "داشبورد مدیریتی" };
   return { ...draftContext(draft), ...current };
 }
@@ -178,13 +178,22 @@ function createShot(dataUrl: string, number: number, context: ShotContext): BugR
 
 function normalize(items: BugReportScreenshot[]) { return items.map((item, index) => ({ ...item, number: index + 1 })); }
 function projectLabel(item?: Partial<ShotContext | BugReportScreenshot>) { return item?.projectNames?.length ? item.projectNames.join("، ") : item?.projectName; }
+function visibleFilters(item?: Partial<ShotContext | BugReportScreenshot>) {
+  const project = projectLabel(item);
+  return (item?.filtersSummary ?? []).filter((filter) => {
+    if (filter.label.includes("مدیر پروژه")) return false;
+    if (project && filter.label.includes("پروژه")) return false;
+    return true;
+  });
+}
 
 function Snapshot({ item }: { item?: Partial<ShotContext | BugReportScreenshot> }) {
   return <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-200">
-    {item?.sectionTitle ? <div className="text-amber-700 dark:text-amber-300">بخش نرم‌افزار: {item.sectionTitle}</div> : null}
-    {projectLabel(item) ? <div className="mt-1">پروژه‌ها: {projectLabel(item)}</div> : null}
+    {item?.routeLabel ? <div className="text-emerald-700 dark:text-emerald-300">مسیر: {item.routeLabel}</div> : null}
+    {item?.routePath ? <div className="mt-1 text-left text-slate-500 dark:text-slate-400" dir="ltr">{item.routePath}</div> : null}
+    {projectLabel(item) ? <div className="mt-1">پروژه‌های فیلترشده: {projectLabel(item)}</div> : null}
     {item?.dateRangeLabel ? <div className="mt-1">بازه تاریخی: {item.dateRangeLabel}</div> : null}
-    {item?.filtersSummary?.map((filter) => <div className="mt-1" key={`${filter.label}-${filter.values.join("|")}`}>{filter.label}: {filter.values.join("، ")}</div>)}
+    {visibleFilters(item).map((filter) => <div className="mt-1" key={`${filter.label}-${filter.values.join("|")}`}>{filter.label}: {filter.values.join("، ")}</div>)}
   </div>;
 }
 

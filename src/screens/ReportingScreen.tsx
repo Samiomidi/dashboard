@@ -49,11 +49,12 @@ interface ReportingScreenProps {
 }
 
 interface ConfirmState {
+  cancelLabel?: string;
   confirmLabel: string;
   dangerTone?: "default" | "soft";
   description: string;
   isDanger?: boolean;
-  onConfirm: () => void;
+  onConfirm?: () => void;
   title: string;
 }
 
@@ -76,7 +77,11 @@ export default function ReportingScreen({
   selectedProjectId,
   tabNames,
 }: ReportingScreenProps) {
-  const restoredDraft = useMemo(() => readStoredReportingDraft(), []);
+  const restoredDraft = useMemo(() => {
+    const stored = readStoredReportingDraft();
+    if (!stored) return null;
+    return data.projects.some((project) => project.id === stored.project.id) ? stored : null;
+  }, [data.projects]);
   const initialProject =
     restoredDraft?.project ??
     data.projects.find((project) => project.id === selectedProjectId) ??
@@ -149,6 +154,16 @@ export default function ReportingScreen({
   }, [clone, data.projects, draft.id, selectedProjectId]);
 
   useEffect(() => {
+    if (!data.projects.length) return;
+    if (data.projects.some((project) => project.id === draft.id)) return;
+    const fallbackProject = data.projects[0];
+    lastAppliedSelectedProjectIdRef.current = fallbackProject.id;
+    setDraft(clone(fallbackProject));
+    setMessage("");
+    setIsGeneralEditing(false);
+  }, [clone, data.projects, draft.id]);
+
+  useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {
       if (!hasUnsavedChanges) return;
       writeStoredReportingDraft({ activeMenu, isGeneralEditing, project: calculatedDraft, projectTab });
@@ -197,6 +212,16 @@ export default function ReportingScreen({
 
   function openConfirm(config: ConfirmState) {
     setConfirmState(config);
+  }
+
+  function openAccessDeniedModal(message = "شما مجاز به انجام این تغییر نیستید.") {
+    setConfirmState({
+      cancelLabel: "متوجه شدم",
+      confirmLabel: "",
+      description: message,
+      isDanger: true,
+      title: "عدم دسترسی",
+    });
   }
 
   function selectProject(projectId: string) {
@@ -281,13 +306,16 @@ export default function ReportingScreen({
   function saveGeneralInfo() {
     if (!ensureValidBeforeSubmit()) return;
 
-    const savedProject = onSaveProject(deriveProject(draft));
-    clearStoredReportingDraft();
-    setDraft(clone(savedProject));
-    setIsGeneralEditing(false);
-    setMessage("اطلاعات کلی پروژه ذخیره شد.");
+    try {
+      const savedProject = onSaveProject(deriveProject(draft));
+      clearStoredReportingDraft();
+      setDraft(clone(savedProject));
+      setIsGeneralEditing(false);
+      setMessage("اطلاعات کلی پروژه ذخیره شد.");
+    } catch (error) {
+      openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
+    }
   }
-
   async function handleImport(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -304,13 +332,21 @@ export default function ReportingScreen({
   }
 
   function submitTemporaryPreview() {
-    clearStoredReportingDraft();
-    onTemporaryPreview(calculatedDraft);
+    try {
+      clearStoredReportingDraft();
+      onTemporaryPreview(calculatedDraft);
+    } catch (error) {
+      openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
+    }
   }
 
   function submitFinalProject() {
-    clearStoredReportingDraft();
-    onFinalSubmit(calculatedDraft);
+    try {
+      clearStoredReportingDraft();
+      onFinalSubmit(calculatedDraft);
+    } catch (error) {
+      openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
+    }
   }
 
   return (
@@ -566,7 +602,7 @@ export default function ReportingScreen({
         </section>
       </main>
       <ConfirmModal
-        cancelLabel="انصراف"
+        cancelLabel={confirmState?.cancelLabel ?? "انصراف"}
         confirmLabel={confirmState?.confirmLabel ?? ""}
         description={confirmState?.description}
         dangerTone={confirmState?.dangerTone}
@@ -574,11 +610,11 @@ export default function ReportingScreen({
         isOpen={Boolean(confirmState)}
         onCancel={() => setConfirmState(null)}
         onConfirm={
-          confirmState
+          confirmState?.onConfirm
             ? () => {
-                const action = confirmState.onConfirm;
-                setConfirmState(null);
-                action();
+              const action = confirmState.onConfirm;
+              setConfirmState(null);
+                action?.();
               }
             : undefined
         }
@@ -599,8 +635,9 @@ function ProjectSelect({
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const visibleProjects = projects;
   const selectedProject =
-    projects.find((project) => project.id === value) ?? projects[0];
+    visibleProjects.find((project) => project.id === value) ?? visibleProjects[0];
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
@@ -643,7 +680,12 @@ function ProjectSelect({
       {isOpen && (
         <div className="absolute left-0 right-0 top-full z-[120] mt-2 max-h-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/15 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
           <div className="max-h-80 overflow-y-auto overscroll-contain py-1">
-            {projects.map((project) => {
+            {!visibleProjects.length ? (
+              <div className="px-3 py-4 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
+                پروژه‌ای برای ورود اطلاعات در دسترس شما نیست.
+              </div>
+            ) : null}
+            {visibleProjects.map((project) => {
               const isSelected = project.id === value;
               return (
                 <button
