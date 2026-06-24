@@ -19,11 +19,12 @@ import {
   type ReportingTab,
 } from "../services/reportingDraftStorage";
 import type { PendingBugReportDraft } from "../services/bugReportService";
-import type { DashboardData, ProjectRecord } from "../types/dashboard";
+import type { DashboardData, DelegationContext, ProjectRecord } from "../types/dashboard";
 
 interface ReportingScreenProps {
   clone: <T>(value: T) => T;
   data: DashboardData;
+  delegationContext?: DelegationContext;
   deriveProject: (project: ProjectRecord) => ProjectRecord;
   downloadTabExcel: (
     project: ProjectRecord,
@@ -61,6 +62,7 @@ interface ConfirmState {
 export default function ReportingScreen({
   clone,
   data,
+  delegationContext,
   deriveProject,
   downloadTabExcel,
   getFilterOptions,
@@ -90,7 +92,7 @@ export default function ReportingScreen({
     sidebarItems[0]?.id ?? sidebarItems[0]?.label ?? "projects";
 
   const [activeMenu, setActiveMenu] = useState(restoredDraft?.activeMenu ?? projectMenuKey);
-  const [projectTab, setProjectTab] = useState<ReportingTab>(restoredDraft?.projectTab ?? getReportingTabFromPath());
+  const [projectTab, setProjectTab] = useState<ReportingTab>(getReportingTabFromPath());
   const [draft, setDraft] = useState(() => clone(initialProject));
   const [message, setMessage] = useState(
     restoredDraft
@@ -125,10 +127,22 @@ export default function ReportingScreen({
   useEffect(() => {
     if (!restoredDraft) return;
     lastAppliedSelectedProjectIdRef.current = restoredDraft.project.id;
+    if (window.location.pathname.includes("/reporting/financial") || window.location.pathname.includes("/reporting/progress")) return;
     if (window.location.pathname !== getReportingPathForTab(restoredDraft.projectTab)) {
       window.history.replaceState({}, "", getReportingPathForTab(restoredDraft.projectTab));
     }
   }, [restoredDraft]);
+
+  useEffect(() => {
+    function syncTabFromPath() {
+      if (!window.location.pathname.startsWith("/reporting")) return;
+      const nextTab = getReportingTabFromPath();
+      setProjectTab((current) => (current === nextTab ? current : nextTab));
+    }
+    syncTabFromPath();
+    window.addEventListener("popstate", syncTabFromPath);
+    return () => window.removeEventListener("popstate", syncTabFromPath);
+  }, []);
 
   useEffect(() => {
     if (!window.location.pathname.startsWith("/reporting")) return;
@@ -353,6 +367,7 @@ export default function ReportingScreen({
     <>
       <Sidebar
         activeKey={activeMenu}
+        delegationContext={delegationContext}
         isCollapsed={isSidebarCollapsed}
         onSelect={(key) => setActiveMenu(key)}
         onToggle={onSidebarToggle}
@@ -362,7 +377,7 @@ export default function ReportingScreen({
       <main
         className="min-h-screen pb-28 transition-[margin] duration-300 md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0"
       >
-        <Header isDark={isDark} onToggleTheme={onToggleTheme} />
+        <Header delegationContext={delegationContext} isDark={isDark} onToggleTheme={onToggleTheme} />
         <section className="grid w-full gap-4 p-3 sm:p-4 lg:p-6">
           <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 shadow-lg shadow-slate-200/50 sm:p-4 dark:border-slate-800 dark:bg-[#0b1626] dark:shadow-black/25">
             {activeMenu !== projectMenuKey ? (
@@ -389,6 +404,7 @@ export default function ReportingScreen({
                       <ProjectSelect
                         onChange={handleProjectChange}
                         projects={data.projects}
+                        sourceByProjectId={delegationContext?.sourceByProjectId}
                         value={draft.id}
                       />
                     </ReportableSection>
@@ -627,10 +643,12 @@ export default function ReportingScreen({
 function ProjectSelect({
   onChange,
   projects,
+  sourceByProjectId = {},
   value,
 }: {
   onChange: (projectId: string) => void;
   projects: ProjectRecord[];
+  sourceByProjectId?: DelegationContext["sourceByProjectId"];
   value: string;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -687,6 +705,7 @@ function ProjectSelect({
             ) : null}
             {visibleProjects.map((project) => {
               const isSelected = project.id === value;
+              const sources = sourceByProjectId[project.id] ?? [];
               return (
                 <button
                   className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-3 text-right text-sm transition last:border-b-0 dark:border-slate-800 ${
@@ -703,6 +722,7 @@ function ProjectSelect({
                 >
                   <span className="min-w-0 whitespace-normal break-words leading-6">
                     {project.name} - {project.id}
+                    {sources.length ? <span className="mt-1 block text-[11px] font-bold text-cyan-600 dark:text-cyan-300">از طرف: {sources.map((source) => source.name).join("، ")}</span> : null}
                   </span>
                   {isSelected && (
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-emerald-500 bg-emerald-50 text-xs font-black text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">

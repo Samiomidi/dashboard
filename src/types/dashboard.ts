@@ -105,6 +105,7 @@ export interface AccessRole {
 }
 
 export interface AccessUser {
+  delegateForUserIds: string[];
   email: string;
   firstName: string;
   id: string;
@@ -118,6 +119,40 @@ export interface AccessUser {
   status: "active" | "inactive";
   title: string;
   username: string;
+}
+
+export interface DelegationSource {
+  id: string;
+  name: string;
+}
+
+export interface DelegationContext {
+  sources: DelegationSource[];
+  sourceByProjectId: Record<string, DelegationSource[]>;
+}
+
+export interface AccessAuditItem {
+  action: string;
+  actorUserId: string;
+  actorUserName: string;
+  changes?: Array<{
+    field: string;
+    nextValue: string;
+    previousValue: string;
+  }>;
+  createdAt: string;
+  delegatedFromUserIds: string[];
+  delegatedFromUserNames: string[];
+  id: string;
+  projectId?: string;
+  projectName?: string;
+}
+
+export interface UserLoginEvent {
+  createdAt: string;
+  id: string;
+  userId: string;
+  userName: string;
 }
 
 export interface ProjectDataOwner {
@@ -198,10 +233,12 @@ export interface BugReportItem {
 }
 
 export interface DashboardData {
+  accessAudit?: AccessAuditItem[];
   accessControl?: DashboardAccessControl;
   bugReports?: BugReportItem[];
   filters: DashboardFilters;
   projects: ProjectRecord[];
   sidebarItems: SidebarItemData[];
+  userLoginEvents?: UserLoginEvent[];
   preferences?: DashboardPreferences;
 }

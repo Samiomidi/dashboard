@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ComponentType } from "react";
 import { sidebarItems } from "../../data/dashboardData";
+import type { DelegationContext } from "../../types/dashboard";
 import { BuildingIcon, PanelIcon, UserIcon } from "../icons";
 
 type SidebarNavItem = (typeof sidebarItems)[number] & {
@@ -8,6 +9,7 @@ type SidebarNavItem = (typeof sidebarItems)[number] & {
 
 interface SidebarProps {
   activeKey?: string;
+  delegationContext?: DelegationContext;
   isCollapsed: boolean;
   items?: SidebarNavItem[];
   onSelect?: (key: string, item?: SidebarNavItem) => void;
@@ -41,6 +43,7 @@ function currentSidebarUser() {
 
 export function Sidebar({
   activeKey,
+  delegationContext,
   isCollapsed,
   items = sidebarItems as SidebarNavItem[],
   onSelect,
@@ -97,7 +100,7 @@ export function Sidebar({
           );
         })}
       </nav>
-      <UserBlock isCollapsed={isCollapsed} />
+      <UserBlock delegationContext={delegationContext} isCollapsed={isCollapsed} />
     </aside>
   );
 }
@@ -148,7 +151,7 @@ function BrandBlock({
   );
 }
 
-function UserBlock({ isCollapsed }: { isCollapsed: boolean }) {
+function UserBlock({ delegationContext, isCollapsed }: { delegationContext?: DelegationContext; isCollapsed: boolean }) {
   const user = currentSidebarUser();
   return (
     <div
@@ -167,8 +170,10 @@ function UserBlock({ isCollapsed }: { isCollapsed: boolean }) {
             {user.name}
           </div>
           {user.title ? <div className="truncate text-[10px] text-slate-500">{user.title}</div> : null}
+          {delegationContext?.sources.length ? <div className="mt-1 truncate text-[10px] font-bold text-cyan-300">جانشین {delegationContext.sources.length} نفر</div> : null}
         </div>
       )}
+      {isCollapsed && delegationContext?.sources.length ? <div className="h-1.5 w-1.5 rounded-full bg-cyan-300" /> : null}
     </div>
   );
 }

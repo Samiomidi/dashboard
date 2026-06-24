@@ -16,11 +16,12 @@ import { COST_TO_BUDGET_FORMULA, COST_TO_BUDGET_SOURCE } from "../services/dashb
 import { FINANCIAL_REALIZATION_FORMULA, FINANCIAL_REALIZATION_SOURCE } from "../services/financialRealizationService";
 import type { DateRangeState, FilterOptionGroup, FilterSelections } from "../services/dashboardFilterService";
 import type { PendingBugReportDraft } from "../services/bugReportService";
-import type { ProjectRecord } from "../types/dashboard";
+import type { DelegationContext, ProjectRecord } from "../types/dashboard";
 
 interface DashboardScreenProps {
   dateRange: DateRangeState;
   dropdowns: FilterOptionGroup[];
+  delegationContext?: DelegationContext;
   filteredProjects: ProjectRecord[];
   isDark: boolean;
   isSidebarCollapsed: boolean;
@@ -83,6 +84,7 @@ function optionsFor(optionUniverse: FilterOptionGroup[], id: keyof FilterSelecti
 export default function DashboardScreen({
   SCurveChartComponent,
   dateRange,
+  delegationContext,
   dropdowns,
   filteredProjects,
   isDark,
@@ -102,6 +104,7 @@ export default function DashboardScreen({
   selections,
 }: DashboardScreenProps) {
   const dashboardProject = pendingDraft ?? selectedProject;
+  const selectedProjectDelegationSources = delegationContext?.sourceByProjectId[dashboardProject.id] ?? [];
   const dashboardProjects = pendingDraft ? [pendingDraft] : filteredProjects;
   const dashboard = buildDashboardBudgetView(dashboardProject, dashboardProjects);
   const hasSingleProject = dashboardProjects.length === 1;
@@ -137,9 +140,9 @@ export default function DashboardScreen({
 
   return (
     <>
-      <Sidebar isCollapsed={isSidebarCollapsed} onToggle={onSidebarToggle} showBrandIcon={false} showBrandTitle={false} />
+      <Sidebar delegationContext={delegationContext} isCollapsed={isSidebarCollapsed} onToggle={onSidebarToggle} showBrandIcon={false} showBrandTitle={false} />
       <main className="min-h-screen pb-28 transition-[margin] duration-300 md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0">
-        <Header isDark={isDark} onToggleTheme={onToggleTheme} />
+        <Header delegationContext={delegationContext} isDark={isDark} onToggleTheme={onToggleTheme} />
         <FilterBar actions={<><ReportableSection area="dashboard" buttonPlacement="inline" key={`dashboard-toolbar-report-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-page" sectionTitle="داشبورد مدیریتی" {...reportContext}><span className="sr-only">گزارش مشکل داشبورد مدیریتی</span></ReportableSection><button className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-300 dark:hover:bg-slate-800" onClick={onBackHome} type="button">بازگشت به خانه</button></>} dateRange={dateRange} dropdowns={dropdowns} monthOptions={monthOptions} onDateRangeChange={onDateRangeChange} onSelectionsChange={onSelectionsChange} optionUniverse={optionUniverse} selections={selections} />
 
         <section className="flex w-full flex-col gap-4 p-3 sm:p-4 lg:p-6">
@@ -161,6 +164,11 @@ export default function DashboardScreen({
               </div>
             </div>
           )}
+          {selectedProjectDelegationSources.length ? (
+            <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-xs font-bold leading-6 text-cyan-900 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-100">
+              دسترسی این پروژه از طرف: {selectedProjectDelegationSources.map((source) => source.name).join("، ")}
+            </div>
+          ) : null}
 
           {!hasAnyProject ? (
             <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-400">هیچ پروژه‌ای با فیلترهای فعلی پیدا نشد.</div>

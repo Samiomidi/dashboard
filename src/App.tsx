@@ -57,6 +57,8 @@ import type {
   BugReportScreenshot,
   AccessUser,
   DashboardData,
+  DelegationContext,
+  DelegationSource,
   ProjectRecord,
 } from "./types/dashboard";
 
@@ -261,14 +263,16 @@ function openBugReportTab() {
   }, 320);
 }
 
-function openReportingTab(sectionId?: string) {
-  const tab = sectionId?.includes("financial")
+function openReportingTab(sectionId?: string, routePath?: string) {
+  const tab = routePath?.includes("/reporting/financial") || sectionId?.includes("financial")
     ? "financial"
-    : sectionId?.includes("progress")
+    : routePath?.includes("/reporting/progress") || sectionId?.includes("progress")
       ? "progress"
       : "general";
   const label = tabNames[tab];
-  window.history.replaceState({}, "", reportingTabRoutes[tab]);
+  const nextPath = routePath?.startsWith("/reporting") ? routePath : reportingTabRoutes[tab];
+  window.history.replaceState({}, "", nextPath);
+  window.dispatchEvent(new PopStateEvent("popstate"));
   window.setTimeout(() => {
     Array.from(document.getElementsByTagName("button"))
       .find((button) => button.textContent?.includes(label))
@@ -307,9 +311,54 @@ function roleForUser(data: DashboardData, user?: AccessUser | null) {
   return data.accessControl?.roles.find((role) => role.id === user?.roleId);
 }
 
+function accessUserById(data: DashboardData, user?: AccessUser | null) {
+  if (!user) return null;
+  return data.accessControl?.users.find((item) => item.id === user.id) ?? user;
+}
+
+function representedUsersForUser(data: DashboardData, user: AccessUser | null) {
+  const current = accessUserById(data, user);
+  if (!current) return [];
+  const users = data.accessControl?.users ?? [];
+  const represented = users.filter((item) => current.delegateForUserIds?.includes(item.id));
+  return [current, ...represented.filter((item) => item.id !== current.id)];
+}
+
+function representedDelegationSources(data: DashboardData, user: AccessUser | null): DelegationSource[] {
+  return representedUsersForUser(data, user)
+    .filter((item) => item.id !== user?.id)
+    .map((item) => ({ id: item.id, name: userFullName(item) }));
+}
+
+function delegationContextForUser(data: DashboardData, user: AccessUser | null): DelegationContext {
+  const representedUsers = representedUsersForUser(data, user);
+  const sourceByProjectId: Record<string, DelegationSource[]> = {};
+  representedUsers
+    .filter((item) => item.id !== user?.id)
+    .forEach((representedUser) => {
+      const source = { id: representedUser.id, name: userFullName(representedUser) };
+      const projectIds = new Set([
+        ...(representedUser.projectIds ?? []),
+        ...data.projects.filter((project) => project.managerUserId === representedUser.id).map((project) => project.id),
+        ...(data.accessControl?.users ?? [])
+          .filter((item) => item.managerId === representedUser.id)
+          .flatMap((item) => item.projectIds ?? []),
+        ...(data.accessControl?.dataOwners ?? [])
+          .filter((owner) => owner.userId === representedUser.id || owner.approverUserId === representedUser.id)
+          .map((owner) => owner.projectId),
+      ]);
+      projectIds.forEach((projectId) => {
+        sourceByProjectId[projectId] = [...(sourceByProjectId[projectId] ?? []), source];
+      });
+    });
+  return { sources: representedDelegationSources(data, user), sourceByProjectId };
+}
+
 function userHasPermission(data: DashboardData, user: AccessUser | null, permission: string) {
-  const role = roleForUser(data, user);
-  return Boolean(role?.permissions.includes("adminAll") || role?.permissions.includes(permission));
+  return representedUsersForUser(data, user).some((item) => {
+    const role = roleForUser(data, item);
+    return Boolean(role?.permissions.includes("adminAll") || role?.permissions.includes(permission));
+  });
 }
 
 function currentUserCanOpenAdmin(data: DashboardData, user: AccessUser | null) {
@@ -322,12 +371,14 @@ function projectIdsForUser(data: DashboardData, user: AccessUser | null) {
     return new Set(data.projects.map((project) => project.id));
   }
   const users = data.accessControl?.users ?? [];
-  const ownIds = user.projectIds ?? [];
+  const representedUsers = representedUsersForUser(data, user);
+  const representedUserIds = new Set(representedUsers.map((item) => item.id));
+  const ownIds = representedUsers.flatMap((item) => item.projectIds ?? []);
   const subordinateIds = users
-    .filter((item) => item.managerId === user.id)
+    .filter((item) => representedUserIds.has(item.managerId))
     .flatMap((item) => item.projectIds ?? []);
   const ownerIds = (data.accessControl?.dataOwners ?? [])
-    .filter((owner) => owner.userId === user.id || owner.approverUserId === user.id)
+    .filter((owner) => representedUserIds.has(owner.userId) || representedUserIds.has(owner.approverUserId ?? ""))
     .map((owner) => owner.projectId);
   return new Set([...ownIds, ...subordinateIds, ...ownerIds]);
 }
@@ -337,13 +388,106 @@ function editableProjectIdsForUser(data: DashboardData, user: AccessUser | null)
   if (currentUserCanOpenAdmin(data, user)) {
     return new Set(data.projects.map((project) => project.id));
   }
-  if (user.roleId === "dataContributor" || user.title === "مدیر پروژه") {
+  const representedUsers = representedUsersForUser(data, user);
+  const representedUserIds = new Set(representedUsers.map((item) => item.id));
+  const hasContributorAccess = representedUsers.some((item) => item.roleId === "dataContributor" || item.title === "مدیر پروژه");
+  if (hasContributorAccess) {
     const managedProjectIds = data.projects
-      .filter((project) => project.managerUserId === user.id)
+      .filter((project) => representedUserIds.has(project.managerUserId ?? ""))
       .map((project) => project.id);
-    if (managedProjectIds.length) return new Set(managedProjectIds);
+    if (managedProjectIds.length) return new Set([...managedProjectIds, ...representedUsers.flatMap((item) => item.projectIds ?? [])]);
   }
-  return new Set(user.projectIds ?? []);
+  return new Set(representedUsers.flatMap((item) => item.projectIds ?? []));
+}
+
+function auditValue(value: unknown) {
+  if (Array.isArray(value)) return value.map((item) => auditValue(item)).join("، ");
+  if (value && typeof value === "object") return JSON.stringify(value);
+  if (value === undefined || value === null || value === "") return "خالی";
+  return String(value);
+}
+
+function auditFieldLabel(path: string) {
+  const scopedPath = path
+    .replace(/^projects\.[^.]*\./, "")
+    .replace(/^accessControl\.users\.[^.]*\./, "")
+    .replace(/^accessControl\.roles\.[^.]*\./, "");
+
+  return scopedPath
+    .replace(/^filters\./, "فیلترها / ")
+    .replace(/^dashboard\./, "")
+    .replace(/dashboard\.projectInfo\.(\d+)\.1/g, "اطلاعات کلی ردیف $1")
+    .replace(/projectIds/g, "پروژه‌های تخصیص‌یافته")
+    .replace(/delegateForUserIds/g, "جانشینی‌ها")
+    .replace(/managerUserId/g, "شناسه مدیر پروژه")
+    .replace(/managerId/g, "مدیر بالادست")
+    .replace(/roleId/g, "نقش")
+    .replace(/status/g, "وضعیت")
+    .replace(/title/g, "سمت")
+    .replace(/username/g, "یوزرنیم")
+    .replace(/firstName/g, "نام")
+    .replace(/lastName/g, "نام خانوادگی")
+    .replace(/mobile/g, "شماره همراه")
+    .replace(/email/g, "ایمیل")
+    .replace(/personnelCode/g, "کد پرسنلی")
+    .replace(/password/g, "پسورد")
+    .replace(/name/g, "نام")
+    .replace(/clientType/g, "نوع کارفرما")
+    .replace(/client/g, "کارفرما")
+    .replace(/manager/g, "مدیر پروژه")
+    .replace(/costCenterCode/g, "کد مرکز هزینه")
+    .replace(/contractFinancialType/g, "نوع مالی قرارداد")
+    .replace(/currencyType/g, "نوع ارز");
+}
+
+function shouldSkipAuditPath(path: string) {
+  if (path === "accessAudit" || path === "userLoginEvents") return true;
+  if (/^projects\.[^.]+\.dashboard\.projectStatus$/.test(path)) return true;
+  if (/^projects\.[^.]+\.dashboard\.projectInfo(?:\.|$)/.test(path)) return true;
+  return false;
+}
+
+function dedupeAuditChanges(changes: NonNullable<DashboardData["accessAudit"]>[number]["changes"]) {
+  const seen = new Set<string>();
+  return changes.filter((change) => {
+    const key = `${change.field}|${change.previousValue}|${change.nextValue}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function keyedArray(path: string, value: unknown[]) {
+  if (path === "projects" || path === "accessControl.users" || path === "accessControl.roles") {
+    return Object.fromEntries(value.map((item: any, index) => [item?.id ?? index, item]));
+  }
+  return undefined;
+}
+
+function collectAuditChanges(previousValue: unknown, nextValue: unknown, path = ""): NonNullable<DashboardData["accessAudit"]>[number]["changes"] {
+  if (shouldSkipAuditPath(path)) return [];
+  if (JSON.stringify(previousValue) === JSON.stringify(nextValue)) return [];
+  if (Array.isArray(previousValue) || Array.isArray(nextValue)) {
+    const previousArray = Array.isArray(previousValue) ? previousValue : [];
+    const nextArray = Array.isArray(nextValue) ? nextValue : [];
+    const previousKeyed = keyedArray(path, previousArray);
+    const nextKeyed = keyedArray(path, nextArray);
+    if (previousKeyed || nextKeyed) {
+      const keys = Array.from(new Set([...Object.keys(previousKeyed ?? {}), ...Object.keys(nextKeyed ?? {})]));
+      return keys.flatMap((key) => collectAuditChanges((previousKeyed ?? {})[key], (nextKeyed ?? {})[key], `${path}.${key}`));
+    }
+    return [{ field: auditFieldLabel(path), previousValue: auditValue(previousArray), nextValue: auditValue(nextArray) }];
+  }
+  if (
+    previousValue &&
+    nextValue &&
+    typeof previousValue === "object" &&
+    typeof nextValue === "object"
+  ) {
+    const keys = Array.from(new Set([...Object.keys(previousValue as Record<string, unknown>), ...Object.keys(nextValue as Record<string, unknown>)]));
+    return keys.flatMap((key) => collectAuditChanges((previousValue as Record<string, unknown>)[key], (nextValue as Record<string, unknown>)[key], path ? `${path}.${key}` : key));
+  }
+  return [{ field: auditFieldLabel(path), previousValue: auditValue(previousValue), nextValue: auditValue(nextValue) }];
 }
 
 export default function App() {
@@ -384,12 +528,23 @@ export default function App() {
     initialData: INITIAL_DASHBOARD_DATA,
     onRemoteDataLoaded: handleRemoteDataLoaded,
   });
+  useEffect(() => {
+    if (!currentUser) return;
+    const freshUser = dashboardData.accessControl?.users.find((user) => user.id === currentUser.id);
+    if (!freshUser || JSON.stringify(freshUser) === JSON.stringify(currentUser)) return;
+    setCurrentUser(freshUser);
+    sessionStorage.setItem("dashboard-current-user", JSON.stringify(freshUser));
+  }, [currentUser, dashboardData.accessControl?.users]);
   const allowedProjectIds = useMemo(
     () => projectIdsForUser(dashboardData, currentUser),
     [dashboardData, currentUser],
   );
   const editableProjectIds = useMemo(
     () => editableProjectIdsForUser(dashboardData, currentUser),
+    [dashboardData, currentUser],
+  );
+  const delegationContext = useMemo(
+    () => delegationContextForUser(dashboardData, currentUser),
     [dashboardData, currentUser],
   );
   const scopedDashboardData = useMemo(() => {
@@ -619,7 +774,7 @@ export default function App() {
       if (matchedProject?.id) setSelectedProjectId(matchedProject.id);
       rememberReturnTarget(detail);
       navigate("reporting");
-      openReportingTab(detail.sectionId);
+      openReportingTab(detail.sectionId, detail.routePath);
     }
     function openScreenshotState(event: Event) {
       const detail = (event as CustomEvent<ScreenshotOpenDetail>).detail;
@@ -710,6 +865,53 @@ export default function App() {
     setIsDark(nextIsDark);
   }
 
+  function appendAccessAudit(previousData: DashboardData, nextData: DashboardData, action: string, project?: ProjectRecord) {
+    const sources = project ? delegationContext.sourceByProjectId[project.id] ?? [] : [];
+    if (!currentUser) return nextData;
+    const changes = dedupeAuditChanges(collectAuditChanges(previousData, nextData));
+    if (!changes.length) return nextData;
+    return {
+      ...nextData,
+      accessAudit: [
+        ...(nextData.accessAudit ?? []),
+        {
+          action,
+          actorUserId: currentUser.id,
+          actorUserName: userFullName(currentUser),
+          changes,
+          createdAt: new Date().toISOString(),
+          delegatedFromUserIds: sources.map((source) => source.id),
+          delegatedFromUserNames: sources.map((source) => source.name),
+          id: `audit-${Date.now()}`,
+          projectId: project?.id,
+          projectName: project?.name,
+        },
+      ].slice(-200),
+    };
+  }
+
+  function appendLoginEvent(data: DashboardData, user: AccessUser) {
+    return {
+      ...data,
+      userLoginEvents: [
+        ...(data.userLoginEvents ?? []),
+        {
+          createdAt: new Date().toISOString(),
+          id: `login-${Date.now()}`,
+          userId: user.id,
+          userName: userFullName(user),
+        },
+      ].slice(-1000),
+    };
+  }
+
+  function dataWithProject(data: DashboardData, project: ProjectRecord) {
+    return {
+      ...data,
+      projects: data.projects.map((item) => (item.id === project.id ? project : item)),
+    };
+  }
+
   function focusDashboardOnProject(project: ProjectRecord) {
     setSelectedProjectId(project.id);
     setDateRange(DEFAULT_DATE_RANGE);
@@ -738,6 +940,8 @@ export default function App() {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
     const calculated = saveProject(nextProject);
+    const nextData = dataWithProject(dashboardData, calculated);
+    persistData(appendAccessAudit(dashboardData, nextData, "finalSubmit", calculated));
     setPendingDraft(null);
     focusDashboardOnProject(calculated);
     navigate("dashboard");
@@ -748,6 +952,8 @@ export default function App() {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
     const calculated = saveProject(nextProject);
+    const nextData = dataWithProject(dashboardData, calculated);
+    persistData(appendAccessAudit(dashboardData, nextData, "saveProject", calculated));
     setPendingDraft(null);
     return calculated;
   }
@@ -765,7 +971,7 @@ export default function App() {
       payload.attachments,
       payload.screenshots,
     );
-    persistData(nextData);
+    persistData(appendAccessAudit(dashboardData, nextData, "bugReportSubmit"));
     setPendingBugReport(null);
   }
 
@@ -788,6 +994,7 @@ export default function App() {
       "dashboard-current-user",
       JSON.stringify({ ...user, fullName: user.username === "admin" ? "ادمین" : userFullName(user) }),
     );
+    persistData(appendLoginEvent(dashboardData, user));
     setCurrentUser(user);
     setPendingDraft(null);
     setDateRange(DEFAULT_DATE_RANGE);
@@ -840,6 +1047,7 @@ export default function App() {
           <DashboardScreen
             SCurveChartComponent={SCurveChart}
             dateRange={dateRange}
+            delegationContext={delegationContext}
             dropdowns={filterDropdowns}
             filteredProjects={filteredProjects}
             isDark={isDark}
@@ -863,6 +1071,7 @@ export default function App() {
           <ReportingScreen
             clone={clone}
             data={scopedReportingData}
+            delegationContext={delegationContext}
             deriveProject={deriveProject}
             downloadTabExcel={downloadTabExcel}
             getFilterOptions={getFilterOptions}
@@ -883,17 +1092,19 @@ export default function App() {
         {mode === "admin" && (
           <AdminScreen
             data={dashboardData}
+            delegationContext={delegationContext}
             isDark={isDark}
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
             onDataChange={(nextData) => {
-              persistData({
+              const normalizedNextData = {
                 ...nextData,
                 preferences: {
                   ...(nextData.preferences ?? {}),
                   theme: isDark ? "dark" : "light",
                 },
-              });
+              };
+              persistData(appendAccessAudit(dashboardData, normalizedNextData, "adminDataChange"));
             }}
             onOpenBugReport={setPendingBugReport}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}

@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { BellIcon, GridIcon, LayoutIcon, MoonIcon, SunIcon } from "../icons";
+import type { DelegationContext } from "../../types/dashboard";
 
 interface HeaderProps {
+  delegationContext?: DelegationContext;
   isDark: boolean;
   onToggleTheme?: () => void;
 }
@@ -24,7 +26,7 @@ function focusReturnedBugReport(attempt = 0) {
   }, 4500);
 }
 
-export function Header({ isDark, onToggleTheme }: HeaderProps) {
+export function Header({ delegationContext, isDark, onToggleTheme }: HeaderProps) {
   const [canReturnToBugReport, setCanReturnToBugReport] = useState(() => sessionStorage.getItem("bugReportReturnActive") === "1");
   const pathname = window.location.pathname;
   const pageTitle = pathname.startsWith("/admin")
@@ -50,6 +52,16 @@ export function Header({ isDark, onToggleTheme }: HeaderProps) {
         </h1>
       </div>
       <div className="flex items-center gap-2 text-slate-700 sm:gap-4 dark:text-slate-200">
+        {delegationContext?.sources.length ? (
+          <div className="group relative">
+            <button className="h-9 rounded-lg border border-cyan-200 bg-cyan-50 px-3 text-xs font-black text-cyan-700 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-200" type="button">
+              جانشین {delegationContext.sources.length} نفر
+            </button>
+            <div className="pointer-events-none invisible absolute left-0 top-[calc(100%+0.5rem)] z-[500] w-56 rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold leading-6 text-slate-600 opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200">
+              {delegationContext.sources.map((source) => <div key={source.id}>{source.name}</div>)}
+            </div>
+          </div>
+        ) : null}
         <button
           className="logout-icon-button h-9 w-9 rounded-lg text-rose-500 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10"
           onClick={() => window.dispatchEvent(new CustomEvent("dashboard:logout"))}

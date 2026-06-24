@@ -1,6 +1,6 @@
-﻿import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SelectField, TextField } from "../forms/Fields";
-import type { AccessRole, AccessUser, DashboardAccessControl, DashboardData, ProjectDataOwner } from "../../types/dashboard";
+import type { AccessAuditItem, AccessRole, AccessUser, DashboardAccessControl, DashboardData, ProjectDataOwner, ProjectRecord } from "../../types/dashboard";
 
 type PermissionKey =
   | "viewDashboard"
@@ -29,7 +29,7 @@ export const roleTemplates: AccessRole[] = [
     name: "واردکننده دیتا",
     tone: "emerald",
     description: "ثبت و اصلاح اطلاعات پروژه‌های منتسب و ارسال برای تایید.",
-    scope: "پروژه‌های اساین‌شده",
+    scope: "پروژه‌های تخصیص‌یافته",
     nextStep: "تاییدکننده داده",
     permissions: ["createDraft", "submitData"],
   },
@@ -73,6 +73,7 @@ export const roleTemplates: AccessRole[] = [
 
 const seedUsers: AccessUser[] = [
   {
+    delegateForUserIds: [],
     email: "",
     firstName: "علی",
     id: "u-1",
@@ -88,6 +89,7 @@ const seedUsers: AccessUser[] = [
     username: "pm.sample",
   },
   {
+    delegateForUserIds: [],
     email: "",
     firstName: "سارا",
     id: "u-2",
@@ -103,6 +105,7 @@ const seedUsers: AccessUser[] = [
     username: "finance.sample",
   },
   {
+    delegateForUserIds: [],
     email: "",
     firstName: "رضا",
     id: "u-3",
@@ -118,6 +121,7 @@ const seedUsers: AccessUser[] = [
     username: "senior.sample",
   },
   {
+    delegateForUserIds: [],
     email: "",
     firstName: "مریم",
     id: "u-4",
@@ -133,6 +137,7 @@ const seedUsers: AccessUser[] = [
     username: "ceo.sample",
   },
   {
+    delegateForUserIds: [],
     email: "",
     firstName: "حسین",
     id: "u-5",
@@ -176,13 +181,30 @@ function buildDefaultDataOwners(data: DashboardData, existing: ProjectDataOwner[
   );
 }
 
+function normalizeAccessUsers(users: AccessUser[]) {
+  const rawById = new Map(users.map((user) => [user.id, Array.isArray(user.delegateForUserIds) ? user.delegateForUserIds : []]));
+  return users.map((user) => {
+    const delegatedIds = Array.from(new Set(rawById.get(user.id) ?? []));
+    const normalizedDelegatedIds = delegatedIds.filter((id) => {
+      if (!id || id === user.id) return false;
+      const targetDelegates = rawById.get(id) ?? [];
+      const currentHasAssistants = users.some((item) => (rawById.get(item.id) ?? []).includes(user.id));
+      return !targetDelegates.length && !currentHasAssistants;
+    });
+    return {
+      ...user,
+      delegateForUserIds: normalizedDelegatedIds,
+    };
+  });
+}
+
 export function ensureAccessControl(data: DashboardData): DashboardAccessControl {
   const access = data.accessControl;
   return {
     dataOwners: buildDefaultDataOwners(data, access?.dataOwners ?? []),
     jobTitles: access?.jobTitles?.length ? access.jobTitles : initialJobTitles,
     roles: access?.roles?.length ? access.roles : roleTemplates,
-    users: access?.users?.length ? access.users : seedUsers,
+    users: normalizeAccessUsers(access?.users?.length ? access.users : seedUsers),
   };
 }
 
@@ -196,6 +218,28 @@ function toneClasses(tone: string) {
 
 function hasPermission(role: AccessRole, permission: PermissionKey) {
   return role.permissions.includes("adminAll") || role.permissions.includes(permission);
+}
+
+function toggleRolePermission(role: AccessRole, permission: PermissionKey): AccessRole {
+  const permissionKeys = Object.keys(permissionLabels) as PermissionKey[];
+  if (permission === "adminAll") {
+    return {
+      ...role,
+      permissions: role.permissions.includes("adminAll") ? [] : [...permissionKeys],
+    };
+  }
+  if (role.permissions.includes("adminAll")) {
+    return {
+      ...role,
+      permissions: permissionKeys.filter((key) => key !== "adminAll" && key !== permission),
+    };
+  }
+  return {
+    ...role,
+    permissions: role.permissions.includes(permission)
+      ? role.permissions.filter((item) => item !== permission)
+      : [...role.permissions, permission],
+  };
 }
 
 function matchesQuery(values: Array<unknown>, query = "") {
@@ -223,19 +267,33 @@ function assignmentCopy(roleId: string) {
     return {
       availableTitle: "پروژه‌های قابل مشاهده",
       assignedTitle: "پروژه‌های مجاز برای این مدیر هلدینگ",
-      hint: "برای مدیر هلدینگ فقط پروژه‌های مجاز را اساین کنید.",
+      hint: "برای مدیر هلدینگ فقط پروژه‌های مجاز را تخصیص دهید.",
       mode: "projects",
     };
   return {
-    availableTitle: "پروژه‌های قابل اساین",
-    assignedTitle: "پروژه‌های اساین‌شده",
-    hint: "برای نقش واردکننده دیتا، پروژه را بکشید و در ستون اساین‌شده رها کنید.",
+    availableTitle: "پروژه‌های قابل تخصیص",
+    assignedTitle: "پروژه‌های تخصیص‌یافته",
+    hint: "برای نقش واردکننده دیتا، پروژه را بکشید و در ستون تخصیص‌یافته رها کنید.",
     mode: "projects",
   };
 }
 
 export function userFullName(user: AccessUser) {
   return `${user.firstName} ${user.lastName}`.trim() || user.username;
+}
+
+function updateProjectManager(project: ProjectRecord, managerUserId: string, managerName: string): ProjectRecord {
+  const projectInfo = project.dashboard.projectInfo.map((row) => [...row] as [string, string]);
+  if (projectInfo[2]) projectInfo[2][1] = managerName;
+  return {
+    ...project,
+    dashboard: {
+      ...project.dashboard,
+      projectInfo,
+    },
+    manager: managerName,
+    managerUserId,
+  };
 }
 
 function roleName(roleId: string) {
@@ -266,6 +324,7 @@ function usersEqual(a: AccessUser, b: AccessUser) {
 
 function createEmptyUser(): AccessUser {
   return {
+    delegateForUserIds: [],
     email: "",
     firstName: "",
     id: `u-${Date.now()}`,
@@ -280,6 +339,24 @@ function createEmptyUser(): AccessUser {
     title: "",
     username: "",
   };
+}
+
+function hasUserDraftInput(user: AccessUser) {
+  return Boolean(
+    user.email.trim() ||
+      user.firstName.trim() ||
+      user.lastName.trim() ||
+      user.managerId.trim() ||
+      user.mobile.trim() ||
+      user.password.trim() ||
+      user.personnelCode.trim() ||
+      user.delegateForUserIds.length ||
+      user.projectIds.length ||
+      user.title.trim() ||
+      user.username.trim() ||
+      user.roleId !== "dataContributor" ||
+      user.status !== "active",
+  );
 }
 
 function validateUser(user: AccessUser) {
@@ -355,19 +432,39 @@ function StatusToggle({
   );
 }
 
-export function RolesAdminSection({ searchQuery = "" }: { searchQuery?: string }) {
+export function RolesAdminSection({
+  data,
+  onChange,
+  searchQuery = "",
+}: {
+  data: DashboardData;
+  onChange: (data: DashboardData) => void;
+  searchQuery?: string;
+}) {
+  const accessControl = ensureAccessControl(data);
   const [draftName, setDraftName] = useState("");
   const [draftBaseRole, setDraftBaseRole] = useState(roleTemplates[0].id);
   const baseRole = roleTemplates.find((role) => role.id === draftBaseRole) ?? roleTemplates[0];
-  const visibleRoles = roleTemplates.filter((role) =>
+  const visibleRoles = accessControl.roles.filter((role) =>
     matchesQuery([
       role.description,
       role.name,
       role.nextStep,
       role.scope,
-      role.permissions.map((permission) => permissionLabels[permission]).join(" "),
+      role.permissions.map((permission) => permissionLabels[permission as PermissionKey] ?? permission).join(" "),
     ], searchQuery),
   );
+
+  function updateRolePermission(roleId: string, permission: PermissionKey) {
+    const nextRoles = accessControl.roles.map((role) => (role.id === roleId ? toggleRolePermission(role, permission) : role));
+    onChange({
+      ...data,
+      accessControl: {
+        ...accessControl,
+        roles: nextRoles,
+      },
+    });
+  }
 
   return (
     <div className="grid gap-4">
@@ -392,7 +489,7 @@ export function RolesAdminSection({ searchQuery = "" }: { searchQuery?: string }
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h3 className="text-base font-black text-slate-900 dark:text-white">ماتریس دسترسی نقش‌ها</h3>
-            <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">این جدول پایه‌ی permissionهای قابل ذخیره در آینده است.</p>
+            <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">با تغییر هر گزینه، permission همان نقش در داده‌های دسترسی به‌روزرسانی می‌شود.</p>
           </div>
         </div>
         <div className="mt-4 overflow-x-auto">
@@ -411,9 +508,9 @@ export function RolesAdminSection({ searchQuery = "" }: { searchQuery?: string }
                   <td className="border-b border-slate-100 p-3 font-black text-slate-700 dark:border-slate-700 dark:text-slate-200">{permissionLabels[permission]}</td>
                   {visibleRoles.map((role) => (
                     <td className="border-b border-slate-100 p-3 dark:border-slate-700" key={`${role.id}-${permission}`}>
-                      <span className={`inline-flex h-7 min-w-12 items-center justify-center rounded-full text-xs font-black ${hasPermission(role, permission) ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"}`}>
+                      <button className={`inline-flex h-7 min-w-12 items-center justify-center rounded-full px-3 text-xs font-black transition focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${hasPermission(role, permission) ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25" : "bg-slate-100 text-slate-400 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-500 dark:hover:bg-slate-700"}`} onClick={() => updateRolePermission(role.id, permission)} type="button">
                         {hasPermission(role, permission) ? "دارد" : "ندارد"}
-                      </span>
+                      </button>
                     </td>
                   ))}
                 </tr>
@@ -439,30 +536,73 @@ export function RolesAdminSection({ searchQuery = "" }: { searchQuery?: string }
   );
 }
 
-type UsersAdminInnerTab = "access" | "titles" | "users";
+type UsersAdminInnerTab = "access" | "activity" | "titles" | "users";
+
+function formatDateTime(value?: string) {
+  if (!value) return "ثبت نشده";
+  return new Date(value).toLocaleString("fa-IR");
+}
+
+function countSince(items: Array<{ createdAt: string }>, days: number) {
+  const threshold = Date.now() - days * 24 * 60 * 60 * 1000;
+  return items.filter((item) => new Date(item.createdAt).getTime() >= threshold).length;
+}
+
+function actionLabel(action: string) {
+  if (action === "login") return "ورود به سامانه";
+  if (action === "adminDataChange") return "تغییر داده‌های ادمین";
+  if (action === "bugReportSubmit") return "ثبت گزارش باگ";
+  if (action === "saveProject") return "ذخیره پروژه";
+  if (action === "finalSubmit") return "ثبت نهایی پروژه";
+  if (action === "temporaryPreview") return "پیش‌نمایش موقت";
+  return action;
+}
+
+type AuditChange = NonNullable<AccessAuditItem["changes"]>[number];
+
+function normalizeAuditFieldForDisplay(field: string) {
+  const normalized = field
+    .replace(/^پروژه\s+[^/]+\s*\/\s*/, "")
+    .replace(/^کاربر\s+[^/]+\s*\/\s*/, "")
+    .replace(/^نقش\s+[^/]+\s*\/\s*/, "");
+  if (normalized === "dashboard.projectStatus" || normalized.startsWith("dashboard.projectInfo")) return null;
+  return normalized.replace(/^dashboard\./, "");
+}
+
+function normalizeAuditChangesForDisplay(changes: AuditChange[] = []) {
+  const seen = new Set<string>();
+  return changes.flatMap((change) => {
+    const field = normalizeAuditFieldForDisplay(change.field);
+    if (!field) return [];
+    const key = `${field}|${change.previousValue}|${change.nextValue}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ ...change, field }];
+  });
+}
 
 export function UsersAdminSection({
   activeTab = "users",
   data,
   onActiveTabChange,
   onChange,
+  onCommit,
+  onLocalDirtyChange,
   searchQuery = "",
 }: {
   activeTab?: UsersAdminInnerTab;
   data: DashboardData;
   onActiveTabChange?: (tab: UsersAdminInnerTab) => void;
   onChange: (data: DashboardData) => void;
+  onCommit?: (data: DashboardData) => void;
+  onLocalDirtyChange?: (isDirty: boolean) => void;
   searchQuery?: string;
 }) {
-  const projects = data.projects.map((project) => ({ id: project.id, name: project.name }));
+  const projects = data.projects.map((project) => ({ id: project.id, managerUserId: project.managerUserId, name: project.name }));
   const accessControl = ensureAccessControl(data);
   const seededUsers = useMemo(
-    () =>
-      accessControl.users.map((user, index) => ({
-        ...user,
-        projectIds: index === 0 ? projects.slice(0, 2).map((project) => project.id) : [],
-      })),
-    [accessControl.users, projects],
+    () => accessControl.users,
+    [accessControl.users],
   );
   const [users, setUsers] = useState<AccessUser[]>(seededUsers);
   const [selectedUserId, setSelectedUserId] = useState(seedUsers[0].id);
@@ -472,12 +612,31 @@ export function UsersAdminSection({
   const [formErrors, setFormErrors] = useState<Partial<Record<keyof AccessUser, string>>>({});
   const [jobTitles, setJobTitles] = useState(accessControl.jobTitles);
   const [newJobTitle, setNewJobTitle] = useState("");
+  const [selectedActivityProjectId, setSelectedActivityProjectId] = useState("");
   const selectedUser = users.find((user) => user.id === selectedUserId) ?? users[0];
   const selectedEffectiveRoleId = effectiveRoleId(selectedUser);
   const selectedRole = roleTemplates.find((role) => role.id === selectedEffectiveRoleId) ?? roleTemplates[0];
   const assignment = assignmentCopy(selectedEffectiveRoleId);
-  const assignedProjects = projects.filter((project) => selectedUser.projectIds.includes(project.id));
-  const availableProjects = projects.filter((project) => !selectedUser.projectIds.includes(project.id));
+  const projectManagerUsers = users.filter((user) => effectiveRoleId(user) === "dataContributor");
+  const projectManagerIdByProjectId = new Map<string, string>();
+  data.projects.forEach((project) => {
+    if (project.managerUserId) projectManagerIdByProjectId.set(project.id, project.managerUserId);
+  });
+  projectManagerUsers.forEach((user) => {
+    user.projectIds.forEach((projectId) => {
+      if (!projectManagerIdByProjectId.has(projectId)) projectManagerIdByProjectId.set(projectId, user.id);
+    });
+  });
+  const isProjectManagerAccess = selectedEffectiveRoleId === "dataContributor";
+  const assignedProjects = projects.filter((project) =>
+    isProjectManagerAccess ? projectManagerIdByProjectId.get(project.id) === selectedUser.id : selectedUser.projectIds.includes(project.id),
+  );
+  const availableProjects = projects.filter((project) => {
+    if (selectedUser.projectIds.includes(project.id)) return false;
+    if (!isProjectManagerAccess) return true;
+    const assignedManagerId = projectManagerIdByProjectId.get(project.id);
+    return !assignedManagerId || assignedManagerId === selectedUser.id;
+  });
   const assignableUsers = users.filter((user) => {
     const roleId = effectiveRoleId(user);
     if (assignment.mode === "contributors") return roleId === "dataContributor";
@@ -508,20 +667,51 @@ export function UsersAdminSection({
   const visibleAssignedItems = assignedItems.filter((item) => matchesQuery([item.name], searchQuery));
   const visibleAvailableItems = availableItems.filter((item) => matchesQuery([item.name], searchQuery));
   const visibleJobTitles = jobTitles.filter((title) => matchesQuery([title], searchQuery));
+  const visibleActivityProjects = projects.filter((project) => matchesQuery([project.id, project.name], searchQuery));
+  const selectedUserLoginEvents = (data.userLoginEvents ?? []).filter((item) => item.userId === selectedUser.id);
+  const normalizedAuditItems = (data.accessAudit ?? [])
+    .map((item) => ({ ...item, changes: normalizeAuditChangesForDisplay(item.changes ?? []) }))
+    .filter((item) => item.changes.length);
+  const selectedUserAuditItems = normalizedAuditItems.filter((item) => item.actorUserId === selectedUser.id);
+  const selectedActivityProject = projects.find((project) => project.id === selectedActivityProjectId);
+  const selectedProjectAuditItems = normalizedAuditItems.filter((item) => item.projectId === selectedActivityProjectId);
+  const activeActivityAuditItems = selectedActivityProjectId ? selectedProjectAuditItems : selectedUserAuditItems;
+  const lastLoginEvent = [...selectedUserLoginEvents].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+  const delegatedUsers = users.filter((user) => selectedUser.delegateForUserIds.includes(user.id));
+  const delegateUsersForSelected = users.filter((user) => user.delegateForUserIds.includes(selectedUser.id));
+  const availableDelegationTargets = users.filter(
+    (user) =>
+      user.id !== selectedUser.id &&
+      !selectedUser.delegateForUserIds.includes(user.id) &&
+      !user.delegateForUserIds.includes(selectedUser.id) &&
+      !user.delegateForUserIds.length &&
+      !delegateUsersForSelected.length &&
+      matchesQuery([userFullName(user), user.username, user.title], searchQuery),
+  );
   const editingUser = isCreating ? draftUser : editDraftUser ?? selectedUser;
   const editingErrors = formErrors;
   const hasEditChanges = !isCreating && editDraftUser ? !usersEqual(editDraftUser, selectedUser) : false;
+  const hasCreateDraftChanges = isCreating && hasUserDraftInput(draftUser);
+  const hasLocalUserFormChanges = activeTab === "users" && (hasEditChanges || hasCreateDraftChanges);
 
-  function persistAccess(nextUsers = users, nextJobTitles = jobTitles, dataOwners = accessControl.dataOwners) {
-    onChange({
+  useEffect(() => {
+    onLocalDirtyChange?.(hasLocalUserFormChanges);
+    return () => onLocalDirtyChange?.(false);
+  }, [hasLocalUserFormChanges, onLocalDirtyChange]);
+
+  function persistAccess(nextUsers = users, nextJobTitles = jobTitles, dataOwners = accessControl.dataOwners, nextProjects = data.projects, commit = false) {
+    const nextData = {
       ...data,
+      projects: nextProjects,
       accessControl: {
         dataOwners,
         jobTitles: nextJobTitles,
         roles: accessControl.roles,
         users: nextUsers,
       },
-    });
+    };
+    onChange(nextData);
+    if (commit) onCommit?.(nextData);
   }
 
   function commitUsers(nextUsers: AccessUser[]) {
@@ -536,6 +726,36 @@ export function UsersAdminSection({
 
   function updateUser(userId: string, patch: Partial<AccessUser>) {
     commitUsers(users.map((user) => (user.id === userId ? { ...user, ...patch } : user)));
+  }
+
+  function addDelegationTarget(userId: string) {
+    if (userId === selectedUser.id || selectedUser.delegateForUserIds.includes(userId)) return;
+    updateUser(selectedUser.id, { delegateForUserIds: [...selectedUser.delegateForUserIds, userId] });
+  }
+
+  function removeDelegationTarget(userId: string) {
+    updateUser(selectedUser.id, { delegateForUserIds: selectedUser.delegateForUserIds.filter((id) => id !== userId) });
+  }
+
+  function commitProjectManagerAssignment(projectId: string, nextManager: AccessUser | null) {
+    const nextUsers = users.map((user) => {
+      if (nextManager && user.id === nextManager.id) {
+        return user.projectIds.includes(projectId) ? user : { ...user, projectIds: [...user.projectIds, projectId] };
+      }
+      if (effectiveRoleId(user) === "dataContributor" && user.projectIds.includes(projectId)) {
+        return { ...user, projectIds: user.projectIds.filter((id) => id !== projectId) };
+      }
+      return user;
+    });
+    const managerName = nextManager ? userFullName(nextManager) : "";
+    const nextProjects = data.projects.map((project) =>
+      project.id === projectId ? updateProjectManager(project, nextManager?.id ?? "", managerName) : project,
+    );
+    const nextDataOwners = accessControl.dataOwners.map((owner) =>
+      owner.projectId === projectId ? { ...owner, userId: nextManager?.id ?? "" } : owner,
+    );
+    setUsers(nextUsers);
+    persistAccess(nextUsers, jobTitles, nextDataOwners, nextProjects);
   }
 
   function updateEditingUser(patch: Partial<AccessUser>) {
@@ -569,7 +789,9 @@ export function UsersAdminSection({
     setFormErrors(errors);
     if (Object.keys(errors).length) return;
     const newUser = { ...draftUser, id: `u-${Date.now()}` };
-    commitUsers([...users, newUser]);
+    const nextUsers = [...users, newUser];
+    setUsers(nextUsers);
+    persistAccess(nextUsers, jobTitles, accessControl.dataOwners, data.projects, true);
     setSelectedUserId(newUser.id);
     setDraftUser(createEmptyUser());
     setIsCreating(false);
@@ -580,7 +802,9 @@ export function UsersAdminSection({
     const errors = validateUser(nextUser);
     setFormErrors(errors);
     if (Object.keys(errors).length) return;
-    updateUser(selectedUser.id, nextUser);
+    const nextUsers = users.map((user) => (user.id === selectedUser.id ? nextUser : user));
+    setUsers(nextUsers);
+    persistAccess(nextUsers, jobTitles, accessControl.dataOwners, data.projects, true);
     setEditDraftUser(null);
   }
 
@@ -602,10 +826,20 @@ export function UsersAdminSection({
 
   function assignProject(projectId: string) {
     if (selectedUser.projectIds.includes(projectId)) return;
+    if (isProjectManagerAccess) {
+      const assignedManagerId = projectManagerIdByProjectId.get(projectId);
+      if (assignedManagerId && assignedManagerId !== selectedUser.id) return;
+      commitProjectManagerAssignment(projectId, selectedUser);
+      return;
+    }
     updateUser(selectedUser.id, { projectIds: [...selectedUser.projectIds, projectId] });
   }
 
   function removeProject(projectId: string) {
+    if (isProjectManagerAccess) {
+      commitProjectManagerAssignment(projectId, null);
+      return;
+    }
     updateUser(selectedUser.id, { projectIds: selectedUser.projectIds.filter((id) => id !== projectId) });
   }
 
@@ -631,13 +865,14 @@ export function UsersAdminSection({
         <button className={`h-10 rounded-lg px-4 text-sm font-black transition ${activeTab === "users" ? "bg-emerald-500 text-emerald-950" : "border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200"}`} onClick={() => onActiveTabChange?.("users")} type="button">کاربران</button>
         <button className={`h-10 rounded-lg px-4 text-sm font-black transition ${activeTab === "access" ? "bg-emerald-500 text-emerald-950" : "border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200"}`} onClick={() => onActiveTabChange?.("access")} type="button">دسترسی‌ها</button>
         <button className={`h-10 rounded-lg px-4 text-sm font-black transition ${activeTab === "titles" ? "bg-emerald-500 text-emerald-950" : "border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200"}`} onClick={() => onActiveTabChange?.("titles")} type="button">سمت‌ها</button>
+        <button className={`h-10 rounded-lg px-4 text-sm font-black transition ${activeTab === "activity" ? "bg-emerald-500 text-emerald-950" : "border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200"}`} onClick={() => onActiveTabChange?.("activity")} type="button">رفتار کاربران</button>
       </div>
 
       {activeTab === "users" ? (
         <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
-          <aside className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136]">
-            <button className="mb-3 h-10 w-full rounded-lg bg-emerald-600 px-4 text-sm font-black text-white dark:bg-emerald-500 dark:text-emerald-950" onClick={startCreateUser} type="button">تعریف کاربر جدید</button>
-            <div className="grid gap-2">
+          <aside className="flex max-h-[min(620px,calc(100vh-240px))] min-h-72 flex-col rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136]">
+            <button className="mb-3 h-10 w-full shrink-0 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white dark:bg-emerald-500 dark:text-emerald-950" onClick={startCreateUser} type="button">تعریف کاربر جدید</button>
+            <div className="grid min-h-0 gap-2 overflow-y-auto pl-1">
               {visibleUsers.map((user) => {
                 const role = roleTemplates.find((item) => item.id === effectiveRoleId(user));
                 return (
@@ -678,6 +913,96 @@ export function UsersAdminSection({
             {!isCreating && hasEditChanges ? <div className="mt-4 flex flex-wrap gap-2"><button className="h-11 rounded-lg bg-emerald-600 px-5 text-sm font-black text-white dark:bg-emerald-500 dark:text-emerald-950" onClick={saveEditUser} type="button">ذخیره تغییرات</button><button className="h-11 rounded-lg border border-slate-200 px-5 text-sm font-black text-slate-600 dark:border-slate-700 dark:text-slate-300" onClick={cancelEditUser} type="button">لغو</button></div> : null}
           </section>
         </div>
+      ) : activeTab === "activity" ? (
+        <div className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)_300px] 2xl:grid-cols-[340px_minmax(0,1fr)_340px]">
+          <aside className="flex max-h-[min(620px,calc(100vh-240px))] min-h-72 flex-col rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136] xl:col-start-1">
+            <div className="mb-3 text-sm font-black text-slate-900 dark:text-white">انتخاب کاربر</div>
+            <div className="grid min-h-0 gap-2 overflow-y-auto pl-1">
+              {visibleUsers.map((user) => {
+                const loginCount = (data.userLoginEvents ?? []).filter((item) => item.userId === user.id).length;
+                return (
+                  <button className={`rounded-lg border p-3 text-right transition ${!selectedActivityProjectId && selectedUser.id === user.id ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-[#0b1626]"}`} key={user.id} onClick={() => { setSelectedActivityProjectId(""); setSelectedUserId(user.id); }} type="button">
+                    <div className="text-sm font-black text-slate-900 dark:text-white">{userFullName(user)}</div>
+                    <div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{user.title}</div>
+                    <div className="mt-2 text-[11px] font-bold text-cyan-700 dark:text-cyan-300">ورودها: {loginCount.toLocaleString("fa-IR")}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+          <section className="grid gap-4 xl:col-start-2">
+            {selectedActivityProject ? (
+              <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
+                <div className="text-base font-black text-slate-900 dark:text-white">{selectedActivityProject.name}</div>
+                <div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{selectedActivityProject.id}</div>
+                <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm font-black text-slate-700 dark:bg-[#0b1626] dark:text-slate-200">
+                  همه تغییرات ثبت‌شده روی این پروژه، به تفکیک کاربر و زمان، در لیست پایین نمایش داده می‌شود.
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
+                <div className="text-base font-black text-slate-900 dark:text-white">{userFullName(selectedUser)}</div>
+                <div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{selectedUser.username} - {selectedUser.title}</div>
+                <div className="mt-4 grid gap-3 md:grid-cols-3">
+                  <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]">
+                    <div className="text-xs font-bold text-slate-500 dark:text-slate-400">آخرین ورود</div>
+                    <div className="mt-2 text-sm font-black text-slate-900 dark:text-white">{formatDateTime(lastLoginEvent?.createdAt)}</div>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]">
+                    <div className="text-xs font-bold text-slate-500 dark:text-slate-400">ورود در ۷ روز گذشته</div>
+                    <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{countSince(selectedUserLoginEvents, 7).toLocaleString("fa-IR")}</div>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]">
+                    <div className="text-xs font-bold text-slate-500 dark:text-slate-400">ورود در ۳۰ روز گذشته</div>
+                    <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{countSince(selectedUserLoginEvents, 30).toLocaleString("fa-IR")}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+            <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
+              <h3 className="text-base font-black text-slate-900 dark:text-white">{selectedActivityProject ? "تاریخچه تغییرات پروژه" : "تاریخچه تغییرات کاربر"}</h3>
+              <div className="mt-4 grid gap-2">
+                {[...activeActivityAuditItems].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((item) => (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-700 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-200" key={item.id}>
+                    <div className="font-black text-slate-900 dark:text-white">{actionLabel(item.action)}</div>
+                    {selectedActivityProject ? <div>کاربر: {item.actorUserName}</div> : null}
+                    {item.projectName || item.projectId ? <div>پروژه: {item.projectName ?? item.projectId}</div> : null}
+                    {item.delegatedFromUserNames.length ? <div className="text-cyan-700 dark:text-cyan-300">با دسترسی جانشینی از طرف: {item.delegatedFromUserNames.join("، ")}</div> : null}
+                    <div className="mt-2 grid gap-2">
+                      {(item.changes ?? []).slice(0, 20).map((change, index) => (
+                        <div className="rounded-md bg-white/80 p-2 dark:bg-[#132136]" key={`${item.id}-${index}`}>
+                          <div className="font-black text-slate-900 dark:text-white">{change.field}</div>
+                          <div className="mt-1 grid gap-1 md:grid-cols-2">
+                            <div>از: <span className="text-rose-700 dark:text-rose-300">{change.previousValue}</span></div>
+                            <div>به: <span className="text-emerald-700 dark:text-emerald-300">{change.nextValue}</span></div>
+                          </div>
+                        </div>
+                      ))}
+                      {(item.changes?.length ?? 0) > 20 ? <div className="text-slate-500 dark:text-slate-400">و {(item.changes.length - 20).toLocaleString("fa-IR")} تغییر دیگر</div> : null}
+                    </div>
+                    <div className="text-slate-500 dark:text-slate-400">{formatDateTime(item.createdAt)}</div>
+                  </div>
+                ))}
+                {!activeActivityAuditItems.length ? <div className="rounded-lg bg-slate-50 p-4 text-center text-xs font-bold text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">{selectedActivityProject ? "هنوز تغییری برای این پروژه ثبت نشده است." : "هنوز تغییری برای این کاربر ثبت نشده است."}</div> : null}
+              </div>
+            </div>
+          </section>
+          <aside className="flex max-h-[min(620px,calc(100vh-240px))] min-h-72 flex-col rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136] xl:col-start-3">
+            <div className="mb-3 text-sm font-black text-slate-900 dark:text-white">فیلتر پروژه</div>
+            <div className="grid min-h-0 gap-2 overflow-y-auto pl-1">
+              {visibleActivityProjects.map((project) => {
+                const changesCount = normalizedAuditItems.filter((item) => item.projectId === project.id).length;
+                return (
+                  <button className={`rounded-lg border p-3 text-right transition ${selectedActivityProjectId === project.id ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-[#0b1626]"}`} key={project.id} onClick={() => setSelectedActivityProjectId(project.id)} type="button">
+                    <div className="text-sm font-black text-slate-900 dark:text-white">{project.name}</div>
+                    <div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{project.id}</div>
+                    <div className="mt-2 text-[11px] font-bold text-cyan-700 dark:text-cyan-300">تغییرات: {changesCount.toLocaleString("fa-IR")}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+        </div>
       ) : activeTab === "titles" ? (
         <section className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
@@ -704,9 +1029,9 @@ export function UsersAdminSection({
         </section>
       ) : (
         <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
-          <aside className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136]">
+          <aside className="flex max-h-[min(520px,calc(100vh-260px))] min-h-72 flex-col rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136]">
             <div className="mb-3 text-sm font-black text-slate-900 dark:text-white">انتخاب کاربر برای دسترسی</div>
-            <div className="grid gap-2">
+            <div className="grid min-h-0 gap-2 overflow-y-auto pl-1">
               {visibleUsers.map((user) => {
                 const role = roleTemplates.find((item) => item.id === effectiveRoleId(user));
                 return (
@@ -727,6 +1052,46 @@ export function UsersAdminSection({
               </div>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
+                <div className="text-sm font-black text-slate-900 dark:text-white">جانشینی‌های این کاربر</div>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500 dark:text-slate-400">
+                  این کاربر پس از فعال شدن مرحله بعد، دسترسی کامل افراد زیر را هم خواهد داشت.
+                </p>
+                <div className="mt-3 grid gap-2">
+                  {delegatedUsers.length ? delegatedUsers.map((user) => (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-black text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300" key={user.id}>
+                      <span>{userFullName(user)} - {user.title}</span>
+                      <button className="rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px] text-rose-700 dark:border-rose-400/30 dark:bg-[#0b1626] dark:text-rose-300" onClick={() => removeDelegationTarget(user.id)} type="button">حذف</button>
+                    </div>
+                  )) : <div className="rounded-lg bg-slate-50 p-3 text-center text-xs font-bold text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">هنوز جانشینی برای این کاربر تعریف نشده است.</div>}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
+                <div className="text-sm font-black text-slate-900 dark:text-white">افزودن شخص اصلی</div>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500 dark:text-slate-400">
+                  هر نفر می‌تواند جانشین چند کاربر باشد. ارتباط مستقیم دوطرفه مجاز نیست.
+                </p>
+                <div className="mt-3 grid max-h-56 gap-2 overflow-y-auto pl-1">
+                  {availableDelegationTargets.map((user) => (
+                    <button className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-right text-xs font-black text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-200 dark:hover:bg-emerald-500/10" key={user.id} onClick={() => addDelegationTarget(user.id)} type="button">
+                      {userFullName(user)} - {user.title}
+                    </button>
+                  ))}
+                  {!availableDelegationTargets.length ? <div className="rounded-lg bg-slate-50 p-3 text-center text-xs font-bold text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">کاربر قابل انتخابی باقی نمانده است.</div> : null}
+                </div>
+              </div>
+            </div>
+            <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-4 text-xs font-bold leading-7 text-cyan-900 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-100">
+              کسانی که جانشین {userFullName(selectedUser)} هستند:
+              <div className="mt-2 flex flex-wrap gap-2">
+                {delegateUsersForSelected.length ? delegateUsersForSelected.map((user) => (
+                  <span className="rounded-full border border-cyan-200 bg-white px-3 py-1 text-cyan-700 dark:border-cyan-400/20 dark:bg-[#0b1626] dark:text-cyan-200" key={user.id}>
+                    {userFullName(user)}
+                  </span>
+                )) : <span className="text-cyan-700/80 dark:text-cyan-100/80">هیچ کاربری هنوز جانشین این فرد نیست.</span>}
+              </div>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
               <AssignmentDropZone items={visibleAssignedItems} title={assignment.assignedTitle} onDropItem={assignItem} onRemoveItem={removeItem} />
               <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
                 <div className="text-sm font-black text-slate-900 dark:text-white">{assignment.availableTitle}</div>
@@ -737,7 +1102,7 @@ export function UsersAdminSection({
                       {item.name}
                     </button>
                   ))}
-                  {!visibleAvailableItems.length ? <div className="rounded-lg bg-slate-50 p-4 text-center text-xs font-bold text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">موردی برای اساین باقی نمانده است.</div> : null}
+                  {!visibleAvailableItems.length ? <div className="rounded-lg bg-slate-50 p-4 text-center text-xs font-bold text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">موردی برای تخصیص باقی نمانده است.</div> : null}
                 </div>
               </div>
             </div>
