@@ -19,6 +19,7 @@ function localize(text?: string) {
     .replace("Progress = latest valid Actual value in S-Curve", "پیشرفت = آخرین مقدار معتبر دیتاست واقعی در جدول S-Curve")
     .replace("Documents = latest valid Documents value in S-Curve", "مدارک = آخرین مقدار معتبر دیتاست مدارک در جدول S-Curve")
     .replace("Spent = latest valid Spent value in S-Curve", "صرف شده = آخرین مقدار معتبر دیتاست صرف شده در جدول S-Curve")
+    .replace("Actual Cost % = Actual Cost Amount / Total Budget * 100", "هزینه واقعی = مبلغ ریالی هزینه شده ÷ بودجه کل × ۱۰۰")
     .replace("Planned = latest valid Planned value in S-Curve", "برنامه = آخرین مقدار معتبر دیتاست برنامه در جدول S-Curve")
     .replace("Actual is the latest valid value from the S-Curve actual dataset. Spent is the latest valid value from the S-Curve spent dataset.", "CPI مخفف Cost Performance Index است. EV یا ارزش کسب شده برابر است با درصد پیشرفت واقعی ضربدر بودجه کل پروژه. AC یا هزینه واقعی برابر است با کل هزینه انجام شده تا کنون. بنابراین CPI از تقسیم کل ارزش کسب شده تا کنون بر کل هزینه انجام شده تا کنون به دست می آید.")
     .replace("Actual and Planned are read from the latest valid S-Curve values.", "SPI مخفف Schedule Performance Index است. EV یا ارزش کسب شده برابر است با درصد پیشرفت واقعی ضربدر بودجه کل پروژه. PV یا ارزش برنامه ریزی شده برابر است با درصد پیشرفت برنامه ای ضربدر بودجه کل پروژه. بنابراین SPI از تقسیم کل ارزش کسب شده تا کنون بر کل ارزش برنامه ریزی شده به دست می آید.")

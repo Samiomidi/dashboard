@@ -1,7 +1,7 @@
 import type { DonutChartData, KpiItem, ProjectRecord, SChart } from "../types/dashboard";
 import { parseNumber } from "../utils/common";
 
-export const FINANCIAL_PLAN_DATASET_LABEL = "برنامه مالی";
+export const FINANCIAL_PLAN_DATASET_LABEL = "پیشرفت برنامه ای مالی";
 export const FINANCIAL_KPI_TITLE = "مالی";
 export const FINANCIAL_REALIZATION_FORMULA = "تحقق مالی = مبلغ دریافتی تا کنون / برنامه‌ریزی مالی تا کنون × 100";
 export const FINANCIAL_REALIZATION_SOURCE = "برنامه‌ریزی مالی تا کنون از آخرین مقدار ثبت‌شده در ردیف برنامه مالی S-Curve محاسبه می‌شود؛ مبلغ دریافتی تا کنون از اطلاعات قرارداد خوانده می‌شود.";

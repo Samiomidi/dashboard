@@ -107,7 +107,7 @@ export function projectColumns(template: ProjectRecord) {
     template.dashboard.sCurveChart.labels.forEach((month, monthIndex) => {
       columns.push({
         key: `sCurve_${datasetIndex + 1}_${monthIndex + 1}`,
-        header: `S-Curve - ${dataset.label} - ${month}`,
+        header: `S-Curve - ${dataset.label}${dataset.amountData ? " - مبلغ ریالی" : ""} - ${month}`,
         width: 22,
       });
     });
@@ -142,7 +142,7 @@ export function projectRow(project: ProjectRecord, index: number) {
 
   project.dashboard.sCurveChart.datasets.forEach((dataset, datasetIndex) => {
     project.dashboard.sCurveChart.labels.forEach((_, monthIndex) => {
-      row[`sCurve_${datasetIndex + 1}_${monthIndex + 1}`] = dataset.data[monthIndex] ?? "";
+      row[`sCurve_${datasetIndex + 1}_${monthIndex + 1}`] = dataset.amountData?.[monthIndex] ?? dataset.data[monthIndex] ?? "";
     });
   });
 
@@ -212,6 +212,11 @@ export function applyProjectRow(row: ExcelRow, template: ProjectRecord, existing
   project.dashboard.sCurveChart.datasets = project.dashboard.sCurveChart.datasets.map(
     (dataset, datasetIndex) => ({
       ...dataset,
+      amountData: dataset.amountData
+        ? project.dashboard.sCurveChart.labels.map((_, monthIndex) =>
+            parseOptionalNumber(row[`sCurve_${datasetIndex + 1}_${monthIndex + 1}`]) as any,
+          )
+        : undefined,
       data: project.dashboard.sCurveChart.labels.map((_, monthIndex) =>
         parseOptionalNumber(row[`sCurve_${datasetIndex + 1}_${monthIndex + 1}`]) as any,
       ),

@@ -6,7 +6,7 @@ import { formatDashboardDisplayValue } from "../../utils/common";
 const PROGRESS_FORMULAS: Record<string, string> = {
   "پیشرفت فیزیکی پروژه": "Physical Progress = latest valid Actual value in S-Curve",
   مدارک: "Documents = latest valid Documents value in S-Curve",
-  "صرف شده": "Spent = latest valid Spent value in S-Curve",
+  "هزینه واقعی": "Actual Cost % = Actual Cost Amount / Total Budget * 100",
   برنامه: "Planned = latest valid Planned value in S-Curve",
 };
 

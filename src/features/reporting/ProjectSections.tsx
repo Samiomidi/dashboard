@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { FormGrid, NumberField, ReadOnlyField, SelectField, TextField, ValidatedPersianDateField } from "../../components/forms/Fields";
 import { FormulaTooltip } from "../../components/ui/FormulaTooltip";
 import type { ReportingValidationResult } from "../../services/formValidation";
-import { deriveProject } from "../../services/dashboardDataService";
+import { deriveProject, projectBudget } from "../../services/dashboardDataService";
 import { FinancialProjectForm as FinancialRealizationProjectForm } from "./FinancialProjectForm";
 import type { ProjectRecord } from "../../types/dashboard";
 import { parseNumber } from "../../utils/common";
@@ -34,6 +34,8 @@ const LABELS = {
   source: "\u0627\u06cc\u0646 \u0645\u0642\u062f\u0627\u0631 \u0628\u0647 \u0635\u0648\u0631\u062a \u062f\u0631\u0635\u062f\u06cc \u0648 \u0627\u0632 \u062f\u0627\u062f\u0647\u200c\u0647\u0627\u06cc \u06af\u0632\u0627\u0631\u0634\u200c\u062f\u0647\u06cc \u0645\u062d\u0627\u0633\u0628\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.",
   auto: "\u062e\u0648\u062f\u06a9\u0627\u0631 \u0627\u0632 \u062f\u0627\u062f\u0647\u200c\u0647\u0627\u06cc \u0648\u0627\u0631\u062f\u0634\u062f\u0647 \u0645\u062d\u0627\u0633\u0628\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.",
   percent: "\u066a",
+  actualCostAmount: "\u0645\u0628\u0644\u063a \u0631\u06cc\u0627\u0644\u06cc \u0647\u0632\u06cc\u0646\u0647 \u0634\u062f\u0647",
+  actualCostPercent: "\u062f\u0631\u0635\u062f \u0627\u0632 \u06a9\u0644 \u0628\u0648\u062f\u062c\u0647",
 };
 
 const PERFORMANCE_FORMULAS: Record<string, string> = {
@@ -43,7 +45,7 @@ const PERFORMANCE_FORMULAS: Record<string, string> = {
   "\u062a\u062d\u0642\u0642 \u0645\u0627\u0644\u06cc": "Financial Realization = Received / Planned Financial Amount To Date * 100",
   "\u067e\u06cc\u0634\u0631\u0641\u062a \u06a9\u0644": "Progress = latest valid Actual value in S-Curve",
   "\u0645\u062f\u0627\u0631\u06a9": "Documents = latest valid Documents value in S-Curve",
-  "\u0635\u0631\u0641 \u0634\u062f\u0647": "Spent = latest valid Spent value in S-Curve",
+  "\u0647\u0632\u06cc\u0646\u0647 \u0648\u0627\u0642\u0639\u06cc": "Actual Cost % = Actual Cost Amount / Total Budget * 100",
   "\u0628\u0631\u0646\u0627\u0645\u0647": "Planned = latest valid Planned value in S-Curve",
 };
 
@@ -151,5 +153,9 @@ export function FinancialProjectForm({ draft, patchDraft, validation }: ProjectF
 
 function SCurveEditor({ draft, errors, patchDraft }: ProjectFormProps & { errors: Record<string, string> }) {
   const labels = draft.dashboard.sCurveChart.labels;
-  return <div className="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700"><h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">{LABELS.sCurve}</h3><div className="grid min-w-0 gap-3">{draft.dashboard.sCurveChart.datasets.map((dataset, datasetIndex) => <div className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-[#132136]" key={dataset.label}><div className="mb-2"><div className="text-xs font-black text-slate-600 dark:text-slate-300">{dataset.label}</div><div className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">{LABELS.sCurveHelp}</div></div><div className="grid min-w-0 gap-2 sm:grid-cols-3 xl:grid-cols-6">{labels.map((month, monthIndex) => <NumberField error={errors[`${datasetIndex}-${monthIndex}`]} key={month} label={month} onChange={(value) => patchDraft((next) => { next.dashboard.sCurveChart.datasets[datasetIndex].data[monthIndex] = value === "" ? null : parseNumber(value); })} value={dataset.data[monthIndex] ?? ""} />)}</div></div>)}</div></div>;
+  const budget = projectBudget(draft);
+  return <div className="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700"><h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">{LABELS.sCurve}</h3><div className="grid min-w-0 gap-3">{draft.dashboard.sCurveChart.datasets.map((dataset, datasetIndex) => {
+    const isActualCost = dataset.label.includes("هزینه واقعی");
+    return <div className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-[#132136]" key={dataset.label}><div className="mb-2"><div className="text-xs font-black text-slate-600 dark:text-slate-300">{dataset.label}</div><div className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">{isActualCost ? "مبلغ ریالی هزینه شده را وارد کنید؛ درصد از کل بودجه به صورت خودکار محاسبه می‌شود." : LABELS.sCurveHelp}</div></div>{isActualCost ? <div className="grid gap-3"><div><div className="mb-2 text-[11px] font-black text-slate-500 dark:text-slate-400">{LABELS.actualCostAmount}</div><div className="grid min-w-0 gap-2 sm:grid-cols-3 xl:grid-cols-6">{labels.map((month, monthIndex) => <NumberField key={`amount-${month}`} label={month} onChange={(value) => patchDraft((next) => { const target = next.dashboard.sCurveChart.datasets[datasetIndex]; target.amountData = Array.from({ length: labels.length }, (_, index) => target.amountData?.[index] ?? null); const amount = value === "" ? null : parseNumber(value); target.amountData[monthIndex] = amount; target.data[monthIndex] = amount === null || !budget ? null : Math.round((amount / budget) * 10000) / 100; })} unit="ریال" value={dataset.amountData?.[monthIndex] ?? ""} />)}</div></div><div><div className="mb-2 text-[11px] font-black text-slate-500 dark:text-slate-400">{LABELS.actualCostPercent}</div><div className="grid min-w-0 gap-2 sm:grid-cols-3 xl:grid-cols-6">{labels.map((month, monthIndex) => <ReadOnlyField key={`percent-${month}`} label={month} value={dataset.data[monthIndex] === null || dataset.data[monthIndex] === undefined ? "" : `${dataset.data[monthIndex]}${LABELS.percent}`} />)}</div></div></div> : <div className="grid min-w-0 gap-2 sm:grid-cols-3 xl:grid-cols-6">{labels.map((month, monthIndex) => <NumberField error={errors[`${datasetIndex}-${monthIndex}`]} key={month} label={month} onChange={(value) => patchDraft((next) => { next.dashboard.sCurveChart.datasets[datasetIndex].data[monthIndex] = value === "" ? null : parseNumber(value); })} value={dataset.data[monthIndex] ?? ""} />)}</div>}</div>;
+  })}</div></div>;
 }

@@ -240,7 +240,7 @@ export function ReadOnlyField({ label, value }: ReadOnlyFieldProps) {
         {label}
       </span>
       <div className="flex h-10 min-w-0 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-black text-slate-600 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-300">
-        {value || "-"}
+        {value === undefined || value === null || value === "" ? "-" : value}
       </div>
     </label>
   );

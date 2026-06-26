@@ -5,6 +5,7 @@ export type PairRow = [string, string];
 export interface ChartDataset {
   label: string;
   data: Array<number | null>;
+  amountData?: Array<number | null>;
   color: string;
 }
 

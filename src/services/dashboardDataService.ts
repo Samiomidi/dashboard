@@ -1,5 +1,5 @@
 import { initialDashboardData } from "../data/dashboardData";
-import type { DashboardData, ProjectRecord } from "../types/dashboard";
+import type { ChartDataset, DashboardData, ProjectRecord } from "../types/dashboard";
 import { clone, parseNumber, uniqueValues } from "../utils/common";
 import {
   ensureFinancialPlanDataset,
@@ -31,7 +31,7 @@ function inferCurrencyTypeFromBudgetRow(project: ProjectRecord) {
   return "";
 }
 
-function projectBudget(project: ProjectRecord) {
+export function projectBudget(project: ProjectRecord) {
   const equivalentBudget = parseNumber(project.dashboard.budgetEquivalent?.[1]);
   if (equivalentBudget) return equivalentBudget;
 
@@ -39,6 +39,91 @@ function projectBudget(project: ProjectRecord) {
   const currencyBudget = parseNumber(project.dashboard.budgetRows?.[1]?.[1]);
   const exchangeRate = parseNumber(project.dashboard.budgetRows?.[2]?.[1]);
   return rialBudget + currencyBudget * exchangeRate;
+}
+
+const SCURVE_OPENING_LABEL = "تا انتهای 1404";
+const DATASET_LABELS = {
+  actual: "پیشرفت فیزیکی اعلامی",
+  actualLegacy: "پیشرفت واقعی",
+  documents: "پیشرفت مدارک",
+  financialPlan: "پیشرفت برنامه ای مالی",
+  financialPlanLegacy: "مالی",
+  financialPlanLegacyService: "برنامه مالی",
+  planned: "برنامه‌ای",
+  spent: "هزینه واقعی",
+  spentLegacy: "صرف شده",
+};
+
+function normalizeDatasetLength<T>(values: Array<T | null> | undefined, length: number) {
+  return Array.from({ length }, (_, index) => values?.[index] ?? null);
+}
+
+function normalizeSCurveLabels(project: ProjectRecord) {
+  const chart = project.dashboard.sCurveChart;
+  if (chart.labels[0] !== SCURVE_OPENING_LABEL) {
+    chart.labels = [SCURVE_OPENING_LABEL, ...chart.labels.filter((label) => label !== SCURVE_OPENING_LABEL)];
+    chart.datasets = chart.datasets.map((dataset) => ({
+      ...dataset,
+      amountData: dataset.amountData ? [null, ...dataset.amountData] : undefined,
+      data: [null, ...dataset.data],
+    }));
+  }
+}
+
+function datasetByLabel(datasets: ChartDataset[], labels: string[]) {
+  return datasets.find((dataset) => labels.some((label) => dataset.label === label || dataset.label.includes(label)));
+}
+
+function normalizeSCurveDatasets(project: ProjectRecord) {
+  normalizeSCurveLabels(project);
+  const chart = project.dashboard.sCurveChart;
+  const length = chart.labels.length;
+  const current = chart.datasets;
+  const planned = datasetByLabel(current, [DATASET_LABELS.planned, "برنامه"]) ?? current[0];
+  const actual = datasetByLabel(current, [DATASET_LABELS.actual, DATASET_LABELS.actualLegacy, "واقعی"]);
+  const documents = datasetByLabel(current, [DATASET_LABELS.documents, "مدارک"]);
+  const spent = datasetByLabel(current, [DATASET_LABELS.spent, DATASET_LABELS.spentLegacy, "صرف"]);
+  const financialPlan = datasetByLabel(current, [DATASET_LABELS.financialPlan, DATASET_LABELS.financialPlanLegacyService, DATASET_LABELS.financialPlanLegacy]);
+
+  const normalizedSpent: ChartDataset = {
+    color: spent?.color ?? "#f59e0b",
+    data: normalizeDatasetLength(spent?.data, length),
+    amountData: normalizeDatasetLength(spent?.amountData, length),
+    label: DATASET_LABELS.spent,
+  };
+
+  const budget = projectBudget(project);
+  if (budget) {
+    normalizedSpent.data = normalizedSpent.amountData.map((amount, index) =>
+      amount !== null && Number.isFinite(Number(amount))
+        ? Math.round((Number(amount) / budget) * 10000) / 100
+        : normalizeDatasetLength(spent?.data, length)[index],
+    );
+  }
+
+  chart.datasets = [
+    {
+      color: planned?.color ?? "#3b82f6",
+      data: normalizeDatasetLength(planned?.data, length),
+      label: DATASET_LABELS.planned,
+    },
+    {
+      color: financialPlan?.color ?? "#a855f7",
+      data: normalizeDatasetLength(financialPlan?.data, length),
+      label: DATASET_LABELS.financialPlan,
+    },
+    {
+      color: actual?.color ?? "#059669",
+      data: normalizeDatasetLength(actual?.data, length),
+      label: DATASET_LABELS.actual,
+    },
+    {
+      color: documents?.color ?? "#16a34a",
+      data: normalizeDatasetLength(documents?.data, length),
+      label: DATASET_LABELS.documents,
+    },
+    normalizedSpent,
+  ];
 }
 
 function kpiGaugePercent(ratio: number) {
@@ -58,12 +143,13 @@ function updateKpi(project: ProjectRecord, title: string, ratio: number) {
 
 export function deriveProject(project: ProjectRecord): ProjectRecord {
   const next = clone(project);
+  normalizeSCurveDatasets(next);
   ensureFinancialPlanDataset(next);
 
   const chart = next.dashboard.sCurveChart;
   const planned = lastNumber(findDataset(chart, "برنامه").data);
-  const actual = lastNumber(findDataset(chart, "واقعی").data);
-  const spentProgress = lastNumber(findDataset(chart, "صرف").data);
+  const actual = lastNumber(findDataset(chart, "فیزیکی").data);
+  const spentProgress = lastNumber(findDataset(chart, "هزینه").data);
   const financialRealization = financialRealizationRatio(next);
   const actualCost = parseNumber(next.dashboard.costRows?.[0]?.[1]);
   const financialKpiRatio = actualCost ? receivedAmount(next) / actualCost : 0;
@@ -75,7 +161,7 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
       value: `${Math.round(lastNumber(findDataset(chart, "مدارک").data))}٪`,
       highlight: true,
     },
-    { label: "صرف شده", value: `${Math.round(spentProgress)}٪` },
+    { label: "هزینه واقعی", value: `${Math.round(spentProgress)}٪` },
     { label: "برنامه", value: `${Math.round(planned)}٪` },
   ];
 

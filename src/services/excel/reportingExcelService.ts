@@ -70,11 +70,11 @@ export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExc
         })),
       ],
       project.dashboard.sCurveChart.datasets.map((dataset) => ({
-        label: dataset.label,
+        label: dataset.amountData ? `${dataset.label} - مبلغ ریالی` : dataset.label,
         ...Object.fromEntries(
           project.dashboard.sCurveChart.labels.map((month, index) => [
             month,
-            dataset.data[index] ?? "",
+            dataset.amountData?.[index] ?? dataset.data[index] ?? "",
           ]),
         ),
       })),
@@ -126,12 +126,21 @@ export async function importTabExcel(
       nextProject.dashboard.sCurveChart.datasets = nextProject.dashboard.sCurveChart.datasets.map(
         (dataset) => {
           const row = sCurveRows.find(
-            (item) => item.label === dataset.label || item[EXCEL_TEXT.label] === dataset.label,
+            (item) =>
+              item.label === dataset.label ||
+              item[EXCEL_TEXT.label] === dataset.label ||
+              item.label === `${dataset.label} - مبلغ ریالی` ||
+              item[EXCEL_TEXT.label] === `${dataset.label} - مبلغ ریالی`,
           );
 
           return row
             ? {
                 ...dataset,
+                amountData: dataset.amountData
+                  ? nextProject.dashboard.sCurveChart.labels.map((month) =>
+                      row[month] === "" ? null : Number(row[month]),
+                    )
+                  : undefined,
                 data: nextProject.dashboard.sCurveChart.labels.map((month) =>
                   row[month] === "" ? null : Number(row[month]),
                 ),
