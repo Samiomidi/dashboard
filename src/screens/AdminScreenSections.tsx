@@ -331,18 +331,20 @@ export function ProjectsAdminSection({ activeProjectHighlight, data, onChange, o
     <div className="grid gap-3">
       {visibleProjects.map((project: any, index: number) => {
         const managerValue = managerNameByProjectId.get(project.id) ?? managerNameById.get(project.managerUserId) ?? project.manager ?? "";
+        const projectKey = project.id || project.name || `new-${index}`;
+        const fieldPrefix = `admin-project-${projectKey}`;
         return (
-          <div className={`rounded-lg border p-3 transition-all duration-700 ${activeProjectHighlight === project.id ? "border-emerald-400 bg-emerald-50/70" : "border-slate-200 dark:border-slate-700"}`} data-project-focus-id={project.id} key={`project-row-${index}`}>
+          <div className={`rounded-lg border p-3 transition-all duration-700 ${activeProjectHighlight === project.id ? "border-emerald-400 bg-emerald-50/70" : "border-slate-200 dark:border-slate-700"}`} data-project-focus-id={project.id} key={`project-row-${projectKey}`}>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-              <TextField error={projectError(project, "name")} label="نام پروژه" onChange={(value) => updateProject(project.id, { name: value })} value={project.name} />
-              <TextField error={projectError(project, "id")} label="کد پروژه" onChange={(value) => updateProject(project.id, { id: value })} value={project.id} />
-              <SelectField error={projectError(project, "status")} label="وضعیت کلان" onChange={(value) => updateProject(project.id, { status: value })} options={statuses} value={project.status} />
-              <SelectField error={projectError(project, "client")} label="کارفرما" onChange={(value) => updateProject(project.id, { client: value })} options={clients} value={project.client} />
+              <TextField autoComplete="new-password" error={projectError(project, "name")} label="نام پروژه" name={`${fieldPrefix}-name`} onChange={(value) => updateProject(project.id, { name: value })} value={project.name} />
+              <TextField autoComplete="new-password" error={projectError(project, "id")} label="کد پروژه" name={`${fieldPrefix}-id`} onChange={(value) => updateProject(project.id, { id: value })} value={project.id} />
+              <SelectField autoComplete="new-password" error={projectError(project, "status")} label="وضعیت کلان" name={`${fieldPrefix}-status`} onChange={(value) => updateProject(project.id, { status: value })} options={statuses} value={project.status} />
+              <SelectField autoComplete="new-password" error={projectError(project, "client")} label="کارفرما" name={`${fieldPrefix}-client`} onChange={(value) => updateProject(project.id, { client: value })} options={clients} value={project.client} />
               <div className="grid gap-1"><ReadOnlyField label="نوع کارفرما" value={clientTypeMap[project.client] ?? project.clientType ?? ""} />{projectError(project, "clientType") ? <span className="text-xs font-bold text-rose-500">{REQUIRED_ERROR}</span> : null}</div>
               <ReadOnlyField label="مدیر پروژه" value={managerValue || "هنوز متصل نشده"} />
-              <SelectField error={projectError(project, "costCenterCode")} label="کد مرکز هزینه" onChange={(value) => updateProject(project.id, { costCenterCode: value })} options={costCenters} value={project.costCenterCode} />
-              <SelectField error={projectError(project, "contractFinancialType")} label="نوع مالی قرارداد" onChange={(value) => updateProject(project.id, { contractFinancialType: value })} options={CONTRACT_FINANCIAL_TYPES} value={project.contractFinancialType ?? "ریالی"} />
-              {(project.contractFinancialType === "ارزی" || project.contractFinancialType === "ریالی، ارزی") && <SelectField error={projectError(project, "currencyType")} label="نوع ارز" onChange={(value) => updateProject(project.id, { currencyType: value })} options={CURRENCY_OPTIONS} value={project.currencyType ?? ""} />}
+              <SelectField autoComplete="new-password" error={projectError(project, "costCenterCode")} label="کد مرکز هزینه" name={`${fieldPrefix}-cost-center`} onChange={(value) => updateProject(project.id, { costCenterCode: value })} options={costCenters} value={project.costCenterCode} />
+              <SelectField autoComplete="new-password" error={projectError(project, "contractFinancialType")} label="نوع مالی قرارداد" name={`${fieldPrefix}-contract-financial-type`} onChange={(value) => updateProject(project.id, { contractFinancialType: value })} options={CONTRACT_FINANCIAL_TYPES} value={project.contractFinancialType ?? "ریالی"} />
+              {(project.contractFinancialType === "ارزی" || project.contractFinancialType === "ریالی، ارزی") && <SelectField autoComplete="new-password" error={projectError(project, "currencyType")} label="نوع ارز" name={`${fieldPrefix}-currency-type`} onChange={(value) => updateProject(project.id, { currencyType: value })} options={CURRENCY_OPTIONS} value={project.currencyType ?? ""} />}
               <button className="h-10 self-end rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-black text-rose-700" onClick={() => onConfirmAction({ confirmLabel: "حذف پروژه", description: `پروژه «${project.name || "بدون نام"}» حذف شود؟`, isDanger: true, onConfirm: () => removeProject(project.id), title: "حذف پروژه" } satisfies ConfirmState)} type="button">حذف پروژه</button>
             </div>
             <ConnectedProjectsPanel onProjectClick={onProjectClick} projects={[{ id: project.id, name: project.name }]} title="پروژه متصل" />

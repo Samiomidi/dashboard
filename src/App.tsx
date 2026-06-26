@@ -992,6 +992,26 @@ export default function App() {
     window.dispatchEvent(new PopStateEvent("popstate"));
   }
 
+  const adminTools = useMemo(
+    () => ({
+      adminChangeSummary,
+      buildAdminProject,
+      clone,
+      downloadAdminExcel,
+      downloadSectionExcel,
+      getClientTypeMap,
+      getFilterOptions,
+      importAdminExcel,
+      importSectionExcel,
+      initialDashboardData,
+      matchesSearch,
+      normalizeAdminData,
+      reviewAdminImport,
+      setDraftFilterOptions,
+    }),
+    [],
+  );
+
   if (!isAuthenticated) {
     return (
       <Suspense fallback={null}>
@@ -1093,22 +1113,7 @@ export default function App() {
             onOpenBugReport={setPendingBugReport}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onToggleTheme={handleToggleTheme}
-            tools={{
-              adminChangeSummary,
-              buildAdminProject,
-              clone,
-              downloadAdminExcel,
-              downloadSectionExcel,
-              getClientTypeMap,
-              getFilterOptions,
-              importAdminExcel,
-              importSectionExcel,
-              initialDashboardData,
-              matchesSearch,
-              normalizeAdminData,
-              reviewAdminImport,
-              setDraftFilterOptions,
-            }}
+            tools={adminTools}
           />
         )}
       </Suspense>

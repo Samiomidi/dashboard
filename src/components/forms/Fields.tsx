@@ -10,9 +10,11 @@ interface FormGridProps {
 }
 
 interface TextFieldProps {
+  autoComplete?: string;
   error?: string;
   helperText?: string;
   label: string;
+  name?: string;
   onChange: (value: string) => void;
   value: string | number | null | undefined;
 }
@@ -22,8 +24,10 @@ export interface NumberFieldProps extends TextFieldProps {
 }
 
 interface SelectFieldProps {
+  autoComplete?: string;
   error?: string;
   label: string;
+  name?: string;
   onChange: (value: string) => void;
   options: Array<string | number | null | undefined>;
   value: string | null | undefined;
@@ -58,12 +62,15 @@ export function FormGrid({ children }: FormGridProps) {
 }
 
 export function TextField({
+  autoComplete = "off",
   error,
   helperText,
   label,
+  name,
   onChange,
   value,
 }: TextFieldProps) {
+  const generatedName = useId();
   const isProjectNameField = label === "نام پروژه";
   return (
     <label
@@ -82,12 +89,19 @@ export function TextField({
         </span>
       ) : null}
       <input
+        autoCapitalize="off"
+        autoComplete={autoComplete}
+        autoCorrect="off"
         className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${
           error
             ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
             : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
         }`}
+        data-form-type="other"
+        data-lpignore="true"
+        name={name ?? `text-field-${generatedName}`}
         onChange={(event) => onChange(event.target.value)}
+        spellCheck={false}
         value={value ?? ""}
       />
     </label>
@@ -95,13 +109,16 @@ export function TextField({
 }
 
 export function SelectField({
+  autoComplete = "off",
   error,
   label,
+  name,
   onChange,
   options,
   value,
 }: SelectFieldProps) {
   const searchInputName = useId();
+  const searchInputUniqueName = useRef(`select-search-${Math.random().toString(36).slice(2)}`);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -168,11 +185,13 @@ export function SelectField({
           <div className="relative border-b border-slate-100 p-2 dark:border-slate-800">
             <input
               autoCapitalize="off"
-              autoComplete="off"
+              autoComplete={autoComplete}
               autoCorrect="off"
               className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-100"
+              data-form-type="other"
+              data-lpignore="true"
               inputMode="search"
-              name={`select-search-${searchInputName}`}
+              name={name ? `${name}-search` : `${searchInputUniqueName.current}-${searchInputName}`}
               onChange={(event) => setQuery(event.target.value)}
               onFocus={() => setQuery("")}
               onPointerDown={(event) => event.stopPropagation()}
