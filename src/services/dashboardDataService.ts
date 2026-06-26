@@ -84,6 +84,8 @@ function normalizeSCurveDatasets(project: ProjectRecord) {
   const documents = datasetByLabel(current, [DATASET_LABELS.documents, "مدارک"]);
   const spent = datasetByLabel(current, [DATASET_LABELS.spent, DATASET_LABELS.spentLegacy, "صرف"]);
   const financialPlan = datasetByLabel(current, [DATASET_LABELS.financialPlan, DATASET_LABELS.financialPlanLegacyService, DATASET_LABELS.financialPlanLegacy]);
+  const plannedData = normalizeDatasetLength(planned?.data, length);
+  const isFinancialPlanLinked = Boolean(financialPlan?.linkedToPlanned);
 
   const normalizedSpent: ChartDataset = {
     color: spent?.color ?? "#f59e0b",
@@ -104,13 +106,14 @@ function normalizeSCurveDatasets(project: ProjectRecord) {
   chart.datasets = [
     {
       color: planned?.color ?? "#3b82f6",
-      data: normalizeDatasetLength(planned?.data, length),
+      data: plannedData,
       label: DATASET_LABELS.planned,
     },
     {
       color: financialPlan?.color ?? "#a855f7",
-      data: normalizeDatasetLength(financialPlan?.data, length),
+      data: isFinancialPlanLinked ? [...plannedData] : normalizeDatasetLength(financialPlan?.data, length),
       label: DATASET_LABELS.financialPlan,
+      linkedToPlanned: isFinancialPlanLinked,
     },
     {
       color: actual?.color ?? "#059669",

@@ -6,6 +6,7 @@ export interface ChartDataset {
   label: string;
   data: Array<number | null>;
   amountData?: Array<number | null>;
+  linkedToPlanned?: boolean;
   color: string;
 }
 

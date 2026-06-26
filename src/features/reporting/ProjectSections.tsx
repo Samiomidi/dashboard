@@ -54,6 +54,10 @@ const LABELS = {
     "\u0645\u0628\u0644\u063a \u0631\u06cc\u0627\u0644\u06cc \u0647\u0632\u06cc\u0646\u0647 \u0634\u062f\u0647",
   actualCostPercent:
     "\u062f\u0631\u0635\u062f \u0627\u0632 \u06a9\u0644 \u0628\u0648\u062f\u062c\u0647",
+  financialPlan:
+    "\u067e\u06cc\u0634\u0631\u0641\u062a \u0628\u0631\u0646\u0627\u0645\u0647 \u0627\u06cc \u0645\u0627\u0644\u06cc",
+  syncFinancialPlan:
+    "\u0628\u0631\u0627\u0628\u0631 \u067e\u06cc\u0634\u0631\u0641\u062a \u0628\u0631\u0646\u0627\u0645\u0647 \u0627\u06cc \u062f\u0631 \u0646\u0638\u0631 \u0628\u06af\u06cc\u0631",
 };
 
 const PERFORMANCE_FORMULAS: Record<string, string> = {
@@ -141,12 +145,14 @@ function SCurveField({
   error,
   label,
   onChange,
+  readOnly = false,
   unit = "",
   value,
 }: {
   error?: string;
   label: string;
   onChange: (value: string) => void;
+  readOnly?: boolean;
   unit?: string;
   value: string | number | null | undefined;
 }) {
@@ -168,7 +174,7 @@ function SCurveField({
       ) : null}
       <div className="relative">
         <input
-          className={`h-8 w-full min-w-0 rounded-md border bg-white px-6 text-center text-xs font-black text-slate-800 outline-none focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${unit ? "pl-11" : ""} ${error ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"}`}
+          className={`h-8 w-full min-w-0 rounded-md border px-6 text-center text-xs font-black outline-none focus:ring-2 ${unit ? "pl-11" : ""} ${readOnly ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-300" : "bg-white text-slate-800 dark:bg-[#132136] dark:text-slate-100"} ${error ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"}`}
           dir="ltr"
           inputMode="numeric"
           onChange={(event) => {
@@ -179,6 +185,7 @@ function SCurveField({
             const parsed = parseNumber(rawValue);
             onChange(rawValue ? String(parsed) : "");
           }}
+          readOnly={readOnly}
           value={value === undefined || value === null ? "" : value}
         />
         <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-[10px] font-bold text-slate-500 dark:text-slate-400">
@@ -523,6 +530,9 @@ function SCurveEditor({
 }: ProjectFormProps & { errors: Record<string, string> }) {
   const labels = draft.dashboard.sCurveChart.labels;
   const budget = projectBudget(draft);
+  const plannedDataset = draft.dashboard.sCurveChart.datasets.find((dataset) =>
+    dataset.label.includes("\u0628\u0631\u0646\u0627\u0645\u0647"),
+  );
   return (
     <div className="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">
@@ -531,14 +541,54 @@ function SCurveEditor({
       <div className="grid min-w-0 gap-3">
         {draft.dashboard.sCurveChart.datasets.map((dataset, datasetIndex) => {
           const isActualCost = dataset.label.includes("هزینه واقعی");
+          const isPlannedDataset = dataset === plannedDataset;
+          const isFinancialPlan = dataset.label === LABELS.financialPlan;
+          const isLinkedToPlanned = Boolean(dataset.linkedToPlanned);
           return (
             <div
               className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-[#132136]"
               key={dataset.label}
             >
               <div className="mb-2">
-                <div className="text-xs font-black text-slate-600 dark:text-slate-300">
-                  {dataset.label}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-xs font-black text-slate-600 dark:text-slate-300">
+                    {dataset.label}
+                  </div>
+                  {isFinancialPlan ? (
+                    <button
+                      className={`flex h-8 w-fit items-center gap-2 rounded-lg border px-3 text-[11px] font-black transition ${
+                        isLinkedToPlanned
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-200"
+                          : "border-slate-200 bg-white text-slate-500 hover:border-emerald-300 hover:text-emerald-600 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-300"
+                      }`}
+                      onClick={() =>
+                        patchDraft((next) => {
+                          const chart = next.dashboard.sCurveChart;
+                          const target = chart.datasets[datasetIndex];
+                          const shouldLink = !target.linkedToPlanned;
+                          target.linkedToPlanned = shouldLink;
+                          if (shouldLink) {
+                            target.data = Array.from(
+                              { length: chart.labels.length },
+                              (_, index) => plannedDataset?.data[index] ?? null,
+                            );
+                          }
+                        })
+                      }
+                      type="button"
+                    >
+                      <span
+                        className={`flex h-4 w-4 items-center justify-center rounded border text-[10px] ${
+                          isLinkedToPlanned
+                            ? "border-emerald-500 bg-emerald-500 text-white"
+                            : "border-slate-300 bg-white text-transparent dark:border-slate-600 dark:bg-[#132136]"
+                        }`}
+                      >
+                        ✓
+                      </span>
+                      {LABELS.syncFinancialPlan}
+                    </button>
+                  ) : null}
                 </div>
                 <div className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
                   {isActualCost
@@ -587,12 +637,20 @@ function SCurveEditor({
                       label={month}
                       onChange={(value) =>
                         patchDraft((next) => {
+                          const parsedValue = value === "" ? null : parseNumber(value);
                           next.dashboard.sCurveChart.datasets[
                             datasetIndex
-                          ].data[monthIndex] =
-                            value === "" ? null : parseNumber(value);
+                          ].data[monthIndex] = parsedValue;
+                          if (isPlannedDataset) {
+                            next.dashboard.sCurveChart.datasets.forEach((target) => {
+                              if (target.linkedToPlanned) {
+                                target.data[monthIndex] = parsedValue;
+                              }
+                            });
+                          }
                         })
                       }
+                      readOnly={isFinancialPlan && isLinkedToPlanned}
                       value={dataset.data[monthIndex] ?? ""}
                     />
                   ))}
