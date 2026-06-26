@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { sidebarItems } from "../data/dashboardData";
 import {
+  BudgetingProjectForm,
   FinancialProjectForm,
   ProgressProjectForm,
   ProjectGeneralForm,
@@ -46,7 +47,7 @@ interface ReportingScreenProps {
   onTemporaryPreview: (project: ProjectRecord) => void;
   onToggleTheme: () => void;
   selectedProjectId?: string;
-  tabNames: Record<"general" | "progress" | "financial", string>;
+  tabNames: Record<ReportingTab, string>;
 }
 
 interface ConfirmState {
@@ -122,12 +123,13 @@ export default function ReportingScreen({
     { id: "general" as const, title: tabNames.general },
     { id: "progress" as const, title: tabNames.progress },
     { id: "financial" as const, title: tabNames.financial },
+    { id: "budgeting" as const, title: tabNames.budgeting },
   ];
 
   useEffect(() => {
     if (!restoredDraft) return;
     lastAppliedSelectedProjectIdRef.current = restoredDraft.project.id;
-    if (window.location.pathname.includes("/reporting/financial") || window.location.pathname.includes("/reporting/progress")) return;
+    if (window.location.pathname.includes("/reporting/financial") || window.location.pathname.includes("/reporting/progress") || window.location.pathname.includes("/reporting/budgeting")) return;
     if (window.location.pathname !== getReportingPathForTab(restoredDraft.projectTab)) {
       window.history.replaceState({}, "", getReportingPathForTab(restoredDraft.projectTab));
     }
@@ -335,7 +337,8 @@ export default function ReportingScreen({
     if (!file) return;
 
     try {
-      const imported = await importTabExcel(file, projectTab, draft);
+      const excelTab = projectTab === "budgeting" ? "financial" : projectTab;
+      const imported = await importTabExcel(file, excelTab, draft);
       setDraft(imported);
       setMessage(`اطلاعات تب ${tabNames[projectTab]} از اکسل وارد شد.`);
     } catch {
@@ -440,7 +443,7 @@ export default function ReportingScreen({
                       <button
                         className="h-10 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-black text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-300"
                         onClick={() =>
-                          downloadTabExcel(calculatedDraft, projectTab)
+                          downloadTabExcel(calculatedDraft, projectTab === "budgeting" ? "financial" : projectTab)
                         }
                         type="button"
                       >
@@ -553,6 +556,24 @@ export default function ReportingScreen({
                     sectionTitle="اطلاعات مالی پروژه"
                   >
                     <FinancialProjectForm
+                      draft={draft}
+                      patchDraft={patchDraft}
+                      validation={reportingValidation.financial}
+                    />
+                  </ReportableSection>
+                )}
+
+                {projectTab === "budgeting" && (
+                  <ReportableSection
+                    area="reporting"
+                    hideReportButton
+                    onOpenBugReport={onOpenBugReport}
+                    projectId={draft.id}
+                    projectName={draft.name}
+                    sectionId="reporting-budgeting"
+                    sectionTitle="بودجه‌بندی"
+                  >
+                    <BudgetingProjectForm
                       draft={draft}
                       patchDraft={patchDraft}
                       validation={reportingValidation.financial}

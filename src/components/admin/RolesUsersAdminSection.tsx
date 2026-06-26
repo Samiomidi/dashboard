@@ -678,7 +678,7 @@ function sCurveDatasetChanges(change: AuditChange, project: AuditProjectContext)
       const previousValue = previousData[index];
       const nextValue = nextData[index];
       if (String(previousValue ?? "").trim() === String(nextValue ?? "").trim()) return [];
-      const month = monthLabels[index] ?? `دوره ${String(index + 1).toLocaleString("fa-IR")}`;
+      const month = monthLabels[index] ?? `دوره ${(index + 1).toLocaleString("fa-IR")}`;
       return [{
         ...change,
         detail: month,

@@ -42,6 +42,7 @@ export type BugReportScreenshotContext = Pick<
 
 const REPORTING_ROUTE_SECTIONS: Array<{ path: string; sectionId: string; sectionTitle: string }> = [
   { path: "/reporting/financial", sectionId: "reporting-financial", sectionTitle: "شاخص‌های مالی" },
+  { path: "/reporting/budgeting", sectionId: "reporting-budgeting", sectionTitle: "بودجه‌بندی" },
   { path: "/reporting/progress", sectionId: "reporting-progress", sectionTitle: "اطلاعات پیشرفتی پروژه" },
   { path: "/reporting/general", sectionId: "reporting-general", sectionTitle: "اطلاعات کلی پروژه" },
   { path: "/reporting", sectionId: "reporting-general", sectionTitle: "اطلاعات کلی پروژه" },

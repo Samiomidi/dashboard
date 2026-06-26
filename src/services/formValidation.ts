@@ -49,6 +49,23 @@ function validateNumberRange(
   return "";
 }
 
+function validateProgressPercent(value: unknown, fieldLabel: string) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return `${fieldLabel} را وارد کن.`;
+
+  const normalized = trimmed
+    .replace(/[\u066B]/g, ".")
+    .replace(/[٫]/g, ".")
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
+    return `${fieldLabel} را به صورت عدد با حداکثر دو رقم اعشار وارد کن.`;
+  }
+
+  return validateNumberRange(normalized, fieldLabel, { min: 0, max: 100 });
+}
+
 function validateDate(value: string, fieldLabel: string) {
   const result = isValidPersianDateInput(value);
   if (result.isValid) return "";
@@ -71,7 +88,7 @@ function validatePairRows(
     if (!String(value ?? "").trim()) return;
 
     if (options?.percentLabels?.has(label)) {
-      const error = validateNumberRange(value, label, { min: 0, max: 100 });
+      const error = validateProgressPercent(value, label);
       if (error) errors[key] = `${error} مقدار را به صورت درصد وارد کن.`;
       return;
     }
@@ -99,10 +116,9 @@ export function validateReportingProject(project: ProjectRecord): ReportingValid
       requireValue: true,
     },
   );
-  const progressPercentError = validateNumberRange(
+  const progressPercentError = validateProgressPercent(
     project.dashboard.progress.percent,
     "درصد پیشرفت فیزیکی",
-    { min: 0, max: 100 },
   );
   if (progressPercentError) {
     progressFieldErrors.progressPercent = `${progressPercentError} مقدار را به صورت عدد بین 0 تا 100 وارد کن.`;
@@ -112,10 +128,9 @@ export function validateReportingProject(project: ProjectRecord): ReportingValid
   project.dashboard.sCurveChart.datasets.forEach((dataset, datasetIndex) => {
     dataset.data.forEach((value, monthIndex) => {
       if (value === null || value === undefined) return;
-      const error = validateNumberRange(
+      const error = validateProgressPercent(
         value,
         `${dataset.label} - ${project.dashboard.sCurveChart.labels[monthIndex]}`,
-        { min: 0, max: 100 },
       );
       if (error) {
         sCurveErrors[`${datasetIndex}-${monthIndex}`] =

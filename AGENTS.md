@@ -266,3 +266,17 @@ Avoid long explanations unless the user asks.
 - Do not change unrelated styles, text, logic, or structure.
 - Do not treat corrupted Persian in PowerShell as a code issue.
 - Browser validation is more reliable than terminal output for Persian and RTL UI.
+
+## Code Search Rules
+
+- Start from the primary file directly related to the request.
+- Read only the primary file first.
+- Inspect direct imports only if the requested change cannot be completed safely in the primary file.
+- If an imported file must change, inspect only the specific exported function/component/type used by the primary file.
+- Follow at most one additional import level only when required for build or type safety.
+- Stop searching as soon as the minimal safe patch is identified.
+- Do not run broad repository searches or read unrelated files.
+- Do not inspect validation, utilities, services, charts, import/export flows, storage, routing, or other modules unless they are direct dependencies of the requested change.
+- Do not investigate alternative implementations or fallback paths unless explicitly requested.
+- Prefer the smallest possible patch. Never refactor unrelated code.
+- If more than two import levels are required, stop and explain why before continuing.

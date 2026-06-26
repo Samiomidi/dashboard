@@ -15,6 +15,12 @@ interface FinancialProjectFormProps {
   validation: ReportingValidationResult["financial"];
 }
 
+interface BudgetingProjectFormProps {
+  draft: ProjectRecord;
+  patchDraft: PatchDraft;
+  validation: ReportingValidationResult["financial"];
+}
+
 function formatNumericText(value: string) {
   return parseNumber(value).toLocaleString("en-US");
 }
@@ -61,8 +67,6 @@ function NumericPairEditor({ getError, getLabel, getUnit, onChange, rows, title 
 }
 
 export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, validation }: FinancialProjectFormProps) {
-  const currencyType = draft.currencyType ?? "";
-  const budgetCurrencyLabel = draft.contractFinancialType === "ارزی" || draft.contractFinancialType === "ریالی، ارزی" ? `بودجه ارزی${currencyType ? ` (${currencyType})` : ""}` : "بودجه ارزی";
   const financialRealizationValue = calculatedDraft.dashboard.budgetUsageChart.data[0] ?? 0;
   const costToBudgetValue = calculatedDraft.dashboard.costToBudgetChart.data[0] ?? 0;
 
@@ -75,10 +79,7 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
           <ComputedFinancialMetric formula={FINANCIAL_REALIZATION_FORMULA} source={FINANCIAL_REALIZATION_SOURCE} title={FINANCIAL_KPI_TITLE} value={financialRealizationValue} />
         </div>
       </div>
-      <NumericPairEditor getError={(index) => validation.pairErrors[`budgetRows.${index}`]} getLabel={(label, index) => (index === 1 ? budgetCurrencyLabel : label)} getUnit={(label, index) => { if (index === 0) return "ریال"; if (index === 1) return currencyType; if (index === 2) return "ریال"; return ""; }} onChange={(rows) => patchDraft((next) => { next.dashboard.budgetRows = rows; })} rows={draft.dashboard.budgetRows} title="اطلاعات بودجه" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`definedCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.definedCosts = rows; })} rows={draft.dashboard.definedCosts} title="بودجه تعریف شده" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`actualCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.actualCosts = rows; })} rows={draft.dashboard.actualCosts} title="هزینه انجام شده" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`costRows.${index}`]} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.costRows = rows; })} rows={draft.dashboard.costRows} title="هزینه‌ها و صورت وضعیت‌ها" />
+      <NumericPairEditor getError={(index) => validation.pairErrors[`costRows.${index + 1}`]} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.costRows = [next.dashboard.costRows[0], ...rows]; })} rows={draft.dashboard.costRows.slice(1)} title="صورت وضعیت‌ها" />
       <NumericPairEditor getError={(index) => validation.pairErrors[`contractRows.${index}`]} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.contractRows = rows; })} rows={draft.dashboard.contractRows} title="اطلاعات قرارداد" />
       <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700" data-report-title data-reportable-card="true">
         <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">مقادیر محاسباتی بودجه و نمودارها</h3>
@@ -87,6 +88,23 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
           <NumberField label="باقی‌مانده بودجه" onChange={(value) => patchDraft((next) => { next.dashboard.budgetRemaining[1] = value ? `${formatNumericText(value)} ریال` : ""; })} unit="ریال" value={draft.dashboard.budgetRemaining[1]} />
         </FormGrid>
       </div>
+    </div>
+  );
+}
+
+export function BudgetingProjectForm({ draft, patchDraft, validation }: BudgetingProjectFormProps) {
+  const currencyType = draft.currencyType ?? "";
+  const budgetCurrencyLabel = draft.contractFinancialType === "ارزی" || draft.contractFinancialType === "ریالی، ارزی" ? `بودجه ارزی${currencyType ? ` (${currencyType})` : ""}` : "بودجه ارزی";
+  const budgetConsumedRows = [
+    ...draft.dashboard.actualCosts,
+    draft.dashboard.costRows[0] ?? ["هزینه انجام شده کل", ""],
+  ];
+
+  return (
+    <div className="grid gap-5">
+      <NumericPairEditor getError={(index) => validation.pairErrors[`budgetRows.${index}`]} getLabel={(label, index) => (index === 1 ? budgetCurrencyLabel : label)} getUnit={(label, index) => { if (index === 0) return "ریال"; if (index === 1) return currencyType; if (index === 2) return "ریال"; return ""; }} onChange={(rows) => patchDraft((next) => { next.dashboard.budgetRows = rows; })} rows={draft.dashboard.budgetRows} title="اطلاعات بودجه" />
+      <NumericPairEditor getError={(index) => validation.pairErrors[`definedCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.definedCosts = rows; })} rows={draft.dashboard.definedCosts} title="بودجه تعریف شده" />
+      <NumericPairEditor getError={(index) => index < draft.dashboard.actualCosts.length ? validation.pairErrors[`actualCosts.${index}`] : validation.pairErrors["costRows.0"]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.actualCosts = rows.slice(0, draft.dashboard.actualCosts.length); next.dashboard.costRows = [rows[draft.dashboard.actualCosts.length], ...next.dashboard.costRows.slice(1)]; })} rows={budgetConsumedRows} title="بودجه مصرف شده" />
     </div>
   );
 }

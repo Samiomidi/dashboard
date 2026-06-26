@@ -176,7 +176,7 @@ export default function DashboardScreen({
             <>
               <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,2.35fr)_minmax(0,1.325fr)_minmax(0,1.325fr)]">
                 <ReportableSection area="dashboard" hideReportButton key={`dashboard-budget-card-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-budget-card" sectionTitle="اطلاعات بودجه" {...reportContext}><BudgetCard data={dashboard} /></ReportableSection>
-                <ReportableSection area="dashboard" hideReportButton key={`dashboard-cost-rows-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-cost-rows" sectionTitle="اطلاعات هزینه‌ها و صورت وضعیت‌ها" {...reportContext}><MetricCard accent="blue" icon={<DatabaseIcon className="h-5 w-5" />} rows={dashboard.costRows} title="اطلاعات هزینه‌ها و صورت وضعیت‌ها" /></ReportableSection>
+                <ReportableSection area="dashboard" hideReportButton key={`dashboard-cost-rows-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-cost-rows" sectionTitle="صورت وضعیت‌ها" {...reportContext}><MetricCard accent="blue" icon={<DatabaseIcon className="h-5 w-5" />} rows={dashboard.costRows.slice(1)} title="صورت وضعیت‌ها" /></ReportableSection>
                 <ReportableSection area="dashboard" hideReportButton key={`dashboard-contract-rows-${reportContextKey}`} onOpenBugReport={onOpenBugReport} sectionId="dashboard-contract-rows" sectionTitle="اطلاعات قرارداد" {...reportContext}><MetricCard accent="green" icon={<DocumentIcon className="h-5 w-5" />} rows={dashboard.contractRows} title="اطلاعات قرارداد" /></ReportableSection>
               </section>
 

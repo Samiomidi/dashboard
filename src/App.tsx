@@ -94,6 +94,7 @@ const routeLoaderContent: Record<
 };
 
 const tabNames = {
+  budgeting: "بودجه‌بندی",
   financial: "اطلاعات مالی پروژه",
   general: "اطلاعات کلی پروژه",
   progress: "اطلاعات پیشرفتی پروژه",
@@ -108,6 +109,7 @@ const adminTabRoutes: Record<string, string> = {
   "پروژه‌ها و تخصیص‌ها": "/admin/base-info/projects",
 };
 const reportingTabRoutes = {
+  budgeting: "/reporting/budgeting",
   financial: "/reporting/financial",
   general: "/reporting/general",
   progress: "/reporting/progress",
@@ -265,7 +267,10 @@ function openBugReportTab() {
 
 function openReportingTab(sectionId?: string, routePath?: string) {
   const tab =
-    routePath?.includes("/reporting/financial") ||
+    routePath?.includes("/reporting/budgeting") ||
+    sectionId?.includes("budgeting")
+      ? "budgeting"
+      : routePath?.includes("/reporting/financial") ||
     sectionId?.includes("financial")
       ? "financial"
       : routePath?.includes("/reporting/progress") ||
@@ -914,6 +919,7 @@ export default function App() {
         ([, path]) => path === pathname,
       );
       if (adminEntry) return adminEntry[0];
+      if (pathname === reportingTabRoutes.budgeting) return tabNames.budgeting;
       if (pathname === reportingTabRoutes.financial) return tabNames.financial;
       if (pathname === reportingTabRoutes.progress) return tabNames.progress;
       if (pathname === reportingTabRoutes.general) return tabNames.general;

@@ -12,12 +12,22 @@ import {
   deriveProject,
   projectBudget,
 } from "../../services/dashboardDataService";
-import { FinancialProjectForm as FinancialRealizationProjectForm } from "./FinancialProjectForm";
+import { BudgetingProjectForm, FinancialProjectForm as FinancialRealizationProjectForm } from "./FinancialProjectForm";
 import type { ProjectRecord } from "../../types/dashboard";
 import { parseNumber } from "../../utils/common";
 import { isValidPersianDateInput } from "../../utils/persianDate";
 
 type PatchDraft = (updater: (project: ProjectRecord) => void) => void;
+
+function sanitizeProgressDecimalInput(value: string) {
+  const normalized = String(value ?? "")
+    .replace(/[\u066B]/g, ".")
+    .replace(/[٫]/g, ".")
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  if (!/^\d*(?:\.\d{0,2})?$/.test(normalized)) return null;
+  return normalized;
+}
 
 const LABELS = {
   name: "\u0646\u0627\u0645 \u067e\u0631\u0648\u0698\u0647",
@@ -176,14 +186,11 @@ function SCurveField({
         <input
           className={`h-8 w-full min-w-0 rounded-md border px-6 text-center text-xs font-black outline-none focus:ring-2 ${unit ? "pl-11" : ""} ${readOnly ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-300" : "bg-white text-slate-800 dark:bg-[#132136] dark:text-slate-100"} ${error ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"}`}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
           onChange={(event) => {
-            const rawValue = String(event.target.value ?? "").replace(
-              /[^\d\u06F0-\u06F9\u0660-\u0669]/g,
-              "",
-            );
-            const parsed = parseNumber(rawValue);
-            onChange(rawValue ? String(parsed) : "");
+            const nextValue = sanitizeProgressDecimalInput(event.target.value);
+            if (nextValue === null) return;
+            onChange(nextValue);
           }}
           readOnly={readOnly}
           value={value === undefined || value === null ? "" : value}
@@ -523,6 +530,8 @@ export function FinancialProjectForm({
   );
 }
 
+export { BudgetingProjectForm };
+
 function SCurveEditor({
   draft,
   errors,
@@ -637,14 +646,14 @@ function SCurveEditor({
                       label={month}
                       onChange={(value) =>
                         patchDraft((next) => {
-                          const parsedValue = value === "" ? null : parseNumber(value);
+                          const parsedValue = value === "" ? null : value;
                           next.dashboard.sCurveChart.datasets[
                             datasetIndex
-                          ].data[monthIndex] = parsedValue;
+                          ].data[monthIndex] = parsedValue as any;
                           if (isPlannedDataset) {
                             next.dashboard.sCurveChart.datasets.forEach((target) => {
                               if (target.linkedToPlanned) {
-                                target.data[monthIndex] = parsedValue;
+                                target.data[monthIndex] = parsedValue as any;
                               }
                             });
                           }

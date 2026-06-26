@@ -93,6 +93,12 @@ function numericValue(value: unknown) {
   return text !== "" ? Number(text) : null;
 }
 
+function isProgressDecimal(value: unknown) {
+  if (isBlank(value)) return true;
+  const text = toEnglishDigits(value).replace(/[,\s]/g, "").replace(/[٪%]/g, "");
+  return /^\d+(?:\.\d{1,2})?$/.test(text);
+}
+
 function projectMasterSignature(project: ProjectRecord) {
   return JSON.stringify(Object.fromEntries(PROJECT_MASTER_FIELDS.map((field) => [field, normalizedText((project as any)[field])])));
 }
@@ -302,7 +308,7 @@ function validateProjectNumericFields(issues: AdminImportIssue[], project: Proje
   const label = project.name || project.id || "پروژه بدون نام";
   const progressValue = numericValue(project.dashboard.progress.percent);
 
-  if (progressValue !== null && (!Number.isFinite(progressValue) || progressValue < 0 || progressValue > 100)) {
+  if (progressValue !== null && (!Number.isFinite(progressValue) || progressValue < 0 || progressValue > 100 || !isProgressDecimal(project.dashboard.progress.percent))) {
     pushIssue(issues, {
       field: "progressPercent",
       message: `پیشرفت کل برای پروژه «${label}» باید عددی بین 0 تا 100 باشد. مقدار واردشده: «${normalizedText(project.dashboard.progress.percent)}»`,
@@ -338,7 +344,7 @@ function validateProjectNumericFields(issues: AdminImportIssue[], project: Proje
         return;
       }
 
-      if (percentValue !== null && (!Number.isFinite(percentValue) || percentValue < 0 || percentValue > 100)) {
+      if (percentValue !== null && (!Number.isFinite(percentValue) || percentValue < 0 || percentValue > 100 || !isProgressDecimal(dataset.data[index]))) {
         pushIssue(issues, {
           field: percentField,
           message: `${percentField} برای پروژه «${label}» باید عددی تجمعی بین 0 تا 100 باشد. مقدار واردشده: «${normalizedText(dataset.data[index])}»`,
