@@ -68,10 +68,7 @@ export function totalReceivableAmount(project: ProjectRecord) {
 }
 
 export function receivedAmount(project: ProjectRecord) {
-  return (
-    parseNumber(project.dashboard.contractRows?.[2]?.[1]) ||
-    parseNumber(project.dashboard.costRows?.[2]?.[1])
-  );
+  return parseNumber(project.dashboard.contractRows?.[2]?.[1]);
 }
 
 export function plannedFinancialAmountToDate(project: ProjectRecord) {

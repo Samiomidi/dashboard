@@ -280,3 +280,12 @@ Avoid long explanations unless the user asks.
 - Do not investigate alternative implementations or fallback paths unless explicitly requested.
 - Prefer the smallest possible patch. Never refactor unrelated code.
 - If more than two import levels are required, stop and explain why before continuing.
+- Do not describe your plan, reasoning, or next steps.
+- Do not narrate your work (e.g. "Need...", "Plan...", "Checking...", "I'll...", "One more fix...", "Bad news...").
+- Read each file only once unless the previous edit changed it.
+- Do not re-run searches on files already identified.
+- After identifying the target files, start editing immediately.
+- Do not print progress updates between edits.
+- If a patch fails, retry silently.
+- Do not explain implementation decisions unless explicitly asked.
+- Keep all internal output under 5 short lines before editing.

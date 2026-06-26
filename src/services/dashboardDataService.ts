@@ -41,6 +41,10 @@ export function projectBudget(project: ProjectRecord) {
   return rialBudget + currencyBudget * exchangeRate;
 }
 
+function rialText(value: number) {
+  return `${value.toLocaleString("en-US")} ریال`;
+}
+
 const SCURVE_OPENING_LABEL = "تا انتهای 1404";
 const DATASET_LABELS = {
   actual: "پیشرفت فیزیکی اعلامی",
@@ -156,6 +160,17 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   const financialRealization = financialRealizationRatio(next);
   const actualCost = parseNumber(next.dashboard.costRows?.[0]?.[1]);
   const financialKpiRatio = actualCost ? receivedAmount(next) / actualCost : 0;
+  const approvedStatements = parseNumber(next.dashboard.costRows?.[1]?.[1]);
+  const paidStatements = parseNumber(next.dashboard.costRows?.[2]?.[1]);
+  const received = receivedAmount(next);
+  const contractTotal = parseNumber(next.dashboard.contractRows?.[0]?.[1]);
+
+  if (next.dashboard.costRows?.[3]) {
+    next.dashboard.costRows[3][1] = rialText(approvedStatements - paidStatements);
+  }
+  if (next.dashboard.contractRows?.[3]) {
+    next.dashboard.contractRows[3][1] = rialText(contractTotal - received);
+  }
 
   next.dashboard.progress.percent = Math.round(actual);
   next.dashboard.progress.stats = [
