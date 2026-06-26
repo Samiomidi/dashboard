@@ -166,6 +166,7 @@ export function SelectField({
             ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
             : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
         }`}
+        data-enter-navigation="field"
         onClick={toggleOpen}
         onPointerDown={(event) => event.stopPropagation()}
         type="button"

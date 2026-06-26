@@ -490,6 +490,43 @@ function collectAuditChanges(previousValue: unknown, nextValue: unknown, path = 
   return [{ field: auditFieldLabel(path), previousValue: auditValue(previousValue), nextValue: auditValue(nextValue) }];
 }
 
+function isEditableEntryField(element: Element): element is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement {
+  if (!(element instanceof HTMLElement)) return false;
+  if (element.matches("[disabled], [aria-disabled='true'], [readonly], [tabindex='-1']")) return false;
+  if (element.offsetParent === null && getComputedStyle(element).position !== "fixed") return false;
+  if (element instanceof HTMLInputElement) return !["button", "checkbox", "file", "hidden", "image", "radio", "reset", "submit"].includes(element.type);
+  if (element instanceof HTMLSelectElement) return true;
+  if (element instanceof HTMLTextAreaElement) return true;
+  return element.dataset.enterNavigation === "field";
+}
+
+function isNumericEntryField(element: HTMLElement) {
+  if (!(element instanceof HTMLInputElement)) return false;
+  const inputMode = element.getAttribute("inputmode");
+  return ["decimal", "numeric", "tel"].includes(inputMode ?? "") || element.type === "number";
+}
+
+function selectNumericValue(element: HTMLElement) {
+  if (!isNumericEntryField(element)) return;
+  const value = element.value.trim();
+  if (!value) return;
+  element.select();
+}
+
+function focusNextEntryField(current: HTMLElement) {
+  const fields = Array.from(
+    document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement>(
+      "input, select, textarea, button[data-enter-navigation='field']",
+    ),
+  ).filter(isEditableEntryField);
+  const currentIndex = fields.indexOf(current as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement);
+  const nextField = fields[currentIndex + 1];
+  if (!nextField) return;
+  nextField.focus({ preventScroll: true });
+  nextField.scrollIntoView({ block: "nearest", inline: "nearest" });
+  window.setTimeout(() => selectNumericValue(nextField), 0);
+}
+
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(
     getInitialAuthenticationState,
@@ -505,6 +542,22 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
   }, [isDark]);
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    function handleEntryFieldKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !isEditableEntryField(target)) return;
+      if (target instanceof HTMLTextAreaElement) return;
+
+      event.preventDefault();
+      focusNextEntryField(target);
+    }
+
+    document.addEventListener("keydown", handleEntryFieldKeyDown, true);
+    return () => document.removeEventListener("keydown", handleEntryFieldKeyDown, true);
+  }, [isAuthenticated]);
   const [pendingBugReport, setPendingBugReport] =
     useState<PendingBugReportDraft | null>(null);
   const [bugReturnTarget, setBugReturnTarget] =
