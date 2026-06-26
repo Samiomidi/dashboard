@@ -158,6 +158,9 @@ If terminal output is still corrupted:
 
 For Persian UI, dashboards, layout, and RTL rendering:
 
+- If Persian text appears corrupted in PowerShell, assume it is a terminal encoding issue.
+- Never modify source files because of terminal encoding.
+- Validate Persian UI in the browser instead.
 - Prefer browser validation over PowerShell output.
 - Prefer visual inspection, screenshots, or browser-based checks.
 - Do not trust terminal logs for Persian rendering.

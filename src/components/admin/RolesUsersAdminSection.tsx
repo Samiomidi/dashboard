@@ -559,6 +559,33 @@ function actionLabel(action: string) {
 }
 
 type AuditChange = NonNullable<AccessAuditItem["changes"]>[number];
+type DisplayAuditChange = AuditChange & { detail?: string; section?: string };
+
+const PERSIAN_MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+
+const AUDIT_FIELD_LABELS: Record<string, string> = {
+  client: "کارفرما",
+  clientType: "نوع کارفرما",
+  contractFinancialType: "نوع مالی قرارداد",
+  costCenterCode: "کد مرکز هزینه",
+  currencyType: "نوع ارز",
+  delegateForUserIds: "جانشینی‌ها",
+  email: "ایمیل",
+  firstName: "نام",
+  lastName: "نام خانوادگی",
+  manager: "مدیر پروژه",
+  managerId: "مدیر بالادست",
+  managerUserId: "مدیر پروژه",
+  mobile: "شماره همراه",
+  name: "نام",
+  password: "پسورد",
+  personnelCode: "کد پرسنلی",
+  projectIds: "پروژه‌های تخصیص‌یافته",
+  roleId: "نقش",
+  status: "وضعیت",
+  title: "سمت",
+  username: "یوزرنیم",
+};
 
 function normalizeAuditFieldForDisplay(field: string) {
   const normalized = field
@@ -566,15 +593,99 @@ function normalizeAuditFieldForDisplay(field: string) {
     .replace(/^کاربر\s+[^/]+\s*\/\s*/, "")
     .replace(/^نقش\s+[^/]+\s*\/\s*/, "");
   if (normalized === "dashboard.projectStatus" || normalized.startsWith("dashboard.projectInfo")) return null;
-  return normalized.replace(/^dashboard\./, "");
+  const displayField = normalized
+    .replace(/^projects\.[^.]+\./, "")
+    .replace(/^accessControl\.users\.[^.]+\./, "")
+    .replace(/^accessControl\.roles\.[^.]+\./, "")
+    .replace(/^dashboard\./, "");
+  if (displayField === "projects" || displayField === "accessControl.users" || displayField === "accessControl.roles") return null;
+  return AUDIT_FIELD_LABELS[displayField] ?? displayField;
+}
+
+function parseJsonObjectList(value: string): Array<Record<string, any>> {
+  return value.match(/\{[^{}]*\}/g)?.flatMap((item) => {
+    try {
+      return [JSON.parse(item)];
+    } catch {
+      return [];
+    }
+  }) ?? [];
+}
+
+function formatAuditPercent(value: unknown) {
+  if (value === undefined || value === null || value === "") return "خالی";
+  const text = String(value).trim();
+  return text.endsWith("%") || text.endsWith("٪") ? text.replace("%", "٪") : `${Number.isNaN(Number(text)) ? text : Number(text).toLocaleString("fa-IR")}٪`;
+}
+
+function formatAuditValue(value: unknown) {
+  if (value === undefined || value === null || value === "") return "خالی";
+  return String(value).replace("%", "٪");
+}
+
+function changeDirection(previousValue: unknown, nextValue: unknown) {
+  const previousNumber = Number(previousValue);
+  const nextNumber = Number(nextValue);
+  if (Number.isNaN(previousNumber) || Number.isNaN(nextNumber) || previousNumber === nextNumber) return "تغییر یافت";
+  return nextNumber > previousNumber ? "افزایش یافت" : "کاهش یافت";
+}
+
+function progressStatChanges(change: AuditChange): DisplayAuditChange[] {
+  const previousStats = parseJsonObjectList(change.previousValue);
+  const nextStats = parseJsonObjectList(change.nextValue);
+  const labels = Array.from(new Set([...previousStats, ...nextStats].map((item) => String(item.label ?? "")).filter(Boolean)));
+  return labels.flatMap((label) => {
+    const previousValue = previousStats.find((item) => item.label === label)?.value;
+    const nextValue = nextStats.find((item) => item.label === label)?.value;
+    if (String(previousValue ?? "").trim() === String(nextValue ?? "").trim()) return [];
+    const field = `اطلاعات پیشرفتی پروژه / ${label === "مدارک" ? "پیشرفت مدارک" : `پیشرفت ${label}`}`;
+    return [{
+      ...change,
+      detail: `${field} از ${formatAuditValue(previousValue)} به ${formatAuditValue(nextValue)} ${changeDirection(previousValue, nextValue)}`,
+      field,
+      nextValue: formatAuditValue(nextValue),
+      previousValue: formatAuditValue(previousValue),
+    }];
+  });
+}
+
+function sCurveDatasetChanges(change: AuditChange): DisplayAuditChange[] {
+  const previousDatasets = parseJsonObjectList(change.previousValue);
+  const nextDatasets = parseJsonObjectList(change.nextValue);
+  const labels = Array.from(new Set([...previousDatasets, ...nextDatasets].map((item) => String(item.label ?? "")).filter(Boolean)));
+  return labels.flatMap((label) => {
+    const previousData = previousDatasets.find((item) => item.label === label)?.data ?? [];
+    const nextData = nextDatasets.find((item) => item.label === label)?.data ?? [];
+    const count = Math.max(previousData.length, nextData.length, PERSIAN_MONTHS.length);
+    return Array.from({ length: count }).flatMap((_, index) => {
+      const previousValue = previousData[index];
+      const nextValue = nextData[index];
+      if (String(previousValue ?? "").trim() === String(nextValue ?? "").trim()) return [];
+      const month = PERSIAN_MONTHS[index] ?? `ماه ${String(index + 1).toLocaleString("fa-IR")}`;
+      return [{
+        ...change,
+        detail: `${month} از ${formatAuditPercent(previousValue)} به ${formatAuditPercent(nextValue)} ${changeDirection(previousValue, nextValue)}`,
+        field: `نمودار پیشرفت پروژه / ${label} / ${month}`,
+        nextValue: formatAuditPercent(nextValue),
+        previousValue: formatAuditPercent(previousValue),
+      }];
+    });
+  });
+}
+
+function expandAuditChangeForDisplay(change: AuditChange): DisplayAuditChange[] {
+  if (change.field === "progress.stats") return progressStatChanges(change);
+  if (change.field === "sCurveChart.datasets") return sCurveDatasetChanges(change);
+  return [change];
 }
 
 function normalizeAuditChangesForDisplay(changes: AuditChange[] = []) {
   const seen = new Set<string>();
-  return changes.flatMap((change) => {
+  return changes.flatMap(expandAuditChangeForDisplay).flatMap((change) => {
     const field = normalizeAuditFieldForDisplay(change.field);
     if (!field) return [];
-    const key = `${field}|${change.previousValue}|${change.nextValue}`;
+    if (String(change.previousValue).trim() === String(change.nextValue).trim()) return [];
+    const key = `${change.section ?? ""}|${field}|${change.detail ?? ""}|${change.previousValue}|${change.nextValue}`;
     if (seen.has(key)) return [];
     seen.add(key);
     return [{ ...change, field }];
