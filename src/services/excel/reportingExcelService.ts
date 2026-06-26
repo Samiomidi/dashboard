@@ -22,6 +22,10 @@ import {
   referenceDataForProject,
 } from "./excelProjectRows";
 
+const AMOUNT_SUFFIX = " - مبلغ ریالی";
+const PERCENT_HELP = " - مقادیر را به صورت تجمعی و یک عدد از 0 تا 100 وارد کنید";
+const RIAL_FORMAT = '#,##0 "ریال"';
+
 export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExcelTab) {
   const workbook = await createWorkbook();
 
@@ -41,7 +45,7 @@ export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExc
   }
 
   if (tab === "progress") {
-    addSheet(
+    const progressWorksheet = addSheet(
       workbook,
       "Progress",
       [
@@ -52,13 +56,25 @@ export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExc
       [
         {
           key: "progressPercent",
-          label: EXCEL_TEXT.progressPercent,
+          label: `${EXCEL_TEXT.progressPercent}${PERCENT_HELP}`,
           value: project.dashboard.progress.percent,
         },
       ],
     );
+    const progressValueColumn = progressWorksheet.getColumn("value");
+    const progressCell = progressWorksheet.getCell(2, Number(progressValueColumn.number));
+    progressCell.numFmt = "0.##";
+    progressCell.dataValidation = {
+      type: "decimal",
+      operator: "between",
+      allowBlank: true,
+      formulae: [0, 100],
+      showErrorMessage: true,
+      errorTitle: EXCEL_TEXT.invalidTitle,
+      error: "مقادیر درصدی باید عددی بین 0 تا 100 باشند.",
+    } as any;
 
-    addSheet(
+    const sCurveWorksheet = addSheet(
       workbook,
       "SCurve",
       [
@@ -70,7 +86,7 @@ export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExc
         })),
       ],
       project.dashboard.sCurveChart.datasets.map((dataset) => ({
-        label: dataset.amountData ? `${dataset.label} - مبلغ ریالی` : dataset.label,
+        label: dataset.amountData ? `${dataset.label}${AMOUNT_SUFFIX}` : `${dataset.label}${PERCENT_HELP}`,
         ...Object.fromEntries(
           project.dashboard.sCurveChart.labels.map((month, index) => [
             month,
@@ -79,6 +95,25 @@ export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExc
         ),
       })),
     );
+
+    project.dashboard.sCurveChart.datasets.forEach((dataset, rowIndex) => {
+      project.dashboard.sCurveChart.labels.forEach((month) => {
+        const column = sCurveWorksheet.getColumn(month);
+        const cell = sCurveWorksheet.getCell(rowIndex + 2, Number(column.number));
+        cell.numFmt = dataset.amountData ? RIAL_FORMAT : "0.##";
+        cell.dataValidation = {
+          type: dataset.amountData ? "whole" : "decimal",
+          operator: "between",
+          allowBlank: true,
+          formulae: dataset.amountData ? [0, 999999999999999] : [0, 100],
+          showErrorMessage: true,
+          errorTitle: EXCEL_TEXT.invalidTitle,
+          error: dataset.amountData
+            ? "برای مبلغ هزینه واقعی فقط عدد ریالی معتبر وارد کنید."
+            : "مقادیر درصدی باید عددی بین 0 تا 100 باشند.",
+        } as any;
+      });
+    });
   }
 
   if (tab === "financial") {
@@ -129,6 +164,10 @@ export async function importTabExcel(
             (item) =>
               item.label === dataset.label ||
               item[EXCEL_TEXT.label] === dataset.label ||
+              item.label === `${dataset.label}${AMOUNT_SUFFIX}` ||
+              item[EXCEL_TEXT.label] === `${dataset.label}${AMOUNT_SUFFIX}` ||
+              item.label === `${dataset.label}${PERCENT_HELP}` ||
+              item[EXCEL_TEXT.label] === `${dataset.label}${PERCENT_HELP}` ||
               item.label === `${dataset.label} - مبلغ ریالی` ||
               item[EXCEL_TEXT.label] === `${dataset.label} - مبلغ ریالی`,
           );
@@ -138,11 +177,11 @@ export async function importTabExcel(
                 ...dataset,
                 amountData: dataset.amountData
                   ? nextProject.dashboard.sCurveChart.labels.map((month) =>
-                      row[month] === "" ? null : Number(row[month]),
+                      row[month] === "" ? null : Number(String(row[month]).replace(/[,\s]/g, "")),
                     )
                   : undefined,
-                data: nextProject.dashboard.sCurveChart.labels.map((month) =>
-                  row[month] === "" ? null : Number(row[month]),
+                data: nextProject.dashboard.sCurveChart.labels.map((month, monthIndex) =>
+                  dataset.amountData ? dataset.data[monthIndex] : row[month] === "" ? null : Number(String(row[month]).replace(/[,\s]/g, "")),
                 ),
               }
             : dataset;

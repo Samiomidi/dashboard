@@ -7,6 +7,10 @@ import { addDropdown, addSheet, listValidation } from "./excelWorkbook";
 import { EXCEL_TEXT } from "./excelText";
 import type { ExcelColumn, ExcelRow } from "./excelTypes";
 
+const AMOUNT_SUFFIX = " - مبلغ ریالی";
+const PERCENT_HELP = " - مقادیر را به صورت تجمعی و یک عدد از 0 تا 100 وارد کنید";
+const RIAL_FORMAT = '#,##0 "ریال"';
+
 export const BASE_PROJECT_COLUMNS: ExcelColumn[] = [
   { key: "order", header: EXCEL_TEXT.order, width: 10 },
   { key: "id", header: EXCEL_TEXT.id, width: 18 },
@@ -52,8 +56,17 @@ function blankMissingNewProjectFields(project: ProjectRecord, row: ExcelRow) {
 
 function parseOptionalNumber(value: unknown) {
   if (value === "" || value === null || value === undefined) return null;
-  const numberValue = Number(value);
+  const numberValue = Number(String(value).replace(/[,\s]/g, ""));
   return Number.isFinite(numberValue) ? numberValue : value;
+}
+
+function sCurveColumnKey(datasetIndex: number, monthIndex: number) {
+  return `sCurve_${datasetIndex + 1}_${monthIndex + 1}`;
+}
+
+function sCurveHeader(dataset: ProjectRecord["dashboard"]["sCurveChart"]["datasets"][number], month: string) {
+  const suffix = dataset.amountData ? AMOUNT_SUFFIX : PERCENT_HELP;
+  return `S-Curve - ${dataset.label}${suffix} - ${month}`;
 }
 
 export function pairRows(rows: PairRow[]) {
@@ -101,14 +114,14 @@ export function projectColumns(template: ProjectRecord) {
       });
     });
 
-  columns.push({ key: "progressPercent", header: EXCEL_TEXT.progressPercent, width: 18 });
+  columns.push({ key: "progressPercent", header: `${EXCEL_TEXT.progressPercent}${PERCENT_HELP}`, width: 34 });
 
   template.dashboard.sCurveChart.datasets.forEach((dataset, datasetIndex) => {
     template.dashboard.sCurveChart.labels.forEach((month, monthIndex) => {
       columns.push({
-        key: `sCurve_${datasetIndex + 1}_${monthIndex + 1}`,
-        header: `S-Curve - ${dataset.label}${dataset.amountData ? " - مبلغ ریالی" : ""} - ${month}`,
-        width: 22,
+        key: sCurveColumnKey(datasetIndex, monthIndex),
+        header: sCurveHeader(dataset, month),
+        width: dataset.amountData ? 24 : 34,
       });
     });
   });
@@ -142,7 +155,7 @@ export function projectRow(project: ProjectRecord, index: number) {
 
   project.dashboard.sCurveChart.datasets.forEach((dataset, datasetIndex) => {
     project.dashboard.sCurveChart.labels.forEach((_, monthIndex) => {
-      row[`sCurve_${datasetIndex + 1}_${monthIndex + 1}`] = dataset.amountData?.[monthIndex] ?? dataset.data[monthIndex] ?? "";
+      row[sCurveColumnKey(datasetIndex, monthIndex)] = dataset.amountData?.[monthIndex] ?? dataset.data[monthIndex] ?? "";
     });
   });
 
@@ -163,6 +176,44 @@ export function addProjectSheet(
   addDropdown(worksheet, "manager", "=ManagersList");
   addDropdown(worksheet, "costCenterCode", "=CostCentersList");
   addDropdown(worksheet, "contractFinancialType", `"${EXCEL_TEXT.contractList}"`);
+
+  const progressColumn = worksheet.getColumn("progressPercent");
+  progressColumn.numFmt = "0.##";
+  for (let rowNumber = 2; rowNumber <= 1000; rowNumber += 1) {
+    const cell = worksheet.getCell(rowNumber, Number(progressColumn.number));
+    cell.numFmt = "0.##";
+    cell.dataValidation = {
+      type: "decimal",
+      operator: "between",
+      allowBlank: true,
+      formulae: [0, 100],
+      showErrorMessage: true,
+      errorTitle: EXCEL_TEXT.invalidTitle,
+      error: "مقادیر درصدی باید عددی بین 0 تا 100 باشند.",
+    } as any;
+  }
+
+  template.dashboard.sCurveChart.datasets.forEach((dataset, datasetIndex) => {
+    template.dashboard.sCurveChart.labels.forEach((_, monthIndex) => {
+      const column = worksheet.getColumn(sCurveColumnKey(datasetIndex, monthIndex));
+      column.numFmt = dataset.amountData ? RIAL_FORMAT : "0.##";
+      for (let rowNumber = 2; rowNumber <= 1000; rowNumber += 1) {
+        const cell = worksheet.getCell(rowNumber, Number(column.number));
+        cell.numFmt = dataset.amountData ? RIAL_FORMAT : "0.##";
+        cell.dataValidation = {
+          type: dataset.amountData ? "whole" : "decimal",
+          operator: "between",
+          allowBlank: true,
+          formulae: dataset.amountData ? [0, 999999999999999] : [0, 100],
+          showErrorMessage: true,
+          errorTitle: EXCEL_TEXT.invalidTitle,
+          error: dataset.amountData
+            ? "برای مبلغ هزینه واقعی فقط عدد ریالی معتبر وارد کنید."
+            : "مقادیر درصدی باید عددی بین 0 تا 100 باشند.",
+        } as any;
+      }
+    });
+  });
 
   return worksheet;
 }
@@ -214,11 +265,13 @@ export function applyProjectRow(row: ExcelRow, template: ProjectRecord, existing
       ...dataset,
       amountData: dataset.amountData
         ? project.dashboard.sCurveChart.labels.map((_, monthIndex) =>
-            parseOptionalNumber(row[`sCurve_${datasetIndex + 1}_${monthIndex + 1}`]) as any,
+            parseOptionalNumber(row[sCurveColumnKey(datasetIndex, monthIndex)]) as any,
           )
         : undefined,
       data: project.dashboard.sCurveChart.labels.map((_, monthIndex) =>
-        parseOptionalNumber(row[`sCurve_${datasetIndex + 1}_${monthIndex + 1}`]) as any,
+        dataset.amountData
+          ? dataset.data[monthIndex]
+          : parseOptionalNumber(row[sCurveColumnKey(datasetIndex, monthIndex)]) as any,
       ),
     }),
   );

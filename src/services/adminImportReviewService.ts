@@ -86,6 +86,13 @@ function isNumericLike(value: unknown) {
   return text !== "" && Number.isFinite(Number(text));
 }
 
+function numericValue(value: unknown) {
+  if (isBlank(value)) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
+  const text = toEnglishDigits(value).replace(/[,\s]/g, "");
+  return text !== "" ? Number(text) : null;
+}
+
 function projectMasterSignature(project: ProjectRecord) {
   return JSON.stringify(Object.fromEntries(PROJECT_MASTER_FIELDS.map((field) => [field, normalizedText((project as any)[field])])));
 }
@@ -293,14 +300,59 @@ function validateProjectEnumsAndTypes(issues: AdminImportIssue[], project: Proje
 
 function validateProjectNumericFields(issues: AdminImportIssue[], project: ProjectRecord) {
   const label = project.name || project.id || "پروژه بدون نام";
-  const numericChecks: Array<[string, unknown]> = [["پیشرفت کل", project.dashboard.progress.percent]];
-  project.dashboard.sCurveChart.datasets.forEach((dataset) => dataset.data.forEach((value, index) => numericChecks.push([`S-Curve - ${dataset.label} - ${project.dashboard.sCurveChart.labels[index] ?? index + 1}`, value])));
-  numericChecks.forEach(([field, value]) => {
-    if (isNumericLike(value)) return;
-    pushIssue(issues, { field, message: `${field} برای پروژه «${label}» باید عددی باشد.`, projectId: project.id, projectName: project.name, section: "projects", severity: "error", suggestion: "مقدار را به عدد معتبر تبدیل کنید یا سلول را خالی بگذارید.", value: normalizedText(value) });
+  const progressValue = numericValue(project.dashboard.progress.percent);
+
+  if (progressValue !== null && (!Number.isFinite(progressValue) || progressValue < 0 || progressValue > 100)) {
+    pushIssue(issues, {
+      field: "progressPercent",
+      message: `پیشرفت کل برای پروژه «${label}» باید عددی بین 0 تا 100 باشد. مقدار واردشده: «${normalizedText(project.dashboard.progress.percent)}»`,
+      projectId: project.id,
+      projectName: project.name,
+      section: "projects",
+      severity: "error",
+      suggestion: "مقدار را به صورت عدد درصدی تجمعی بین 0 تا 100 وارد کنید.",
+      value: normalizedText(project.dashboard.progress.percent),
+    });
+  }
+
+  project.dashboard.sCurveChart.datasets.forEach((dataset) => {
+    project.dashboard.sCurveChart.labels.forEach((month, index) => {
+      const percentField = `S-Curve - ${dataset.label} - ${month ?? index + 1}`;
+      const amountField = `S-Curve - ${dataset.label} - مبلغ ریالی - ${month ?? index + 1}`;
+      const amountValue = dataset.amountData ? numericValue(dataset.amountData[index]) : null;
+      const percentValue = numericValue(dataset.data[index]);
+
+      if (dataset.amountData) {
+        if (amountValue !== null && (!Number.isFinite(amountValue) || amountValue < 0 || !Number.isInteger(amountValue))) {
+          pushIssue(issues, {
+            field: amountField,
+            message: `${amountField} برای پروژه «${label}» باید فقط عدد صحیح ریالی و غیرمنفی باشد. مقدار واردشده: «${normalizedText(dataset.amountData[index])}»`,
+            projectId: project.id,
+            projectName: project.name,
+            section: "projects",
+            severity: "error",
+            suggestion: "مبلغ هزینه واقعی را بدون متن و فقط به صورت عدد ریالی وارد کنید؛ نمایش ریالی با فرمت اکسل انجام می‌شود.",
+            value: normalizedText(dataset.amountData[index]),
+          });
+        }
+        return;
+      }
+
+      if (percentValue !== null && (!Number.isFinite(percentValue) || percentValue < 0 || percentValue > 100)) {
+        pushIssue(issues, {
+          field: percentField,
+          message: `${percentField} برای پروژه «${label}» باید عددی تجمعی بین 0 تا 100 باشد. مقدار واردشده: «${normalizedText(dataset.data[index])}»`,
+          projectId: project.id,
+          projectName: project.name,
+          section: "projects",
+          severity: "error",
+          suggestion: "مقدار درصدی را به صورت عدد تجمعی از 0 تا 100 وارد کنید یا سلول را خالی بگذارید.",
+          value: normalizedText(dataset.data[index]),
+        });
+      }
+    });
   });
 }
-
 function buildReview(issues: AdminImportIssue[], beforeData: DashboardData, afterData: DashboardData, beforeReferences: ImportedReferenceOptions, importedReferences: ImportedReferenceOptions, hideSummary = false): AdminImportReview {
   const summary = hideSummary ? [] : [projectSummary(beforeData, afterData), diffList("کارفرماها", beforeReferences.clients, importedReferences.clients), diffList("نوع کارفرما", beforeReferences.clientTypes, importedReferences.clientTypes), diffList("وضعیت‌های پروژه", beforeReferences.statuses, importedReferences.statuses), diffList("مدیران پروژه", beforeReferences.managers, importedReferences.managers), diffList("مراکز هزینه", beforeReferences.costCenters, importedReferences.costCenters)].filter((item) => item.added.length || item.changed.length || item.removed.length);
   const errors = issues.filter((issue) => issue.severity === "error");
