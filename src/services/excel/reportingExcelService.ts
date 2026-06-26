@@ -23,10 +23,14 @@ import {
 } from "./excelProjectRows";
 
 const AMOUNT_SUFFIX = " - مبلغ ریالی";
-const PERCENT_HELP = " - مقادیر را به صورت تجمعی و یک عدد از 0 تا 100 وارد کنید";
+const PERCENT_HELP =
+  " - مقادیر را به صورت تجمعی و یک عدد از 0 تا 100 وارد کنید";
 const RIAL_FORMAT = '#,##0 "ریال"';
 
-export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExcelTab) {
+export async function downloadTabExcel(
+  project: ProjectRecord,
+  tab: ReportingExcelTab,
+) {
   const workbook = await createWorkbook();
 
   if (tab === "general") {
@@ -45,35 +49,6 @@ export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExc
   }
 
   if (tab === "progress") {
-    const progressWorksheet = addSheet(
-      workbook,
-      "Progress",
-      [
-        { key: "key", header: EXCEL_TEXT.key, width: 24 },
-        { key: "label", header: EXCEL_TEXT.label, width: 32 },
-        { key: "value", header: EXCEL_TEXT.value, width: 20 },
-      ],
-      [
-        {
-          key: "progressPercent",
-          label: `${EXCEL_TEXT.progressPercent}${PERCENT_HELP}`,
-          value: project.dashboard.progress.percent,
-        },
-      ],
-    );
-    const progressValueColumn = progressWorksheet.getColumn("value");
-    const progressCell = progressWorksheet.getCell(2, Number(progressValueColumn.number));
-    progressCell.numFmt = "0.##";
-    progressCell.dataValidation = {
-      type: "decimal",
-      operator: "between",
-      allowBlank: true,
-      formulae: [0, 100],
-      showErrorMessage: true,
-      errorTitle: EXCEL_TEXT.invalidTitle,
-      error: "مقادیر درصدی باید عددی بین 0 تا 100 باشند.",
-    } as any;
-
     const sCurveWorksheet = addSheet(
       workbook,
       "SCurve",
@@ -86,7 +61,9 @@ export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExc
         })),
       ],
       project.dashboard.sCurveChart.datasets.map((dataset) => ({
-        label: dataset.amountData ? `${dataset.label}${AMOUNT_SUFFIX}` : `${dataset.label}${PERCENT_HELP}`,
+        label: dataset.amountData
+          ? `${dataset.label}${AMOUNT_SUFFIX}`
+          : `${dataset.label}${PERCENT_HELP}`,
         ...Object.fromEntries(
           project.dashboard.sCurveChart.labels.map((month, index) => [
             month,
@@ -99,7 +76,10 @@ export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExc
     project.dashboard.sCurveChart.datasets.forEach((dataset, rowIndex) => {
       project.dashboard.sCurveChart.labels.forEach((month) => {
         const column = sCurveWorksheet.getColumn(month);
-        const cell = sCurveWorksheet.getCell(rowIndex + 2, Number(column.number));
+        const cell = sCurveWorksheet.getCell(
+          rowIndex + 2,
+          Number(column.number),
+        );
         cell.numFmt = dataset.amountData ? RIAL_FORMAT : "0.##";
         cell.dataValidation = {
           type: dataset.amountData ? "whole" : "decimal",
@@ -117,11 +97,36 @@ export async function downloadTabExcel(project: ProjectRecord, tab: ReportingExc
   }
 
   if (tab === "financial") {
-    addSheet(workbook, "BudgetRows", pairColumns(), pairRows(project.dashboard.budgetRows));
-    addSheet(workbook, "DefinedCosts", pairColumns(), pairRows(project.dashboard.definedCosts));
-    addSheet(workbook, "ActualCosts", pairColumns(), pairRows(project.dashboard.actualCosts));
-    addSheet(workbook, "CostRows", pairColumns(), pairRows(project.dashboard.costRows));
-    addSheet(workbook, "ContractRows", pairColumns(), pairRows(project.dashboard.contractRows));
+    addSheet(
+      workbook,
+      "BudgetRows",
+      pairColumns(),
+      pairRows(project.dashboard.budgetRows),
+    );
+    addSheet(
+      workbook,
+      "DefinedCosts",
+      pairColumns(),
+      pairRows(project.dashboard.definedCosts),
+    );
+    addSheet(
+      workbook,
+      "ActualCosts",
+      pairColumns(),
+      pairRows(project.dashboard.actualCosts),
+    );
+    addSheet(
+      workbook,
+      "CostRows",
+      pairColumns(),
+      pairRows(project.dashboard.costRows),
+    );
+    addSheet(
+      workbook,
+      "ContractRows",
+      pairColumns(),
+      pairRows(project.dashboard.contractRows),
+    );
   }
 
   await saveWorkbook(workbook, `${project.id}-${tab}.xlsx`);
@@ -147,19 +152,10 @@ export async function importTabExcel(
   }
 
   if (tab === "progress") {
-    const rows = rowsFrom(workbook, ["Progress"], {
-      [EXCEL_TEXT.key]: "key",
-      [EXCEL_TEXT.label]: "label",
-      [EXCEL_TEXT.value]: "value",
-    });
-    const percent = rows.find((row) => row.key === "progressPercent")?.value;
-
-    if (percent !== undefined) nextProject.dashboard.progress.percent = Number(percent) || 0;
-
     const sCurveRows = rowsFrom(workbook, ["SCurve"]);
     if (sCurveRows.length) {
-      nextProject.dashboard.sCurveChart.datasets = nextProject.dashboard.sCurveChart.datasets.map(
-        (dataset) => {
+      nextProject.dashboard.sCurveChart.datasets =
+        nextProject.dashboard.sCurveChart.datasets.map((dataset) => {
           const row = sCurveRows.find(
             (item) =>
               item.label === dataset.label ||
@@ -177,25 +173,46 @@ export async function importTabExcel(
                 ...dataset,
                 amountData: dataset.amountData
                   ? nextProject.dashboard.sCurveChart.labels.map((month) =>
-                      row[month] === "" ? null : Number(String(row[month]).replace(/[,\s]/g, "")),
+                      row[month] === ""
+                        ? null
+                        : Number(String(row[month]).replace(/[,\s]/g, "")),
                     )
                   : undefined,
-                data: nextProject.dashboard.sCurveChart.labels.map((month, monthIndex) =>
-                  dataset.amountData ? dataset.data[monthIndex] : row[month] === "" ? null : Number(String(row[month]).replace(/[,\s]/g, "")),
+                data: nextProject.dashboard.sCurveChart.labels.map(
+                  (month, monthIndex) =>
+                    dataset.amountData
+                      ? dataset.data[monthIndex]
+                      : row[month] === ""
+                        ? null
+                        : Number(String(row[month]).replace(/[,\s]/g, "")),
                 ),
               }
             : dataset;
-        },
-      );
+        });
     }
   }
 
   if (tab === "financial") {
-    applyPairRows(nextProject.dashboard.budgetRows, rowsFrom(workbook, ["BudgetRows"], pairMap()));
-    applyPairRows(nextProject.dashboard.definedCosts, rowsFrom(workbook, ["DefinedCosts"], pairMap()));
-    applyPairRows(nextProject.dashboard.actualCosts, rowsFrom(workbook, ["ActualCosts"], pairMap()));
-    applyPairRows(nextProject.dashboard.costRows, rowsFrom(workbook, ["CostRows"], pairMap()));
-    applyPairRows(nextProject.dashboard.contractRows, rowsFrom(workbook, ["ContractRows"], pairMap()));
+    applyPairRows(
+      nextProject.dashboard.budgetRows,
+      rowsFrom(workbook, ["BudgetRows"], pairMap()),
+    );
+    applyPairRows(
+      nextProject.dashboard.definedCosts,
+      rowsFrom(workbook, ["DefinedCosts"], pairMap()),
+    );
+    applyPairRows(
+      nextProject.dashboard.actualCosts,
+      rowsFrom(workbook, ["ActualCosts"], pairMap()),
+    );
+    applyPairRows(
+      nextProject.dashboard.costRows,
+      rowsFrom(workbook, ["CostRows"], pairMap()),
+    );
+    applyPairRows(
+      nextProject.dashboard.contractRows,
+      rowsFrom(workbook, ["ContractRows"], pairMap()),
+    );
   }
 
   return deriveProject(nextProject);
