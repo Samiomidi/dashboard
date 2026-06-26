@@ -264,13 +264,18 @@ function openBugReportTab() {
 }
 
 function openReportingTab(sectionId?: string, routePath?: string) {
-  const tab = routePath?.includes("/reporting/financial") || sectionId?.includes("financial")
-    ? "financial"
-    : routePath?.includes("/reporting/progress") || sectionId?.includes("progress")
-      ? "progress"
-      : "general";
+  const tab =
+    routePath?.includes("/reporting/financial") ||
+    sectionId?.includes("financial")
+      ? "financial"
+      : routePath?.includes("/reporting/progress") ||
+          sectionId?.includes("progress")
+        ? "progress"
+        : "general";
   const label = tabNames[tab];
-  const nextPath = routePath?.startsWith("/reporting") ? routePath : reportingTabRoutes[tab];
+  const nextPath = routePath?.startsWith("/reporting")
+    ? routePath
+    : reportingTabRoutes[tab];
   window.history.replaceState({}, "", nextPath);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.setTimeout(() => {
@@ -290,18 +295,27 @@ function optionsForPreview(
 
 function getInitialAuthenticationState() {
   if (typeof window === "undefined") return false;
-  return sessionStorage.getItem("dashboard-authenticated") === "1" && Boolean(sessionStorage.getItem("dashboard-current-user"));
+  return (
+    sessionStorage.getItem("dashboard-authenticated") === "1" &&
+    Boolean(sessionStorage.getItem("dashboard-current-user"))
+  );
 }
 
 function userFullName(user?: Partial<AccessUser> | null) {
   if (!user) return "";
-  return `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.username || "";
+  return (
+    `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() ||
+    user.username ||
+    ""
+  );
 }
 
 function readCurrentUser(): AccessUser | null {
   if (typeof window === "undefined") return null;
   try {
-    return JSON.parse(sessionStorage.getItem("dashboard-current-user") ?? "null");
+    return JSON.parse(
+      sessionStorage.getItem("dashboard-current-user") ?? "null",
+    );
   } catch {
     return null;
   }
@@ -320,44 +334,74 @@ function representedUsersForUser(data: DashboardData, user: AccessUser | null) {
   const current = accessUserById(data, user);
   if (!current) return [];
   const users = data.accessControl?.users ?? [];
-  const represented = users.filter((item) => current.delegateForUserIds?.includes(item.id));
+  const represented = users.filter((item) =>
+    current.delegateForUserIds?.includes(item.id),
+  );
   return [current, ...represented.filter((item) => item.id !== current.id)];
 }
 
-function representedDelegationSources(data: DashboardData, user: AccessUser | null): DelegationSource[] {
+function representedDelegationSources(
+  data: DashboardData,
+  user: AccessUser | null,
+): DelegationSource[] {
   return representedUsersForUser(data, user)
     .filter((item) => item.id !== user?.id)
     .map((item) => ({ id: item.id, name: userFullName(item) }));
 }
 
-function delegationContextForUser(data: DashboardData, user: AccessUser | null): DelegationContext {
+function delegationContextForUser(
+  data: DashboardData,
+  user: AccessUser | null,
+): DelegationContext {
   const representedUsers = representedUsersForUser(data, user);
   const sourceByProjectId: Record<string, DelegationSource[]> = {};
   representedUsers
     .filter((item) => item.id !== user?.id)
     .forEach((representedUser) => {
-      const source = { id: representedUser.id, name: userFullName(representedUser) };
+      const source = {
+        id: representedUser.id,
+        name: userFullName(representedUser),
+      };
       const projectIds = new Set([
         ...(representedUser.projectIds ?? []),
-        ...data.projects.filter((project) => project.managerUserId === representedUser.id).map((project) => project.id),
+        ...data.projects
+          .filter((project) => project.managerUserId === representedUser.id)
+          .map((project) => project.id),
         ...(data.accessControl?.users ?? [])
           .filter((item) => item.managerId === representedUser.id)
           .flatMap((item) => item.projectIds ?? []),
         ...(data.accessControl?.dataOwners ?? [])
-          .filter((owner) => owner.userId === representedUser.id || owner.approverUserId === representedUser.id)
+          .filter(
+            (owner) =>
+              owner.userId === representedUser.id ||
+              owner.approverUserId === representedUser.id,
+          )
           .map((owner) => owner.projectId),
       ]);
       projectIds.forEach((projectId) => {
-        sourceByProjectId[projectId] = [...(sourceByProjectId[projectId] ?? []), source];
+        sourceByProjectId[projectId] = [
+          ...(sourceByProjectId[projectId] ?? []),
+          source,
+        ];
       });
     });
-  return { sources: representedDelegationSources(data, user), sourceByProjectId };
+  return {
+    sources: representedDelegationSources(data, user),
+    sourceByProjectId,
+  };
 }
 
-function userHasPermission(data: DashboardData, user: AccessUser | null, permission: string) {
+function userHasPermission(
+  data: DashboardData,
+  user: AccessUser | null,
+  permission: string,
+) {
   return representedUsersForUser(data, user).some((item) => {
     const role = roleForUser(data, item);
-    return Boolean(role?.permissions.includes("adminAll") || role?.permissions.includes(permission));
+    return Boolean(
+      role?.permissions.includes("adminAll") ||
+      role?.permissions.includes(permission),
+    );
   });
 }
 
@@ -367,7 +411,10 @@ function currentUserCanOpenAdmin(data: DashboardData, user: AccessUser | null) {
 
 function projectIdsForUser(data: DashboardData, user: AccessUser | null) {
   if (!user) return new Set<string>();
-  if (userHasPermission(data, user, "adminAll") || userHasPermission(data, user, "manageUsers")) {
+  if (
+    userHasPermission(data, user, "adminAll") ||
+    userHasPermission(data, user, "manageUsers")
+  ) {
     return new Set(data.projects.map((project) => project.id));
   }
   const users = data.accessControl?.users ?? [];
@@ -378,30 +425,44 @@ function projectIdsForUser(data: DashboardData, user: AccessUser | null) {
     .filter((item) => representedUserIds.has(item.managerId))
     .flatMap((item) => item.projectIds ?? []);
   const ownerIds = (data.accessControl?.dataOwners ?? [])
-    .filter((owner) => representedUserIds.has(owner.userId) || representedUserIds.has(owner.approverUserId ?? ""))
+    .filter(
+      (owner) =>
+        representedUserIds.has(owner.userId) ||
+        representedUserIds.has(owner.approverUserId ?? ""),
+    )
     .map((owner) => owner.projectId);
   return new Set([...ownIds, ...subordinateIds, ...ownerIds]);
 }
 
-function editableProjectIdsForUser(data: DashboardData, user: AccessUser | null) {
+function editableProjectIdsForUser(
+  data: DashboardData,
+  user: AccessUser | null,
+) {
   if (!user) return new Set<string>();
   if (currentUserCanOpenAdmin(data, user)) {
     return new Set(data.projects.map((project) => project.id));
   }
   const representedUsers = representedUsersForUser(data, user);
   const representedUserIds = new Set(representedUsers.map((item) => item.id));
-  const hasContributorAccess = representedUsers.some((item) => item.roleId === "dataContributor" || item.title === "مدیر پروژه");
+  const hasContributorAccess = representedUsers.some(
+    (item) => item.roleId === "dataContributor" || item.title === "مدیر پروژه",
+  );
   if (hasContributorAccess) {
     const managedProjectIds = data.projects
       .filter((project) => representedUserIds.has(project.managerUserId ?? ""))
       .map((project) => project.id);
-    if (managedProjectIds.length) return new Set([...managedProjectIds, ...representedUsers.flatMap((item) => item.projectIds ?? [])]);
+    if (managedProjectIds.length)
+      return new Set([
+        ...managedProjectIds,
+        ...representedUsers.flatMap((item) => item.projectIds ?? []),
+      ]);
   }
   return new Set(representedUsers.flatMap((item) => item.projectIds ?? []));
 }
 
 function auditValue(value: unknown) {
-  if (Array.isArray(value)) return value.map((item) => auditValue(item)).join("، ");
+  if (Array.isArray(value))
+    return value.map((item) => auditValue(item)).join("، ");
   if (value && typeof value === "object") return JSON.stringify(value);
   if (value === undefined || value === null || value === "") return "خالی";
   return String(value);
@@ -443,11 +504,14 @@ function auditFieldLabel(path: string) {
 function shouldSkipAuditPath(path: string) {
   if (path === "accessAudit" || path === "userLoginEvents") return true;
   if (/^projects\.[^.]+\.dashboard\.projectStatus$/.test(path)) return true;
-  if (/^projects\.[^.]+\.dashboard\.projectInfo(?:\.|$)/.test(path)) return true;
+  if (/^projects\.[^.]+\.dashboard\.projectInfo(?:\.|$)/.test(path))
+    return true;
   return false;
 }
 
-function dedupeAuditChanges(changes: NonNullable<DashboardData["accessAudit"]>[number]["changes"]) {
+function dedupeAuditChanges(
+  changes: NonNullable<DashboardData["accessAudit"]>[number]["changes"],
+) {
   const seen = new Set<string>();
   return changes.filter((change) => {
     const key = `${change.field}|${change.previousValue}|${change.nextValue}`;
@@ -458,13 +522,23 @@ function dedupeAuditChanges(changes: NonNullable<DashboardData["accessAudit"]>[n
 }
 
 function keyedArray(path: string, value: unknown[]) {
-  if (path === "projects" || path === "accessControl.users" || path === "accessControl.roles") {
-    return Object.fromEntries(value.map((item: any, index) => [item?.id ?? index, item]));
+  if (
+    path === "projects" ||
+    path === "accessControl.users" ||
+    path === "accessControl.roles"
+  ) {
+    return Object.fromEntries(
+      value.map((item: any, index) => [item?.id ?? index, item]),
+    );
   }
   return undefined;
 }
 
-function collectAuditChanges(previousValue: unknown, nextValue: unknown, path = ""): NonNullable<DashboardData["accessAudit"]>[number]["changes"] {
+function collectAuditChanges(
+  previousValue: unknown,
+  nextValue: unknown,
+  path = "",
+): NonNullable<DashboardData["accessAudit"]>[number]["changes"] {
   if (shouldSkipAuditPath(path)) return [];
   if (JSON.stringify(previousValue) === JSON.stringify(nextValue)) return [];
   if (Array.isArray(previousValue) || Array.isArray(nextValue)) {
@@ -473,10 +547,27 @@ function collectAuditChanges(previousValue: unknown, nextValue: unknown, path = 
     const previousKeyed = keyedArray(path, previousArray);
     const nextKeyed = keyedArray(path, nextArray);
     if (previousKeyed || nextKeyed) {
-      const keys = Array.from(new Set([...Object.keys(previousKeyed ?? {}), ...Object.keys(nextKeyed ?? {})]));
-      return keys.flatMap((key) => collectAuditChanges((previousKeyed ?? {})[key], (nextKeyed ?? {})[key], `${path}.${key}`));
+      const keys = Array.from(
+        new Set([
+          ...Object.keys(previousKeyed ?? {}),
+          ...Object.keys(nextKeyed ?? {}),
+        ]),
+      );
+      return keys.flatMap((key) =>
+        collectAuditChanges(
+          (previousKeyed ?? {})[key],
+          (nextKeyed ?? {})[key],
+          `${path}.${key}`,
+        ),
+      );
     }
-    return [{ field: auditFieldLabel(path), previousValue: auditValue(previousArray), nextValue: auditValue(nextArray) }];
+    return [
+      {
+        field: auditFieldLabel(path),
+        previousValue: auditValue(previousArray),
+        nextValue: auditValue(nextArray),
+      },
+    ];
   }
   if (
     previousValue &&
@@ -484,17 +575,59 @@ function collectAuditChanges(previousValue: unknown, nextValue: unknown, path = 
     typeof previousValue === "object" &&
     typeof nextValue === "object"
   ) {
-    const keys = Array.from(new Set([...Object.keys(previousValue as Record<string, unknown>), ...Object.keys(nextValue as Record<string, unknown>)]));
-    return keys.flatMap((key) => collectAuditChanges((previousValue as Record<string, unknown>)[key], (nextValue as Record<string, unknown>)[key], path ? `${path}.${key}` : key));
+    const keys = Array.from(
+      new Set([
+        ...Object.keys(previousValue as Record<string, unknown>),
+        ...Object.keys(nextValue as Record<string, unknown>),
+      ]),
+    );
+    return keys.flatMap((key) =>
+      collectAuditChanges(
+        (previousValue as Record<string, unknown>)[key],
+        (nextValue as Record<string, unknown>)[key],
+        path ? `${path}.${key}` : key,
+      ),
+    );
   }
-  return [{ field: auditFieldLabel(path), previousValue: auditValue(previousValue), nextValue: auditValue(nextValue) }];
+  return [
+    {
+      field: auditFieldLabel(path),
+      previousValue: auditValue(previousValue),
+      nextValue: auditValue(nextValue),
+    },
+  ];
 }
 
-function isEditableEntryField(element: Element): element is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement {
+function isEditableEntryField(
+  element: Element,
+): element is
+  | HTMLInputElement
+  | HTMLSelectElement
+  | HTMLTextAreaElement
+  | HTMLButtonElement {
   if (!(element instanceof HTMLElement)) return false;
-  if (element.matches("[disabled], [aria-disabled='true'], [readonly], [tabindex='-1']")) return false;
-  if (element.offsetParent === null && getComputedStyle(element).position !== "fixed") return false;
-  if (element instanceof HTMLInputElement) return !["button", "checkbox", "file", "hidden", "image", "radio", "reset", "submit"].includes(element.type);
+  if (
+    element.matches(
+      "[disabled], [aria-disabled='true'], [readonly], [tabindex='-1']",
+    )
+  )
+    return false;
+  if (
+    element.offsetParent === null &&
+    getComputedStyle(element).position !== "fixed"
+  )
+    return false;
+  if (element instanceof HTMLInputElement)
+    return ![
+      "button",
+      "checkbox",
+      "file",
+      "hidden",
+      "image",
+      "radio",
+      "reset",
+      "submit",
+    ].includes(element.type);
   if (element instanceof HTMLSelectElement) return true;
   if (element instanceof HTMLTextAreaElement) return true;
   return element.dataset.enterNavigation === "field";
@@ -503,7 +636,10 @@ function isEditableEntryField(element: Element): element is HTMLInputElement | H
 function isNumericEntryField(element: HTMLElement) {
   if (!(element instanceof HTMLInputElement)) return false;
   const inputMode = element.getAttribute("inputmode");
-  return ["decimal", "numeric", "tel"].includes(inputMode ?? "") || element.type === "number";
+  return (
+    ["decimal", "numeric", "tel"].includes(inputMode ?? "") ||
+    element.type === "number"
+  );
 }
 
 function selectNumericValue(element: HTMLElement) {
@@ -515,11 +651,20 @@ function selectNumericValue(element: HTMLElement) {
 
 function focusNextEntryField(current: HTMLElement) {
   const fields = Array.from(
-    document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement>(
-      "input, select, textarea, button[data-enter-navigation='field']",
-    ),
+    document.querySelectorAll<
+      | HTMLInputElement
+      | HTMLSelectElement
+      | HTMLTextAreaElement
+      | HTMLButtonElement
+    >("input, select, textarea, button[data-enter-navigation='field']"),
   ).filter(isEditableEntryField);
-  const currentIndex = fields.indexOf(current as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement);
+  const currentIndex = fields.indexOf(
+    current as
+      | HTMLInputElement
+      | HTMLSelectElement
+      | HTMLTextAreaElement
+      | HTMLButtonElement,
+  );
   const nextField = fields[currentIndex + 1];
   if (!nextField) return;
   nextField.focus({ preventScroll: true });
@@ -531,7 +676,9 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(
     getInitialAuthenticationState,
   );
-  const [currentUser, setCurrentUser] = useState<AccessUser | null>(readCurrentUser);
+  const [currentUser, setCurrentUser] = useState<AccessUser | null>(
+    readCurrentUser,
+  );
   const [isDark, setIsDark] = useState(
     () =>
       (loadStoredTheme() ?? INITIAL_DASHBOARD_DATA.preferences?.theme) ===
@@ -546,9 +693,18 @@ export default function App() {
     if (!isAuthenticated) return;
 
     function handleEntryFieldKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (
+        event.key !== "Enter" ||
+        event.shiftKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.isComposing
+      )
+        return;
       const target = event.target;
-      if (!(target instanceof HTMLElement) || !isEditableEntryField(target)) return;
+      if (!(target instanceof HTMLElement) || !isEditableEntryField(target))
+        return;
       if (target instanceof HTMLTextAreaElement) return;
 
       event.preventDefault();
@@ -556,7 +712,8 @@ export default function App() {
     }
 
     document.addEventListener("keydown", handleEntryFieldKeyDown, true);
-    return () => document.removeEventListener("keydown", handleEntryFieldKeyDown, true);
+    return () =>
+      document.removeEventListener("keydown", handleEntryFieldKeyDown, true);
   }, [isAuthenticated]);
   const [pendingBugReport, setPendingBugReport] =
     useState<PendingBugReportDraft | null>(null);
@@ -583,8 +740,11 @@ export default function App() {
   });
   useEffect(() => {
     if (!currentUser) return;
-    const freshUser = dashboardData.accessControl?.users.find((user) => user.id === currentUser.id);
-    if (!freshUser || JSON.stringify(freshUser) === JSON.stringify(currentUser)) return;
+    const freshUser = dashboardData.accessControl?.users.find(
+      (user) => user.id === currentUser.id,
+    );
+    if (!freshUser || JSON.stringify(freshUser) === JSON.stringify(currentUser))
+      return;
     setCurrentUser(freshUser);
     sessionStorage.setItem("dashboard-current-user", JSON.stringify(freshUser));
   }, [currentUser, dashboardData.accessControl?.users]);
@@ -602,16 +762,22 @@ export default function App() {
   );
   const scopedDashboardData = useMemo(() => {
     if (!currentUser) return dashboardData;
-    if (currentUserCanOpenAdmin(dashboardData, currentUser)) return dashboardData;
-    const projects = dashboardData.projects.filter((project) => allowedProjectIds.has(project.id));
+    if (currentUserCanOpenAdmin(dashboardData, currentUser))
+      return dashboardData;
+    const projects = dashboardData.projects.filter((project) =>
+      allowedProjectIds.has(project.id),
+    );
     return { ...dashboardData, projects: projects.length ? projects : [] };
   }, [allowedProjectIds, currentUser, dashboardData]);
   const scopedReportingData = useMemo(() => {
     if (!currentUser) return dashboardData;
-    if (currentUserCanOpenAdmin(dashboardData, currentUser)) return dashboardData;
+    if (currentUserCanOpenAdmin(dashboardData, currentUser))
+      return dashboardData;
     return {
       ...dashboardData,
-      projects: dashboardData.projects.filter((project) => editableProjectIds.has(project.id)),
+      projects: dashboardData.projects.filter((project) =>
+        editableProjectIds.has(project.id),
+      ),
     };
   }, [currentUser, dashboardData, editableProjectIds]);
   const { isRouteLoading, mode, navigate, routeLoaderMode } =
@@ -621,17 +787,23 @@ export default function App() {
   }, [mode]);
   useEffect(() => {
     if (!isAuthenticated) return;
-    if (mode === "admin" && !currentUserCanOpenAdmin(dashboardData, currentUser)) navigate("home");
+    if (
+      mode === "admin" &&
+      !currentUserCanOpenAdmin(dashboardData, currentUser)
+    )
+      navigate("home");
     if (
       mode === "dashboard" &&
       !userHasPermission(dashboardData, currentUser, "viewDashboard") &&
       !userHasPermission(dashboardData, currentUser, "viewPublished")
-    ) navigate("home");
+    )
+      navigate("home");
     if (
       mode === "reporting" &&
       !userHasPermission(dashboardData, currentUser, "createDraft") &&
       !userHasPermission(dashboardData, currentUser, "submitData")
-    ) navigate("home");
+    )
+      navigate("home");
   }, [currentUser, dashboardData, isAuthenticated, mode, navigate]);
 
   const selectedProject =
@@ -682,7 +854,11 @@ export default function App() {
     if (!isAuthenticated) return;
     const storedDraft = readStoredReportingDraft();
     if (!storedDraft || mode === "reporting") return;
-    if (!scopedDashboardData.projects.some((project) => project.id === storedDraft.project.id)) {
+    if (
+      !scopedDashboardData.projects.some(
+        (project) => project.id === storedDraft.project.id,
+      )
+    ) {
       clearStoredReportingDraft();
       return;
     }
@@ -700,7 +876,10 @@ export default function App() {
       bugReturnTarget ? "1" : "0",
     );
     if (bugReturnTarget?.bugReportId) {
-      sessionStorage.setItem("bugReportReturnReportId", bugReturnTarget.bugReportId);
+      sessionStorage.setItem(
+        "bugReportReturnReportId",
+        bugReturnTarget.bugReportId,
+      );
     } else {
       sessionStorage.removeItem("bugReportReturnReportId");
     }
@@ -719,7 +898,9 @@ export default function App() {
       window.history.replaceState({}, "", "/");
       setCurrentUser(null);
       setPendingDraft(null);
-      setFilterSelections(createInitialFilterSelections(INITIAL_DASHBOARD_DATA));
+      setFilterSelections(
+        createInitialFilterSelections(INITIAL_DASHBOARD_DATA),
+      );
       setDateRange(DEFAULT_DATE_RANGE);
       setIsAuthenticated(false);
     }
@@ -863,7 +1044,8 @@ export default function App() {
         if (!selector) return;
         const element = document.querySelector<HTMLElement>(selector);
         if (!element) return;
-        const report = element.closest<HTMLElement>("[data-bug-report-id]") ?? element;
+        const report =
+          element.closest<HTMLElement>("[data-bug-report-id]") ?? element;
         report.scrollIntoView({ behavior: "smooth", block: "center" });
         report.style.borderColor = "rgb(16 185 129)";
         report.style.boxShadow = "0 0 0 4px rgb(16 185 129 / 0.32)";
@@ -910,7 +1092,12 @@ export default function App() {
       );
       window.removeEventListener("bugreport:navigate", handleNavigate);
     };
-  }, [bugReturnTarget, scopedDashboardData.projects, navigate, setSelectedProjectId]);
+  }, [
+    bugReturnTarget,
+    scopedDashboardData.projects,
+    navigate,
+    setSelectedProjectId,
+  ]);
 
   function handleToggleTheme() {
     const nextIsDark = !isDark;
@@ -918,10 +1105,19 @@ export default function App() {
     setIsDark(nextIsDark);
   }
 
-  function appendAccessAudit(previousData: DashboardData, nextData: DashboardData, action: string, project?: ProjectRecord) {
-    const sources = project ? delegationContext.sourceByProjectId[project.id] ?? [] : [];
+  function appendAccessAudit(
+    previousData: DashboardData,
+    nextData: DashboardData,
+    action: string,
+    project?: ProjectRecord,
+  ) {
+    const sources = project
+      ? (delegationContext.sourceByProjectId[project.id] ?? [])
+      : [];
     if (!currentUser) return nextData;
-    const changes = dedupeAuditChanges(collectAuditChanges(previousData, nextData));
+    const changes = dedupeAuditChanges(
+      collectAuditChanges(previousData, nextData),
+    );
     if (!changes.length) return nextData;
     return {
       ...nextData,
@@ -946,7 +1142,9 @@ export default function App() {
   function dataWithProject(data: DashboardData, project: ProjectRecord) {
     return {
       ...data,
-      projects: data.projects.map((item) => (item.id === project.id ? project : item)),
+      projects: data.projects.map((item) =>
+        item.id === project.id ? project : item,
+      ),
     };
   }
 
@@ -964,7 +1162,10 @@ export default function App() {
   }
 
   function handleTemporaryPreview(nextProject) {
-    if (!currentUserCanOpenAdmin(dashboardData, currentUser) && !editableProjectIds.has(nextProject.id)) {
+    if (
+      !currentUserCanOpenAdmin(dashboardData, currentUser) &&
+      !editableProjectIds.has(nextProject.id)
+    ) {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
     const calculated = saveProject(nextProject);
@@ -974,24 +1175,34 @@ export default function App() {
   }
 
   function handleFinalSubmit(nextProject) {
-    if (!currentUserCanOpenAdmin(dashboardData, currentUser) && !editableProjectIds.has(nextProject.id)) {
+    if (
+      !currentUserCanOpenAdmin(dashboardData, currentUser) &&
+      !editableProjectIds.has(nextProject.id)
+    ) {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
     const calculated = saveProject(nextProject);
     const nextData = dataWithProject(dashboardData, calculated);
-    persistData(appendAccessAudit(dashboardData, nextData, "finalSubmit", calculated));
+    persistData(
+      appendAccessAudit(dashboardData, nextData, "finalSubmit", calculated),
+    );
     setPendingDraft(null);
     focusDashboardOnProject(calculated);
     navigate("dashboard");
   }
 
   function handleSaveProject(nextProject) {
-    if (!currentUserCanOpenAdmin(dashboardData, currentUser) && !editableProjectIds.has(nextProject.id)) {
+    if (
+      !currentUserCanOpenAdmin(dashboardData, currentUser) &&
+      !editableProjectIds.has(nextProject.id)
+    ) {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
     const calculated = saveProject(nextProject);
     const nextData = dataWithProject(dashboardData, calculated);
-    persistData(appendAccessAudit(dashboardData, nextData, "saveProject", calculated));
+    persistData(
+      appendAccessAudit(dashboardData, nextData, "saveProject", calculated),
+    );
     setPendingDraft(null);
     return calculated;
   }
@@ -1018,11 +1229,15 @@ export default function App() {
     const isAdminUser = currentUserCanOpenAdmin(dashboardData, user);
     const allowedProjects = isAdminUser
       ? dashboardData.projects
-      : dashboardData.projects.filter((project) => userProjectIds.has(project.id));
+      : dashboardData.projects.filter((project) =>
+          userProjectIds.has(project.id),
+        );
     const storedDraft = readStoredReportingDraft();
-    const usableDraft = storedDraft && allowedProjects.some((project) => project.id === storedDraft.project.id)
-      ? storedDraft
-      : null;
+    const usableDraft =
+      storedDraft &&
+      allowedProjects.some((project) => project.id === storedDraft.project.id)
+        ? storedDraft
+        : null;
     if (!usableDraft) clearStoredReportingDraft();
     const nextPath = usableDraft
       ? getReportingPathForTab(usableDraft.projectTab)
@@ -1030,12 +1245,17 @@ export default function App() {
     sessionStorage.setItem("dashboard-authenticated", "1");
     sessionStorage.setItem(
       "dashboard-current-user",
-      JSON.stringify({ ...user, fullName: user.username === "admin" ? "ادمین" : userFullName(user) }),
+      JSON.stringify({
+        ...user,
+        fullName: user.username === "admin" ? "ادمین" : userFullName(user),
+      }),
     );
     setCurrentUser(user);
     setPendingDraft(null);
     setDateRange(DEFAULT_DATE_RANGE);
-    setSelectedProjectId(allowedProjects[0]?.id ?? dashboardData.projects[0]?.id ?? "");
+    setSelectedProjectId(
+      allowedProjects[0]?.id ?? dashboardData.projects[0]?.id ?? "",
+    );
     setFilterSelections({
       ...createInitialFilterSelections(dashboardData),
       projects: allowedProjects.map((project) => project.name),
@@ -1068,7 +1288,10 @@ export default function App() {
   if (!isAuthenticated) {
     return (
       <Suspense fallback={null}>
-        <LoginScreen onLogin={handleLogin} users={dashboardData.accessControl?.users ?? []} />
+        <LoginScreen
+          onLogin={handleLogin}
+          users={dashboardData.accessControl?.users ?? []}
+        />
       </Suspense>
     );
   }
@@ -1161,7 +1384,13 @@ export default function App() {
                   theme: isDark ? "dark" : "light",
                 },
               };
-              persistData(appendAccessAudit(dashboardData, normalizedNextData, "adminDataChange"));
+              persistData(
+                appendAccessAudit(
+                  dashboardData,
+                  normalizedNextData,
+                  "adminDataChange",
+                ),
+              );
             }}
             onOpenBugReport={setPendingBugReport}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}

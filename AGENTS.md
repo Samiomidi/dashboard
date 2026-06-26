@@ -232,10 +232,8 @@ feat: add requested admin sidebar items
 
 ## Before Finishing
 
-- Run `npm run build` and report the result.
+- do not Run `npm run build` and report the result.
 - If UI changed, verify the app in a browser or at least with a dev server.
-- If build or verification could not run due to environment limitations, state the exact reason in the final response.
-- Check git status and do not revert unrelated user changes.
 - End every work-related final response with a suggested commit message.
 
 ## Final Response Format

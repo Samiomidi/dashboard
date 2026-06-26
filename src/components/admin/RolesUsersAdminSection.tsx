@@ -560,6 +560,7 @@ function actionLabel(action: string) {
 
 type AuditChange = NonNullable<AccessAuditItem["changes"]>[number];
 type DisplayAuditChange = AuditChange & { detail?: string; section?: string };
+type AuditProjectContext = Pick<ProjectRecord, "dashboard"> | undefined;
 
 const PERSIAN_MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
 
@@ -598,6 +599,7 @@ function normalizeAuditFieldForDisplay(field: string) {
     .replace(/^accessControl\.users\.[^.]+\./, "")
     .replace(/^accessControl\.roles\.[^.]+\./, "")
     .replace(/^dashboard\./, "");
+  if (displayField === "kpis" || displayField.startsWith("kpis.")) return null;
   if (displayField === "projects" || displayField === "accessControl.users" || displayField === "accessControl.roles") return null;
   return AUDIT_FIELD_LABELS[displayField] ?? displayField;
 }
@@ -623,11 +625,23 @@ function formatAuditValue(value: unknown) {
   return String(value).replace("%", "٪");
 }
 
+function auditNumber(value: unknown) {
+  const text = String(value ?? "").replace(/[٪%]/g, "").trim();
+  const normalized = text.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+  return Number(normalized);
+}
+
 function changeDirection(previousValue: unknown, nextValue: unknown) {
-  const previousNumber = Number(previousValue);
-  const nextNumber = Number(nextValue);
+  const previousNumber = auditNumber(previousValue);
+  const nextNumber = auditNumber(nextValue);
   if (Number.isNaN(previousNumber) || Number.isNaN(nextNumber) || previousNumber === nextNumber) return "تغییر یافت";
   return nextNumber > previousNumber ? "افزایش یافت" : "کاهش یافت";
+}
+
+function progressFieldTitle(label: string) {
+  if (label === "مدارک") return "پیشرفت مدارک";
+  if (label === "صرف شده") return "هزینه واقعی";
+  return label;
 }
 
 function progressStatChanges(change: AuditChange): DisplayAuditChange[] {
@@ -638,10 +652,12 @@ function progressStatChanges(change: AuditChange): DisplayAuditChange[] {
     const previousValue = previousStats.find((item) => item.label === label)?.value;
     const nextValue = nextStats.find((item) => item.label === label)?.value;
     if (String(previousValue ?? "").trim() === String(nextValue ?? "").trim()) return [];
-    const field = `اطلاعات پیشرفتی پروژه / ${label === "مدارک" ? "پیشرفت مدارک" : `پیشرفت ${label}`}`;
+    const fieldName = progressFieldTitle(label);
+    const itemName = "کل پروژه";
+    const field = `اطلاعات پیشرفتی پروژه / ${fieldName}`;
     return [{
       ...change,
-      detail: `${field} از ${formatAuditValue(previousValue)} به ${formatAuditValue(nextValue)} ${changeDirection(previousValue, nextValue)}`,
+      detail: itemName,
       field,
       nextValue: formatAuditValue(nextValue),
       previousValue: formatAuditValue(previousValue),
@@ -649,23 +665,24 @@ function progressStatChanges(change: AuditChange): DisplayAuditChange[] {
   });
 }
 
-function sCurveDatasetChanges(change: AuditChange): DisplayAuditChange[] {
+function sCurveDatasetChanges(change: AuditChange, project: AuditProjectContext): DisplayAuditChange[] {
   const previousDatasets = parseJsonObjectList(change.previousValue);
   const nextDatasets = parseJsonObjectList(change.nextValue);
+  const monthLabels = project?.dashboard.sCurveChart.labels ?? PERSIAN_MONTHS;
   const labels = Array.from(new Set([...previousDatasets, ...nextDatasets].map((item) => String(item.label ?? "")).filter(Boolean)));
   return labels.flatMap((label) => {
     const previousData = previousDatasets.find((item) => item.label === label)?.data ?? [];
     const nextData = nextDatasets.find((item) => item.label === label)?.data ?? [];
-    const count = Math.max(previousData.length, nextData.length, PERSIAN_MONTHS.length);
+    const count = Math.max(previousData.length, nextData.length, monthLabels.length);
     return Array.from({ length: count }).flatMap((_, index) => {
       const previousValue = previousData[index];
       const nextValue = nextData[index];
       if (String(previousValue ?? "").trim() === String(nextValue ?? "").trim()) return [];
-      const month = PERSIAN_MONTHS[index] ?? `ماه ${String(index + 1).toLocaleString("fa-IR")}`;
+      const month = monthLabels[index] ?? `دوره ${String(index + 1).toLocaleString("fa-IR")}`;
       return [{
         ...change,
-        detail: `${month} از ${formatAuditPercent(previousValue)} به ${formatAuditPercent(nextValue)} ${changeDirection(previousValue, nextValue)}`,
-        field: `نمودار پیشرفت پروژه / ${label} / ${month}`,
+        detail: month,
+        field: `اطلاعات پیشرفتی پروژه / ${progressFieldTitle(label)}`,
         nextValue: formatAuditPercent(nextValue),
         previousValue: formatAuditPercent(previousValue),
       }];
@@ -673,15 +690,15 @@ function sCurveDatasetChanges(change: AuditChange): DisplayAuditChange[] {
   });
 }
 
-function expandAuditChangeForDisplay(change: AuditChange): DisplayAuditChange[] {
+function expandAuditChangeForDisplay(change: AuditChange, project: AuditProjectContext): DisplayAuditChange[] {
   if (change.field === "progress.stats") return progressStatChanges(change);
-  if (change.field === "sCurveChart.datasets") return sCurveDatasetChanges(change);
+  if (change.field === "sCurveChart.datasets") return sCurveDatasetChanges(change, project);
   return [change];
 }
 
-function normalizeAuditChangesForDisplay(changes: AuditChange[] = []) {
+function normalizeAuditChangesForDisplay(changes: AuditChange[] = [], project?: AuditProjectContext) {
   const seen = new Set<string>();
-  return changes.flatMap(expandAuditChangeForDisplay).flatMap((change) => {
+  return changes.flatMap((change) => expandAuditChangeForDisplay(change, project)).flatMap((change) => {
     const field = normalizeAuditFieldForDisplay(change.field);
     if (!field) return [];
     if (String(change.previousValue).trim() === String(change.nextValue).trim()) return [];
@@ -690,6 +707,17 @@ function normalizeAuditChangesForDisplay(changes: AuditChange[] = []) {
     seen.add(key);
     return [{ ...change, field }];
   });
+}
+
+function auditChangeGroups(changes: DisplayAuditChange[] = []) {
+  return changes.reduce<Array<{ changes: DisplayAuditChange[]; field: string }>>((groups, change) => {
+    const existingGroup = groups.find((group) => group.field === change.field);
+    if (existingGroup) {
+      existingGroup.changes.push(change);
+      return groups;
+    }
+    return [...groups, { changes: [change], field: change.field }];
+  }, []);
 }
 
 export function UsersAdminSection({
@@ -781,7 +809,7 @@ export function UsersAdminSection({
   const visibleActivityProjects = projects.filter((project) => matchesQuery([project.id, project.name], searchQuery));
   const selectedUserLoginEvents = (data.userLoginEvents ?? []).filter((item) => item.userId === selectedUser.id);
   const normalizedAuditItems = (data.accessAudit ?? [])
-    .map((item) => ({ ...item, changes: normalizeAuditChangesForDisplay(item.changes ?? []) }))
+    .map((item) => ({ ...item, changes: normalizeAuditChangesForDisplay(item.changes ?? [], data.projects.find((project) => project.id === item.projectId)) }))
     .filter((item) => item.changes.length);
   const selectedUserAuditItems = normalizedAuditItems.filter((item) => item.actorUserId === selectedUser.id);
   const selectedActivityProject = projects.find((project) => project.id === selectedActivityProjectId);
@@ -1080,16 +1108,26 @@ export function UsersAdminSection({
                     {item.projectName || item.projectId ? <div>پروژه: {item.projectName ?? item.projectId}</div> : null}
                     {item.delegatedFromUserNames.length ? <div className="text-cyan-700 dark:text-cyan-300">با دسترسی جانشینی از طرف: {item.delegatedFromUserNames.join("، ")}</div> : null}
                     <div className="mt-2 grid gap-2">
-                      {(item.changes ?? []).slice(0, 20).map((change, index) => (
+                      {auditChangeGroups(item.changes ?? []).slice(0, 20).map((group, index) => (
                         <div className="rounded-md bg-white/80 p-2 dark:bg-[#132136]" key={`${item.id}-${index}`}>
-                          <div className="font-black text-slate-900 dark:text-white">{change.field}</div>
-                          <div className="mt-1 grid gap-1 md:grid-cols-2">
-                            <div>از: <span className="text-rose-700 dark:text-rose-300">{change.previousValue}</span></div>
-                            <div>به: <span className="text-emerald-700 dark:text-emerald-300">{change.nextValue}</span></div>
+                          <div className="font-black text-slate-900 dark:text-white">{group.field}</div>
+                          <div className="mt-1 grid gap-1">
+                            {group.changes.map((change, changeIndex) => (
+                              "detail" in change && change.detail ? (
+                                <div key={`${item.id}-${index}-${changeIndex}`}>
+                                  {change.detail}: از <span className="text-rose-700 dark:text-rose-300">{change.previousValue}</span> به <span className="text-emerald-700 dark:text-emerald-300">{change.nextValue}</span> {changeDirection(change.previousValue, change.nextValue)}
+                                </div>
+                              ) : (
+                                <div className="grid gap-1 md:grid-cols-2" key={`${item.id}-${index}-${changeIndex}`}>
+                                  <div>از: <span className="text-rose-700 dark:text-rose-300">{change.previousValue}</span></div>
+                                  <div>به: <span className="text-emerald-700 dark:text-emerald-300">{change.nextValue}</span></div>
+                                </div>
+                              )
+                            ))}
                           </div>
                         </div>
                       ))}
-                      {(item.changes?.length ?? 0) > 20 ? <div className="text-slate-500 dark:text-slate-400">و {(item.changes.length - 20).toLocaleString("fa-IR")} تغییر دیگر</div> : null}
+                      {auditChangeGroups(item.changes ?? []).length > 20 ? <div className="text-slate-500 dark:text-slate-400">و {(auditChangeGroups(item.changes ?? []).length - 20).toLocaleString("fa-IR")} تغییر دیگر</div> : null}
                     </div>
                     <div className="text-slate-500 dark:text-slate-400">{formatDateTime(item.createdAt)}</div>
                   </div>
