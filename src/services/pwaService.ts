@@ -1,7 +1,7 @@
 export function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
 
-  window.addEventListener("load", () => {
+  function clearBrowserCaches() {
     navigator.serviceWorker
       .getRegistrations()
       .then((registrations) =>
@@ -12,5 +12,8 @@ export function registerServiceWorker() {
       .catch(() => {
         // Cache cleanup should never break the main dashboard experience.
       });
-  });
+  }
+
+  clearBrowserCaches();
+  window.addEventListener("load", clearBrowserCaches, { once: true });
 }

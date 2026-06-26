@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import DatePicker from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persianFa from "react-date-object/locales/persian_fa";
@@ -101,6 +101,7 @@ export function SelectField({
   options,
   value,
 }: SelectFieldProps) {
+  const searchInputName = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -119,6 +120,15 @@ export function SelectField({
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) setQuery("");
+  }, [isOpen]);
+
+  function toggleOpen() {
+    setQuery("");
+    setIsOpen((current) => !current);
+  }
 
   return (
     <div
@@ -139,7 +149,7 @@ export function SelectField({
             ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
             : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
         }`}
-        onClick={() => setIsOpen((current) => !current)}
+        onClick={toggleOpen}
         onPointerDown={(event) => event.stopPropagation()}
         type="button"
       >
@@ -157,11 +167,17 @@ export function SelectField({
           <div className="absolute inset-0 bg-white dark:bg-[#101c2d]" />
           <div className="relative border-b border-slate-100 p-2 dark:border-slate-800">
             <input
-              autoFocus
+              autoCapitalize="off"
+              autoComplete="off"
+              autoCorrect="off"
               className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-100"
+              inputMode="search"
+              name={`select-search-${searchInputName}`}
               onChange={(event) => setQuery(event.target.value)}
+              onFocus={() => setQuery("")}
               onPointerDown={(event) => event.stopPropagation()}
               placeholder="جستجو..."
+              spellCheck={false}
               value={query}
             />
           </div>
