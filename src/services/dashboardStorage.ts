@@ -7,6 +7,7 @@ const DASHBOARD_TEMPORARY_DRAFT_KEY = "dashboard-temporary-draft-v1";
 
 export function loadDashboardData(): DashboardData {
   if (typeof window === "undefined") return initialDashboardData;
+  if (import.meta.env.PROD) return initialDashboardData;
 
   try {
     const stored = window.localStorage.getItem(DASHBOARD_LOCAL_STORAGE_KEY);
@@ -64,6 +65,7 @@ export async function writeDashboardData(data: DashboardData) {
 
   const response = await fetch(DASHBOARD_DATA_API, {
     body: JSON.stringify(data),
+    cache: "no-store",
     headers: { "Content-Type": "application/json" },
     method: "POST",
   });

@@ -49,7 +49,7 @@ export function useDashboardData({
   }
 
   useEffect(() => {
-    fetch(DASHBOARD_DATA_API)
+    fetch(DASHBOARD_DATA_API, { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((remoteData) => {
         if (!remoteData) return;

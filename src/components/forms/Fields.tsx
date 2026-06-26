@@ -140,6 +140,7 @@ export function SelectField({
             : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
         }`}
         onClick={() => setIsOpen((current) => !current)}
+        onPointerDown={(event) => event.stopPropagation()}
         type="button"
       >
         <span className="truncate">{value || "انتخاب کنید"}</span>
@@ -159,6 +160,7 @@ export function SelectField({
               autoFocus
               className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-100"
               onChange={(event) => setQuery(event.target.value)}
+              onPointerDown={(event) => event.stopPropagation()}
               placeholder="جستجو..."
               value={query}
             />
@@ -178,6 +180,7 @@ export function SelectField({
                     setIsOpen(false);
                     setQuery("");
                   }}
+                  onPointerDown={(event) => event.stopPropagation()}
                   type="button"
                 >
                   {option}
