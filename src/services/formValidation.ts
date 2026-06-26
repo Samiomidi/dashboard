@@ -1,6 +1,7 @@
 import { parseNumber } from "../utils/common";
 import { isValidPersianDateInput } from "../utils/persianDate";
 import type { PairRow, ProjectRecord } from "../types/dashboard";
+import { isRialOnlyProject } from "./dashboardDataService";
 
 export interface ReportingValidationResult {
   financial: {
@@ -100,6 +101,21 @@ function validatePairRows(
   return errors;
 }
 
+function validateIndexedPairRows(
+  rows: Array<[number, PairRow | undefined]>,
+  options?: { percentLabels?: Set<string>; requireValue?: boolean },
+) {
+  const errors: Record<string, string> = {};
+
+  rows.forEach(([sourceIndex, row]) => {
+    if (!row) return;
+    const rowErrors = validatePairRows([row], options);
+    if (rowErrors[0]) errors[sourceIndex] = rowErrors[0];
+  });
+
+  return errors;
+}
+
 export function validateReportingProject(project: ProjectRecord): ReportingValidationResult {
   const general = {
     finishDate: validateDate(project.dashboard.projectInfo[3]?.[1] ?? "", "تاریخ پایان برنامه‌ای"),
@@ -109,20 +125,7 @@ export function validateReportingProject(project: ProjectRecord): ReportingValid
   };
 
   const progressFieldErrors: Record<string, string> = {};
-  const progressPairErrors = validatePairRows(
-    project.dashboard.progress.stats.map((item) => [item.label, item.value]),
-    {
-      percentLabels: new Set(project.dashboard.progress.stats.map((item) => item.label)),
-      requireValue: true,
-    },
-  );
-  const progressPercentError = validateProgressPercent(
-    project.dashboard.progress.percent,
-    "درصد پیشرفت فیزیکی",
-  );
-  if (progressPercentError) {
-    progressFieldErrors.progressPercent = `${progressPercentError} مقدار را به صورت عدد بین 0 تا 100 وارد کن.`;
-  }
+  const progressPairErrors: Record<string, string> = {};
 
   const sCurveErrors: Record<string, string> = {};
   project.dashboard.sCurveChart.datasets.forEach((dataset, datasetIndex) => {
@@ -140,13 +143,16 @@ export function validateReportingProject(project: ProjectRecord): ReportingValid
   });
 
   const financialFieldErrors: Record<string, string> = {};
+  const visibleBudgetRows = isRialOnlyProject(project)
+    ? [[0, project.dashboard.budgetRows[0]] as [number, PairRow | undefined]]
+    : project.dashboard.budgetRows.map((row, index) => [index, row] as [number, PairRow | undefined]);
 
   const financialPairErrors = {
-    ...prefixErrors("budgetRows", validatePairRows(project.dashboard.budgetRows, { requireValue: true })),
+    ...prefixErrors("budgetRows", validateIndexedPairRows(visibleBudgetRows, { requireValue: true })),
     ...prefixErrors("definedCosts", validatePairRows(project.dashboard.definedCosts, { requireValue: true })),
     ...prefixErrors("actualCosts", validatePairRows(project.dashboard.actualCosts, { requireValue: true })),
-    ...prefixErrors("costRows", validatePairRows(project.dashboard.costRows, { requireValue: true })),
-    ...prefixErrors("contractRows", validatePairRows(project.dashboard.contractRows, { requireValue: true })),
+    ...prefixErrors("costRows", validateIndexedPairRows([[0, project.dashboard.costRows[0]], [1, project.dashboard.costRows[1]], [2, project.dashboard.costRows[2]]], { requireValue: true })),
+    ...prefixErrors("contractRows", validateIndexedPairRows([[0, project.dashboard.contractRows[0]], [1, project.dashboard.contractRows[1]], [2, project.dashboard.contractRows[2]]], { requireValue: true })),
   };
 
   const isValid =

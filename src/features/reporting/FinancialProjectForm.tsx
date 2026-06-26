@@ -5,7 +5,7 @@ import type { ReportingValidationResult } from "../../services/formValidation";
 import { FINANCIAL_KPI_TITLE, FINANCIAL_REALIZATION_FORMULA, FINANCIAL_REALIZATION_SOURCE, plannedFinancialAmountToDate, receivedAmount } from "../../services/financialRealizationService";
 import { COST_TO_BUDGET_FORMULA, COST_TO_BUDGET_SOURCE, COST_TO_BUDGET_TITLE, isRialOnlyProject, projectBudget } from "../../services/dashboardDataService";
 import type { PairRow, ProjectRecord } from "../../types/dashboard";
-import { parseNumber } from "../../utils/common";
+import { formatGroupedInputNumber, parseNumber } from "../../utils/common";
 
 type PatchDraft = (updater: (project: ProjectRecord) => void) => void;
 
@@ -138,16 +138,39 @@ function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUni
             );
           }
           if (addon) {
+            const unit = getUnit ? getUnit(label, index) : "";
+            const error = getError?.(index);
             return (
-              <div className="space-y-2" key={`${label}-${index}`}>
-                <NumberField
-                  error={getError?.(index)}
-                  label={displayLabel}
-                  onChange={(nextValue) => updateValue(index, nextValue)}
-                  unit={getUnit ? getUnit(label, index) : ""}
-                  value={value}
-                />
-                {addon}
+              <div className="grid min-w-0 flex-1 gap-1 text-right" key={`${label}-${index}`}>
+                <div className="flex min-h-4 items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{displayLabel}</span>
+                  {addon}
+                </div>
+                {error ? <span className="text-xs font-bold text-rose-500">{error}</span> : null}
+                <div className="relative">
+                  <input
+                    className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${
+                      unit ? "pl-16" : ""
+                    } ${
+                      error
+                        ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
+                        : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
+                    }`}
+                    inputMode="numeric"
+                    onChange={(event) => {
+                      const rawValue = String(event.target.value ?? "")
+                        .replace(/[^\d\u06F0-\u06F9\u0660-\u0669]/g, "");
+                      const parsed = parseNumber(rawValue);
+                      updateValue(index, rawValue ? String(parsed) : "");
+                    }}
+                    value={formatGroupedInputNumber(value)}
+                  />
+                  {unit ? (
+                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-bold text-slate-500 dark:text-slate-400">
+                      {unit}
+                    </span>
+                  ) : null}
+                </div>
               </div>
             );
           }
@@ -196,7 +219,7 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
       </div>
       <NumericPairEditor getError={(index) => validation.pairErrors[`costRows.${index + 1}`]} getFormula={(index) => index === 2 ? "مانده پرداخت = صورت وضعیت‌های تایید شده - صورت وضعیت‌های پرداخت شده" : undefined} getReadOnly={(index) => index === 2} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { const costRows = applyPaymentRemaining([next.dashboard.costRows[0], ...rows]); next.dashboard.costRows = costRows; if (syncReceivedWithPaid) { next.dashboard.contractRows[2][1] = costRows[2]?.[1] ?? ""; next.dashboard.contractRows = applyContractRemaining(next.dashboard.contractRows); } })} renderAddon={(index) => index === 2 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({paymentRemainingOperandText})</div> : null} rows={draft.dashboard.costRows.slice(1)} title="صورت وضعیت‌ها" />
       <NumericPairEditor getError={(index) => validation.pairErrors[`contractRows.${index}`]} getFormula={(index) => index === 2 && syncReceivedWithPaid ? "مبلغ کل دریافتی تا کنون = صورت وضعیت‌های پرداخت شده" : index === 3 ? "مبلغ باقی‌مانده قرارداد = مبلغ کل قرارداد/متمم/الحاقیه‌ها - مبلغ کل دریافتی تا کنون" : undefined} getReadOnly={(index) => (index === 2 && syncReceivedWithPaid) || index === 3} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.contractRows = applyContractRemaining(rows); })} renderAddon={(index) => index === 2 ? (
-        <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300" dir="rtl">
+        <label className="flex h-4 items-center gap-2 whitespace-nowrap text-xs font-bold text-slate-600 dark:text-slate-300" dir="rtl">
           <input checked={syncReceivedWithPaid} className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" onChange={(event) => { setSyncReceivedWithPaid(event.target.checked); patchDraft((next) => { if (event.target.checked) { next.dashboard.contractRows[2][1] = next.dashboard.costRows?.[2]?.[1] ?? ""; } next.dashboard.contractRows = applyContractRemaining(next.dashboard.contractRows); }); }} type="checkbox" />
           برابر با صورت وضعیت‌های پرداخت شده
         </label>
