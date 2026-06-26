@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export type AppMode = "admin" | "dashboard" | "home" | "reporting";
 
@@ -24,36 +24,31 @@ function modeFromPath() {
 
 export function useDashboardRouting() {
   const [mode, setMode] = useState<AppMode>(modeFromPath);
-  const [isRouteLoading, setIsRouteLoading] = useState(false);
   const [routeLoaderMode, setRouteLoaderMode] = useState<AppMode>(modeFromPath);
 
-  function showRouteLoader(nextMode: AppMode) {
+  const applyRoute = useCallback((nextMode: AppMode) => {
     setRouteLoaderMode(nextMode);
-    setIsRouteLoading(true);
-    window.setTimeout(() => {
-      setMode(nextMode);
-      setIsRouteLoading(false);
-    }, 150);
-  }
+    setMode(nextMode);
+  }, []);
 
   useEffect(() => {
     function handlePopState() {
-      showRouteLoader(modeFromPath());
+      applyRoute(modeFromPath());
     }
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+  }, [applyRoute]);
 
-  function navigate(nextMode: AppMode) {
+  const navigate = useCallback((nextMode: AppMode) => {
     if (nextMode === mode) return;
 
     window.history.pushState({}, "", paths[nextMode]);
-    showRouteLoader(nextMode);
-  }
+    applyRoute(nextMode);
+  }, [applyRoute, mode]);
 
   return {
-    isRouteLoading,
+    isRouteLoading: false,
     mode,
     navigate,
     routeLoaderMode,

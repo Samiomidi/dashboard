@@ -31,7 +31,7 @@ export const roleTemplates: AccessRole[] = [
     description: "ثبت و اصلاح اطلاعات پروژه‌های منتسب و ارسال برای تایید.",
     scope: "پروژه‌های تخصیص‌یافته",
     nextStep: "تاییدکننده داده",
-    permissions: ["createDraft", "submitData"],
+    permissions: ["createDraft", "submitData", "viewDashboard"],
   },
   {
     id: "dataApprover",

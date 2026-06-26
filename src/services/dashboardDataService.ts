@@ -233,5 +233,13 @@ export function normalizeAdminData(data: DashboardData): DashboardData {
     ...next.projects.map((project) => String(project.costCenterCode ?? "").trim()),
   ]);
 
+  if (next.accessControl?.roles?.length) {
+    next.accessControl.roles = next.accessControl.roles.map((role) =>
+      role.id === "dataContributor" && !role.permissions.includes("viewDashboard")
+        ? { ...role, permissions: [...role.permissions, "viewDashboard"] }
+        : role,
+    );
+  }
+
   return next;
 }

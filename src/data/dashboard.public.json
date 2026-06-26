@@ -162,7 +162,8 @@
         "nextStep": "تاییدکننده داده",
         "permissions": [
           "createDraft",
-          "submitData"
+          "submitData",
+          "viewDashboard"
         ]
       },
       {

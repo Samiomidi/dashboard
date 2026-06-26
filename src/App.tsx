@@ -890,21 +890,6 @@ export default function App() {
     };
   }
 
-  function appendLoginEvent(data: DashboardData, user: AccessUser) {
-    return {
-      ...data,
-      userLoginEvents: [
-        ...(data.userLoginEvents ?? []),
-        {
-          createdAt: new Date().toISOString(),
-          id: `login-${Date.now()}`,
-          userId: user.id,
-          userName: userFullName(user),
-        },
-      ].slice(-1000),
-    };
-  }
-
   function dataWithProject(data: DashboardData, project: ProjectRecord) {
     return {
       ...data,
@@ -994,7 +979,6 @@ export default function App() {
       "dashboard-current-user",
       JSON.stringify({ ...user, fullName: user.username === "admin" ? "ادمین" : userFullName(user) }),
     );
-    persistData(appendLoginEvent(dashboardData, user));
     setCurrentUser(user);
     setPendingDraft(null);
     setDateRange(DEFAULT_DATE_RANGE);

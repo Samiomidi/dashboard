@@ -1,14 +1,14 @@
 # Agent README
 
-این فایل راهنمای کار agentها روی این پروژه است. قبل از تغییر کد، ساختار و قراردادهای زیر را رعایت کن.
+This file is the working guide for agents on this project. Read it before changing code and follow these project contracts.
 
 ## Project Snapshot
 
-- اپلیکیشن یک داشبورد فارسی و راست به چپ برای مدیریت پروژه است.
-- Stack اصلی: React 19، TypeScript، Vite 7، Tailwind CSS 4، Chart.js، ExcelJS و Zod.
-- مسیرهای اصلی داخل اپ شامل login، home، dashboard، reporting و admin هستند و routing عمدتا در state و history مرورگر مدیریت می‌شود.
-- داده‌های اصلی داشبورد از `src/data/dashboardData.ts` و در حالت public از `src/data/dashboard.public.json` می‌آیند.
-- ذخیره‌سازی مرورگر در localStorage/sessionStorage انجام می‌شود و API فرضی داده‌ها روی `/api/dashboard-data` قرار دارد.
+- The app is a Persian, right-to-left project management dashboard.
+- Main stack: React 19, TypeScript, Vite 7, Tailwind CSS 4, Chart.js, ExcelJS, and Zod.
+- Main app areas are login, home, dashboard, reporting, and admin. Routing is mostly managed through browser history and app state.
+- Core dashboard data comes from `src/data/dashboardData.ts`; public mode data comes from `src/data/dashboard.public.json`.
+- Browser persistence uses localStorage/sessionStorage. The assumed dashboard data API endpoint is `/api/dashboard-data`.
 
 ## Common Commands
 
@@ -18,76 +18,80 @@ npm run build
 npm run preview
 ```
 
-- برای بررسی نهایی تغییرات، حداقل `npm run build` را اجرا کن.
+- For final verification, run at least `npm run build`.
 - For phone access on the same Wi-Fi, always run Vite with `npm run dev -- --host 0.0.0.0` so the app is reachable from LAN devices.
-- اگر dev server لازم شد، Vite را با `npm run dev -- --host 127.0.0.1` بالا بیاور.
-- تست خودکار مجزا در `package.json` تعریف نشده است.
+- If a local dev server is needed, run Vite with `npm run dev -- --host 127.0.0.1`.
+- No separate automated test script is defined in `package.json`.
 
 ## Important Files
 
-- `src/App.tsx`: مرکز orchestration اپ، احراز ورود، routing، theme، انتخاب پروژه، draftها و bug reportها.
-- `src/types/dashboard.ts`: قراردادهای داده‌ای پروژه، فیلترها، نمودارها، دسترسی‌ها و bug reportها.
-- `src/hooks/useDashboardData.ts`: بارگذاری، persist و draft داده‌های داشبورد.
-- `src/hooks/useDashboardFilters.ts`: فیلترهای dashboard و انتخاب پروژه.
-- `src/services/dashboardDataService.ts`: normalization، derive logic پروژه و گزینه‌های فیلتر.
-- `src/services/dashboardStorage.ts`: localStorage و fetch به `/api/dashboard-data`.
-- `src/services/dashboardExcelService.ts` و `src/services/excel/*`: import/export اکسل برای admin و reporting.
-- `src/screens/*`: صفحه‌های اصلی.
-- `src/components/*`: UI عمومی، layout، dashboard cards، charts، forms و bug report modal.
-- `src/index.css`: Tailwind setup، فونت Vazirmatn، RTL، حالت تاریک، responsive fixes و استایل‌های global.
+- `src/App.tsx`: Main orchestration for authentication, routing, theme, project selection, drafts, and bug reports.
+- `src/types/dashboard.ts`: Data contracts for projects, filters, charts, access control, and bug reports.
+- `src/hooks/useDashboardData.ts`: Dashboard data loading, persistence, and draft handling.
+- `src/hooks/useDashboardFilters.ts`: Dashboard filters and selected project logic.
+- `src/services/dashboardDataService.ts`: Data normalization, project derive logic, and filter option helpers.
+- `src/services/dashboardStorage.ts`: Browser storage and `/api/dashboard-data` fetch/write helpers.
+- `src/services/dashboardExcelService.ts` and `src/services/excel/*`: Excel import/export for admin and reporting.
+- `src/screens/*`: Main screens.
+- `src/components/*`: Shared UI, layout, dashboard cards, charts, forms, and bug report modal.
+- `src/index.css`: Tailwind setup, Vazirmatn font, RTL behavior, dark mode, responsive fixes, and global styles.
 
 ## Coding Guidelines
 
-- از الگوهای موجود پروژه پیروی کن؛ abstraction جدید فقط وقتی اضافه شود که واقعا پیچیدگی یا تکرار را کم کند.
-- داده‌های dashboard را از مسیرهای سرویس موجود عبور بده تا normalization و derive logic حفظ شود.
-- برای تغییرات داده‌ای، `DashboardData` و `ProjectRecord` در `src/types/dashboard.ts` را مبنا قرار بده.
-- تغییرات UI باید RTL، فارسی، mobile و dark mode را در نظر بگیرد.
-- Tailwind classها در JSX سبک غالب پروژه هستند؛ CSS global را فقط برای رفتارهای سراسری یا overrideهای ضروری تغییر بده.
-- از تغییرات بی‌ربط و refactorهای وسیع پرهیز کن.
-- کامنت فقط برای منطق غیر واضح اضافه شود.
+- Follow existing project patterns. Add new abstractions only when they clearly reduce complexity or duplication.
+- Route dashboard data through the existing services so normalization and derive logic are preserved.
+- For data changes, use `DashboardData` and `ProjectRecord` in `src/types/dashboard.ts` as the source contracts.
+- UI changes must account for RTL layout, Persian app text, mobile behavior, and dark mode.
+- Tailwind classes in JSX are the dominant project style. Change global CSS only for global behavior or necessary overrides.
+- Avoid unrelated changes and broad refactors.
+- Add comments only for non-obvious logic.
 
-## Persian and Encoding Rules
+## Language, RTL, and Encoding Rules
 
-- اپ فارسی و `dir="rtl"` است. متن‌ها، فاصله‌ها، alignment و ترتیب آیکون/متن باید برای RTL درست باشند.
-- همه فایل‌های متنی پروژه باید UTF-8 بمانند. متن فارسی نباید به mojibake مثل `Ø§`, `Ù`, `â€`, `���` یا کاراکترهای ناخوانا تبدیل شود.
-- برای ویرایش فایل‌ها، اولویت با `apply_patch` است. از PowerShell کلاسیک با `Get-Content | Set-Content` یا `.Replace(...) | Set-Content` برای فایل‌های فارسی استفاده نکن، مگر اینکه encoding را صریح و درست تنظیم کرده باشی.
-- اگر ناچار شدی از PowerShell برای نوشتن فایل استفاده کنی، فقط با UTF-8 صریح بنویس:
+- The app is Persian and uses `dir="rtl"`. Text, spacing, alignment, and icon/text order must remain correct for RTL.
+- Keep all text files UTF-8.
+- Persian app text must never be converted to mojibake such as `Ø§`, `Ù`, `â€`, or unreadable replacement characters.
+- Prefer `apply_patch` for edits.
+- Do not use classic PowerShell `Get-Content | Set-Content` or `.Replace(...) | Set-Content` on files containing Persian text unless encoding is explicitly and correctly handled.
+- If PowerShell must write a text file, write UTF-8 explicitly:
 
 ```powershell
 [System.IO.File]::WriteAllText($path, $content, [System.Text.UTF8Encoding]::new($false))
 ```
 
-- از `Set-Content` بدون `-Encoding utf8` استفاده نکن. در Windows PowerShell ممکن است فایل را با ANSI یا UTF-16 بنویسد و متن فارسی را خراب کند.
-- بعد از هر تغییر روی فایل‌های دارای متن فارسی، با `rg -n "Ø|Ù|â€|���" src AGENTS.md` چک کن که mojibake وارد پروژه نشده باشد.
-- اگر در یک فایل متن فارسی خراب دیدی، قبل از ادامه تغییرات گسترده، همان فایل را تمیز و UTF-8 کن؛ متن خراب را روی همان فایل تکثیر نکن.
-- اگر ابزار یا ترمینال متن فارسی را درست نمایش نمی‌دهد، نتیجه را مبنا نگیر؛ فایل را با روش UTF-8-safe بخوان یا با build/مرورگر صحت UI را بررسی کن.
+- Do not use `Set-Content` without `-Encoding utf8`.
+- After changing files that contain Persian text, run `rg -n "Ø|Ù|â€|���" src AGENTS.md` and confirm no mojibake was introduced.
+- If a terminal displays Persian incorrectly, do not trust the terminal rendering as the source of truth. Verify through UTF-8-safe reads, build output, or the browser UI.
 
 ## Data and Persistence Notes
 
-- `loadDashboardData` ابتدا localStorage را می‌خواند و در نبود داده، `initialDashboardData` را برمی‌گرداند.
-- `useDashboardData` بعد از mount تلاش می‌کند `/api/dashboard-data` را fetch کند و داده remote را normalize کند.
-- `writeDashboardData` هم localStorage را به‌روزرسانی می‌کند و هم `POST /api/dashboard-data` می‌زند.
-- تغییر پروژه در reporting می‌تواند به عنوان draft موقت ذخیره شود؛ حذف یا تغییر کلیدهای localStorage ممکن است workflow پیش‌نمایش را بشکند.
-- bug reportها با screenshot context، filter state و attachment در داده dashboard ذخیره می‌شوند.
+- `loadDashboardData` reads localStorage first in development and falls back to `initialDashboardData`.
+- In production, avoid trusting stale browser-stored dashboard data as the initial source of truth.
+- `useDashboardData` attempts to fetch `/api/dashboard-data` after mount and normalizes remote data.
+- `writeDashboardData` updates browser storage and posts to `/api/dashboard-data`.
+- Reporting project changes may be stored as temporary drafts. Do not remove or rename localStorage keys casually; that can break preview workflows.
+- Bug reports are stored in dashboard data with screenshot context, filter state, and attachments.
 
 ## UI and UX Notes
 
-- Design system بیشتر operational/dashboard است: متراکم، قابل اسکن و کاربردی.
-- کارت‌ها، جدول‌ها، فیلترها، modalها و chartها باید روی موبایل overflow یا overlap نداشته باشند.
-- هر جا کاربر داده‌ای وارد یا تغییر داده که هنوز ذخیره نشده است، قبل از تغییر منو، تغییر تب، تغییر زیرتب یا خروج از صفحه باید با همان `ConfirmModal` موجود و همان استایل اپ هشدار ذخیره‌نشدن نمایش داده شود؛ کاربر باید فرصت ذخیره‌کردن داشته باشد و تغییر مسیر بدون هشدار مجاز نیست.
-- تغییرات باید برای light/dark mode بررسی شوند.
-- فونت اصلی `Vazirmatn` است و از Google Fonts در `src/index.css` import می‌شود.
-- برای آیکون‌ها از الگوی موجود در `src/components/icons` استفاده کن.
+- The design system is operational/dashboard-oriented: dense, scannable, and practical.
+- Cards, tables, filters, modals, and charts must not overflow or overlap on mobile.
+- Whenever the user has unsaved edits, navigation between menus, tabs, subtabs, or away from the page must show the existing `ConfirmModal` in the app's style. The user must have a chance to save.
+- Check light and dark mode for UI changes.
+- The primary font is `Vazirmatn`, imported in `src/index.css`.
+- Use the existing icon pattern in `src/components/icons`.
 
 ## Excel and Import/Export Notes
 
-- منطق ExcelJS در `src/services/excel` تقسیم شده است. تغییر import/export را همان‌جا اعمال کن.
-- `exceljsDefinedNamesPatch.ts` و helperهای references/text/rows را قبل از دستکاری workbook بررسی کن.
-- خروجی‌های اکسل باید با فرم‌های reporting و ساختار admin هم‌خوان بمانند.
+- ExcelJS logic is split under `src/services/excel`.
+- Apply import/export changes in the Excel service layer.
+- Review `exceljsDefinedNamesPatch.ts` and the references/text/rows helpers before changing workbook handling.
+- Excel output must remain compatible with reporting forms and admin structure.
 
 ## Before Finishing
 
-- `npm run build` را اجرا کن و نتیجه را گزارش بده.
-- اگر UI تغییر کرده، اپ را در مرورگر یا حداقل با dev server بررسی کن.
-- اگر build یا verification به دلیل محدودیت محیط اجرا نشد، علت دقیق را در پاسخ نهایی بگو.
-- وضعیت git را چک کن و تغییرات unrelated کاربر را revert نکن.
+- Run `npm run build` and report the result.
+- If UI changed, verify the app in a browser or at least with a dev server.
+- If build or verification could not run due to environment limitations, state the exact reason in the final response.
+- Check git status and do not revert unrelated user changes.
+- End every work-related final response with a suggested commit message.

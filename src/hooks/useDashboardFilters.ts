@@ -1,12 +1,4 @@
 import { useEffect, useMemo } from "react";
-import type { ColumnDef, ColumnFiltersState, FilterFn } from "@tanstack/react-table";
-import {
-  getCoreRowModel,
-  getFacetedRowModel,
-  getFacetedUniqueValues,
-  getFilteredRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
 import {
   buildDashboardDropdowns,
   type DateRangeState,
@@ -26,12 +18,6 @@ type UseDashboardFiltersOptions = {
   selectedProjectId?: string;
   setFilterSelections: (nextSelections: FilterSelections) => void;
   setSelectedProjectId: (projectId: string) => void;
-};
-
-const arrayIncludesSome: FilterFn<ProjectRecord> = (row, columnId, filterValue) => {
-  const values = Array.isArray(filterValue) ? filterValue : [];
-  if (!values.length) return true;
-  return values.includes(row.getValue(columnId));
 };
 
 export function useDashboardFilters({
@@ -61,50 +47,27 @@ export function useDashboardFilters({
     [dashboardData.projects, dateRange],
   );
 
-  const columnDefinitions = useMemo<ColumnDef<ProjectRecord>[]>(
-    () => [
-      { accessorFn: (row) => row.name, filterFn: arrayIncludesSome, id: "projects" },
-      { accessorFn: (row) => row.status, filterFn: arrayIncludesSome, id: "status" },
-      { accessorFn: (row) => row.clientType, filterFn: arrayIncludesSome, id: "clientType" },
-      { accessorFn: (row) => row.client, filterFn: arrayIncludesSome, id: "client" },
-      { accessorFn: (row) => row.manager, filterFn: arrayIncludesSome, id: "manager" },
-      { accessorFn: (row) => row.costCenterCode, filterFn: arrayIncludesSome, id: "costCenter" },
-    ],
-    [],
-  );
-
-  const columnFilters = useMemo<ColumnFiltersState>(
-    () =>
-      (Object.entries(sanitizedSelections) as [FilterId, string[]][])
-        .map(([id, value]) => ({ id, value })),
-    [sanitizedSelections],
-  );
-
-  const facetingTable = useReactTable({
-    columns: columnDefinitions,
-    data: dateFilteredProjects,
-    filterFns: { arrayIncludesSome },
-    getCoreRowModel: getCoreRowModel(),
-    getFacetedRowModel: getFacetedRowModel(),
-    getFacetedUniqueValues: getFacetedUniqueValues(),
-    getFilteredRowModel: getFilteredRowModel(),
-    state: { columnFilters },
-  });
-
   const filterDropdowns = useMemo(
     () =>
       baseDropdowns.map((group) => {
-        const column = facetingTable.getColumn(group.id);
-        const faceted = column
-          ? [...column.getFacetedUniqueValues().keys()].map(String)
-          : [];
+        const faceted = new Set(
+          dateFilteredProjects
+            .filter((project) =>
+              (Object.entries(sanitizedSelections) as [FilterId, string[]][])
+                .every(([id, values]) =>
+                  id === group.id ||
+                  (values.length > 0 && values.includes(projectValueByFilter(project, id))),
+                ),
+            )
+            .map((project) => projectValueByFilter(project, group.id)),
+        );
 
         return {
           ...group,
-          options: group.options.filter((option) => faceted.includes(option)),
+          options: group.options.filter((option) => faceted.has(option)),
         };
       }),
-    [baseDropdowns, columnFilters, dateFilteredProjects, facetingTable],
+    [baseDropdowns, dateFilteredProjects, sanitizedSelections],
   );
 
   const filteredProjects = useMemo(
