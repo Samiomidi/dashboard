@@ -38,6 +38,7 @@ const LABELS = {
   save: "\u0630\u062e\u06cc\u0631\u0647 \u0627\u0637\u0644\u0627\u0639\u0627\u062a",
   edit: "\u0648\u06cc\u0631\u0627\u06cc\u0634 \u0627\u0637\u0644\u0627\u0639\u0627\u062a",
   currency: "\u0627\u0631\u0632\u06cc",
+  rial: "\u0631\u06cc\u0627\u0644",
   rialCurrency: "\u0631\u06cc\u0627\u0644\u06cc\u060c \u0627\u0631\u0632\u06cc",
   totalProgress: "\u067e\u06cc\u0634\u0631\u0641\u062a \u06a9\u0644",
   lowerStats:
@@ -167,7 +168,7 @@ function SCurveField({
       ) : null}
       <div className="relative">
         <input
-          className={`h-8 w-full min-w-0 rounded-md border bg-white px-2 text-left text-xs font-black text-slate-800 outline-none focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${unit ? "pl-11" : ""} ${error ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"}`}
+          className={`h-8 w-full min-w-0 rounded-md border bg-white px-6 text-center text-xs font-black text-slate-800 outline-none focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${unit ? "pl-11" : ""} ${error ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"}`}
           dir="ltr"
           inputMode="numeric"
           onChange={(event) => {
@@ -180,36 +181,58 @@ function SCurveField({
           }}
           value={value === undefined || value === null ? "" : value}
         />
-        {unit ? (
-          <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-[10px] font-bold text-slate-500 dark:text-slate-400">
-            {unit}
-          </span>
-        ) : null}
+        <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-[10px] font-bold text-slate-500 dark:text-slate-400">
+          {unit || LABELS.percent}
+        </span>
       </div>
     </label>
   );
 }
 
-function SCurveReadOnlyField({
-  label,
-  value,
+function SCurveActualCostField({
+  amount,
+  month,
+  onAmountChange,
+  percent,
 }: {
-  label: string;
-  value: string | number | null | undefined;
+  amount: string | number | null | undefined;
+  month: string;
+  onAmountChange: (value: string) => void;
+  percent: string | number | null | undefined;
 }) {
   return (
     <label className="grid min-w-0 gap-1 text-right">
       <span
         className="h-4 truncate text-[11px] font-bold leading-4 text-slate-500 dark:text-slate-400"
-        title={label}
+        title={month}
       >
-        {label}
+        {month}
       </span>
+      <div className="relative">
+        <input
+          className="h-8 w-full min-w-0 rounded-md border border-slate-200 bg-white px-2 pl-11 text-left text-xs font-black text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100"
+          dir="ltr"
+          inputMode="numeric"
+          onChange={(event) => {
+            const rawValue = String(event.target.value ?? "").replace(
+              /[^\d\u06F0-\u06F9\u0660-\u0669]/g,
+              "",
+            );
+            const parsed = parseNumber(rawValue);
+            onAmountChange(rawValue ? String(parsed) : "");
+          }}
+          value={amount === undefined || amount === null ? "" : amount}
+        />
+        <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-[10px] font-bold text-slate-500 dark:text-slate-400">
+          {LABELS.rial}
+        </span>
+      </div>
       <div
-        className="flex h-8 min-w-0 items-center justify-end rounded-md border border-slate-200 bg-slate-100 px-2 text-left text-xs font-black text-slate-600 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-300"
+        className="flex h-8 min-w-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 text-[11px] font-black text-slate-600 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-300"
         dir="ltr"
       >
-        {value === undefined || value === null || value === "" ? "-" : value}
+        <span>{percent === undefined || percent === null || percent === "" ? "-" : percent}</span>
+        <span className="text-[10px] text-slate-400">{LABELS.percent}</span>
       </div>
     </label>
   );
@@ -524,62 +547,37 @@ function SCurveEditor({
                 </div>
               </div>
               {isActualCost ? (
-                <div className="grid gap-3">
-                  <div>
-                    <div className="mb-2 text-[11px] font-black text-slate-500 dark:text-slate-400">
-                      {LABELS.actualCostAmount}
-                    </div>
-                    <SCurveFieldRow variant="amount">
-                      {labels.map((month, monthIndex) => (
-                        <SCurveField
-                          key={`amount-${month}`}
-                          label={month}
-                          onChange={(value) =>
-                            patchDraft((next) => {
-                              const target =
-                                next.dashboard.sCurveChart.datasets[
-                                  datasetIndex
-                                ];
-                              target.amountData = Array.from(
-                                { length: labels.length },
-                                (_, index) =>
-                                  target.amountData?.[index] ?? null,
-                              );
-                              const amount =
-                                value === "" ? null : parseNumber(value);
-                              target.amountData[monthIndex] = amount;
-                              target.data[monthIndex] =
-                                amount === null || !budget
-                                  ? null
-                                  : Math.round((amount / budget) * 10000) / 100;
-                            })
-                          }
-                          unit="ریال"
-                          value={dataset.amountData?.[monthIndex] ?? ""}
-                        />
-                      ))}
-                    </SCurveFieldRow>
-                  </div>
-                  <div>
-                    <div className="mb-2 text-[11px] font-black text-slate-500 dark:text-slate-400">
-                      {LABELS.actualCostPercent}
-                    </div>
-                    <SCurveFieldRow>
-                      {labels.map((month, monthIndex) => (
-                        <SCurveReadOnlyField
-                          key={`percent-${month}`}
-                          label={month}
-                          value={
-                            dataset.data[monthIndex] === null ||
-                            dataset.data[monthIndex] === undefined
-                              ? ""
-                              : `${dataset.data[monthIndex]}${LABELS.percent}`
-                          }
-                        />
-                      ))}
-                    </SCurveFieldRow>
-                  </div>
-                </div>
+                <SCurveFieldRow variant="amount">
+                  {labels.map((month, monthIndex) => (
+                    <SCurveActualCostField
+                      amount={dataset.amountData?.[monthIndex] ?? ""}
+                      key={`actual-cost-${month}`}
+                      month={month}
+                      onAmountChange={(value) =>
+                        patchDraft((next) => {
+                          const target =
+                            next.dashboard.sCurveChart.datasets[datasetIndex];
+                          target.amountData = Array.from(
+                            { length: labels.length },
+                            (_, index) => target.amountData?.[index] ?? null,
+                          );
+                          const amount = value === "" ? null : parseNumber(value);
+                          target.amountData[monthIndex] = amount;
+                          target.data[monthIndex] =
+                            amount === null || !budget
+                              ? null
+                              : Math.round((amount / budget) * 10000) / 100;
+                        })
+                      }
+                      percent={
+                        dataset.data[monthIndex] === null ||
+                        dataset.data[monthIndex] === undefined
+                          ? ""
+                          : dataset.data[monthIndex]
+                      }
+                    />
+                  ))}
+                </SCurveFieldRow>
               ) : (
                 <SCurveFieldRow>
                   {labels.map((month, monthIndex) => (
