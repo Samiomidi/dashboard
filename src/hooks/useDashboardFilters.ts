@@ -56,7 +56,8 @@ export function useDashboardFilters({
               (Object.entries(sanitizedSelections) as [FilterId, string[]][])
                 .every(([id, values]) =>
                   id === group.id ||
-                  (values.length > 0 && values.includes(projectValueByFilter(project, id))),
+                  values.length === 0 ||
+                  values.includes(projectValueByFilter(project, id)),
                 ),
             )
             .map((project) => projectValueByFilter(project, group.id)),
@@ -75,7 +76,7 @@ export function useDashboardFilters({
       dateFilteredProjects.filter((project) =>
         (Object.entries(sanitizedSelections) as [FilterId, string[]][])
           .every(([id, values]) =>
-            values.length > 0 && values.includes(projectValueByFilter(project, id)),
+            values.length === 0 || values.includes(projectValueByFilter(project, id)),
           ),
       ),
     [dateFilteredProjects, sanitizedSelections],

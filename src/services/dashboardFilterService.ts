@@ -177,8 +177,7 @@ export function sanitizeSelections(
       return;
     }
 
-    const valid = current.filter((value) => group.options.includes(value));
-    next[group.id] = valid.length ? valid : [...group.options];
+    next[group.id] = current.filter((value) => group.options.includes(value));
   });
 
   return next;

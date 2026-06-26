@@ -32,13 +32,17 @@ function inferCurrencyTypeFromBudgetRow(project: ProjectRecord) {
 }
 
 export function projectBudget(project: ProjectRecord) {
-  const equivalentBudget = parseNumber(project.dashboard.budgetEquivalent?.[1]);
-  if (equivalentBudget) return equivalentBudget;
-
   const rialBudget = parseNumber(project.dashboard.budgetRows?.[0]?.[1]);
+  if (isRialOnlyProject(project)) return rialBudget;
+
   const currencyBudget = parseNumber(project.dashboard.budgetRows?.[1]?.[1]);
   const exchangeRate = parseNumber(project.dashboard.budgetRows?.[2]?.[1]);
   return rialBudget + currencyBudget * exchangeRate;
+}
+
+export function isRialOnlyProject(project: ProjectRecord) {
+  const type = normalizeText(project.contractFinancialType);
+  return type === "ریالی" || (type.includes("ریالی") && !type.includes("ارزی"));
 }
 
 function rialText(value: number) {
@@ -164,6 +168,18 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   const paidStatements = parseNumber(next.dashboard.costRows?.[2]?.[1]);
   const received = receivedAmount(next);
   const contractTotal = parseNumber(next.dashboard.contractRows?.[0]?.[1]);
+  const budget = projectBudget(next);
+
+  if (isRialOnlyProject(next)) {
+    if (next.dashboard.budgetRows?.[1]) next.dashboard.budgetRows[1][1] = "0";
+    if (next.dashboard.budgetRows?.[2]) next.dashboard.budgetRows[2][1] = "0";
+  }
+  if (next.dashboard.budgetEquivalent?.[1] !== undefined) {
+    next.dashboard.budgetEquivalent[1] = rialText(budget);
+  }
+  if (next.dashboard.budgetRemaining?.[1] !== undefined) {
+    next.dashboard.budgetRemaining[1] = rialText(budget - actualCost);
+  }
 
   if (next.dashboard.costRows?.[3]) {
     next.dashboard.costRows[3][1] = rialText(approvedStatements - paidStatements);
@@ -203,7 +219,6 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   ];
   next.dashboard.budgetUsageChart = financialRealizationChart(financialRealization);
 
-  const budget = projectBudget(next);
   const costToBudgetPercent = ratioPercent(budget ? actualCost / budget : 0);
   next.dashboard.costToBudgetChart = {
     ...next.dashboard.costToBudgetChart,
