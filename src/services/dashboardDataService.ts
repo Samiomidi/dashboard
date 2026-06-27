@@ -1,6 +1,7 @@
 import { initialDashboardData } from "../data/dashboardData";
 import type { ChartDataset, DashboardData, ProjectRecord } from "../types/dashboard";
 import { clone, parseNumber, uniqueValues } from "../utils/common";
+import { createEmptyChangeTrackingState } from "./changeTracking/changeStore";
 import {
   ensureFinancialPlanDataset,
   financialKpi,
@@ -276,6 +277,7 @@ export function getClientTypeMap(data: DashboardData): Record<string, string> {
 
 export function normalizeAdminData(data: DashboardData): DashboardData {
   const next = clone(data);
+  next.changeTracking = next.changeTracking ?? createEmptyChangeTrackingState();
   if (!next.projects?.length) {
     next.projects = clone(initialDashboardData.projects);
   }

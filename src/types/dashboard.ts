@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { ChangeTrackingState } from "../services/changeTracking/schema";
 
 export type PairRow = [string, string];
 
@@ -267,6 +268,7 @@ export interface DashboardData {
   accessAudit?: AccessAuditItem[];
   accessControl?: DashboardAccessControl;
   bugReports?: BugReportItem[];
+  changeTracking?: ChangeTrackingState;
   filters: DashboardFilters;
   projects: ProjectRecord[];
   sidebarItems: SidebarItemData[];
