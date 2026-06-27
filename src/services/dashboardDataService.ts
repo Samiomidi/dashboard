@@ -171,14 +171,9 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   const actual = lastNumber(findDataset(chart, "فیزیکی").data);
   const spentProgress = lastNumber(findDataset(chart, "هزینه").data);
   const actualCost = parseNumber(next.dashboard.costRows?.[0]?.[1]);
-  const approvedStatements = parseNumber(next.dashboard.costRows?.[2]?.[1]);
-  const paidStatements = parseNumber(next.dashboard.costRows?.[3]?.[1]);
-  const advancePayment = parseNumber(next.dashboard.costRows?.[4]?.[1]);
-  next.dashboard.contractRows[2][1] = rialText(paidStatements + advancePayment);
   const received = receivedAmount(next);
   const financialRealization = financialRealizationRatio(next);
   const financialKpiRatio = actualCost ? received / actualCost : 0;
-  const contractTotal = parseNumber(next.dashboard.contractRows?.[0]?.[1]);
   const budget = projectBudget(next);
 
   if (isRialOnlyProject(next)) {
@@ -190,13 +185,6 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   }
   if (next.dashboard.budgetRemaining?.[1] !== undefined) {
     next.dashboard.budgetRemaining[1] = rialText(budget - actualCost);
-  }
-
-  if (next.dashboard.costRows?.[5]) {
-    next.dashboard.costRows[5][1] = rialText(approvedStatements - paidStatements);
-  }
-  if (next.dashboard.contractRows?.[3]) {
-    next.dashboard.contractRows[3][1] = rialText(contractTotal - received);
   }
 
   next.dashboard.progress.percent = Math.round(actual);
