@@ -10,6 +10,8 @@ interface ConfirmModalProps {
   isOpen: boolean;
   onCancel: () => void;
   onConfirm?: () => void;
+  onSecondary?: () => void;
+  secondaryLabel?: string;
   title: string;
 }
 
@@ -22,6 +24,8 @@ export function ConfirmModal({
   isOpen,
   onCancel,
   onConfirm,
+  onSecondary,
+  secondaryLabel,
   title,
 }: ConfirmModalProps) {
   useEffect(() => {
@@ -108,6 +112,11 @@ export function ConfirmModal({
                 type="button"
               >
                 {confirmLabel}
+              </button>
+            ) : null}
+            {onSecondary && secondaryLabel ? (
+              <button className="h-11 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-black text-amber-800 transition hover:bg-amber-100 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-200" onClick={onSecondary} type="button">
+                {secondaryLabel}
               </button>
             ) : null}
           </div>

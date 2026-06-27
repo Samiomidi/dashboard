@@ -1182,6 +1182,16 @@ export default function App() {
     navigate("dashboard");
   }
 
+  function handleTemporarySave(nextProject) {
+    if (
+      !currentUserCanOpenAdmin(dashboardData, currentUser) &&
+      !editableProjectIds.has(nextProject.id)
+    ) {
+      throw new Error("شما مجاز به انجام این تغییر نیستید.");
+    }
+    return saveProject(nextProject);
+  }
+
   function handleFinalSubmit(nextProject) {
     if (
       !currentUserCanOpenAdmin(dashboardData, currentUser) &&
@@ -1375,6 +1385,7 @@ export default function App() {
             onSaveProject={handleSaveProject}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onTemporaryPreview={handleTemporaryPreview}
+            onTemporarySave={handleTemporarySave}
             onToggleTheme={handleToggleTheme}
             selectedProjectId={selectedProjectId}
             pendingDraft={pendingDraft}

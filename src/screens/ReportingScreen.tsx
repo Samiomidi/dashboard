@@ -49,6 +49,7 @@ interface ReportingScreenProps {
   onSaveProject: (project: ProjectRecord) => ProjectRecord;
   onSidebarToggle: () => void;
   onTemporaryPreview: (project: ProjectRecord) => void;
+  onTemporarySave: (project: ProjectRecord) => ProjectRecord;
   onToggleTheme: () => void;
   pendingDraft: ProjectRecord | null;
   selectedProjectId?: string;
@@ -62,6 +63,8 @@ interface ConfirmState {
   description: string;
   isDanger?: boolean;
   onConfirm?: () => void;
+  onSecondary?: () => void;
+  secondaryLabel?: string;
   title: string;
 }
 
@@ -84,6 +87,7 @@ export default function ReportingScreen({
   onSaveProject,
   onSidebarToggle,
   onTemporaryPreview,
+  onTemporarySave,
   onToggleTheme,
   pendingDraft,
   selectedProjectId,
@@ -291,7 +295,8 @@ export default function ReportingScreen({
     }
 
     openConfirm({
-      confirmLabel: "تغییر تب",
+      cancelLabel: "انصراف",
+      confirmLabel: "تغییر تب بدون ذخیره",
       dangerTone: "soft",
       description:
         "در صورت تغییر تب، تغییرات ذخیره‌نشده این پروژه حذف می‌شود و تب جدید با آخرین اطلاعات ثبت‌شده نمایش داده می‌شود.",
@@ -300,6 +305,8 @@ export default function ReportingScreen({
         resetDraftToSavedProject();
         updateProjectTab(nextTab);
       },
+      onSecondary: () => saveTemporaryInReporting(nextTab),
+      secondaryLabel: "ذخیره موقت",
       title: "آیا از تغییر تب اطمینان دارید؟",
     });
   }
@@ -365,6 +372,19 @@ export default function ReportingScreen({
     try {
       clearStoredReportingDraft(draftOwnerId, draft.id);
       onTemporaryPreview(calculatedDraft);
+    } catch (error) {
+      openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
+    }
+  }
+
+  function saveTemporaryInReporting(nextTab?: ReportingTab) {
+    if (!ensureValidBeforeSubmit()) return;
+    try {
+      const savedDraft = onTemporarySave(calculatedDraft);
+      clearStoredReportingDraft(draftOwnerId, draft.id);
+      setDraft(clone(savedDraft));
+      setMessage("نسخه موقت ذخیره شد. می‌توانید ویرایش را در تب‌های دیگر ادامه دهید.");
+      if (nextTab) updateProjectTab(nextTab);
     } catch (error) {
       openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
     }
@@ -682,6 +702,16 @@ export default function ReportingScreen({
               }
             : undefined
         }
+        onSecondary={
+          confirmState?.onSecondary
+            ? () => {
+                const action = confirmState.onSecondary;
+                setConfirmState(null);
+                action?.();
+              }
+            : undefined
+        }
+        secondaryLabel={confirmState?.secondaryLabel}
         title={confirmState?.title ?? ""}
       />
     </>
