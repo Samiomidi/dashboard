@@ -98,6 +98,48 @@ function statusTone(status: ApprovalTask["status"]) {
   return "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300";
 }
 
+type ChangeItem = { label: string; previous: string; next: string };
+
+function numericValue(value: string) {
+  const parsed = Number(value.replace(/,/g, "").replace(/[%٪]/g, "").trim());
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function visibleChangeItems(items: ChangeItem[]) {
+  const valueItem = items.find((item) => item.label === "مقدار");
+  const percentItem = items.find((item) => item.label === "درصد");
+  const valuePrevious = valueItem ? numericValue(valueItem.previous) : null;
+  const valueNext = valueItem ? numericValue(valueItem.next) : null;
+  const percentPrevious = percentItem ? numericValue(percentItem.previous) : null;
+  const percentNext = percentItem ? numericValue(percentItem.next) : null;
+  if (
+    valueItem &&
+    percentItem &&
+    valuePrevious !== null &&
+    valueNext !== null &&
+    valuePrevious === percentPrevious &&
+    valueNext === percentNext
+  ) {
+    return items.filter((item) => item !== valueItem);
+  }
+  return items;
+}
+
+function comparisonValue(value: string, isPercent: boolean) {
+  const cleanValue = value.replace(/[%٪]/g, "").trim();
+  return isPercent ? `% ${cleanValue}` : value;
+}
+
+function trend(previous: string, next: string) {
+  const previousValue = numericValue(previous);
+  const nextValue = numericValue(next);
+  if (previousValue === null || nextValue === null || previousValue === nextValue)
+    return { icon: "→", tone: "text-slate-400" };
+  if (nextValue > previousValue)
+    return { icon: "↑", tone: "text-emerald-600 dark:text-emerald-400" };
+  return { icon: "↓", tone: "text-rose-600 dark:text-rose-400" };
+}
+
 export default function InboxScreen({
   currentUser,
   data,
@@ -302,12 +344,26 @@ export default function InboxScreen({
                     <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]" key={group.title}>
                       <h4 className="mb-2 text-xs font-black text-slate-900 dark:text-white">{group.title}</h4>
                       <div className="grid gap-2">
-                        {group.items.map((item, index) => (
-                          <div className="rounded-md border border-slate-200 bg-white p-2 text-xs dark:border-slate-700 dark:bg-[#132136]" key={`${item.label}-${index}`}>
-                            <div className="font-bold text-slate-700 dark:text-slate-200">{item.label}</div>
-                            <div className="mt-1 flex flex-wrap gap-4" dir="ltr"><span className="text-slate-500">previous: {item.previous}</span><span className="font-bold text-amber-700 dark:text-amber-300">new: {item.next}</span></div>
-                          </div>
-                        ))}
+                        {visibleChangeItems(group.items).map((item, index) => {
+                          const itemTrend = trend(item.previous, item.next);
+                          const isPercent = item.label === "درصد";
+                          return (
+                            <div className="rounded-md border border-slate-200 bg-white p-2 text-xs dark:border-slate-700 dark:bg-[#132136]" key={`${item.label}-${index}`}>
+                              <div className="font-bold text-slate-700 dark:text-slate-200">{item.label}</div>
+                              <div className="mt-2 grid gap-3">
+                                <div className="flex items-center gap-2 font-bold text-orange-600 dark:text-orange-300">
+                                  <span>قبلی:</span>
+                                  <span dir="ltr">{comparisonValue(item.previous, isPercent)}</span>
+                                </div>
+                                <div className="flex items-center gap-2 font-bold text-emerald-600 dark:text-emerald-300">
+                                  <span>جدید:</span>
+                                  <span dir="ltr">{comparisonValue(item.next, isPercent)}</span>
+                                  <span className={itemTrend.tone} dir="ltr">{itemTrend.icon}</span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
