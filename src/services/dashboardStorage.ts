@@ -3,7 +3,11 @@ import type { DashboardData, ProjectRecord } from "../types/dashboard";
 
 export const DASHBOARD_DATA_API = "/api/dashboard-data";
 const DASHBOARD_LOCAL_STORAGE_KEY = "dashboard-data-v1";
-const DASHBOARD_TEMPORARY_DRAFT_KEY = "dashboard-temporary-draft-v1";
+const DASHBOARD_TEMPORARY_DRAFT_KEY = "dashboard-temporary-draft-v2";
+
+function temporaryDraftKey(ownerId: string, projectId: string) {
+  return `${DASHBOARD_TEMPORARY_DRAFT_KEY}:${encodeURIComponent(ownerId)}:${encodeURIComponent(projectId)}`;
+}
 
 export function loadDashboardData(): DashboardData {
   if (typeof window === "undefined") return initialDashboardData;
@@ -18,33 +22,40 @@ export function loadDashboardData(): DashboardData {
   }
 }
 
-export function loadTemporaryDashboardDraft(): ProjectRecord | null {
+export function loadTemporaryDashboardDraft(ownerId: string): ProjectRecord | null {
   if (typeof window === "undefined") return null;
 
   try {
-    const stored = window.localStorage.getItem(DASHBOARD_TEMPORARY_DRAFT_KEY);
-    if (!stored) return null;
-    return JSON.parse(stored) as ProjectRecord;
+    const prefix = `${DASHBOARD_TEMPORARY_DRAFT_KEY}:${encodeURIComponent(ownerId)}:`;
+    const key = Object.keys(window.localStorage).find((item) => item.startsWith(prefix));
+    if (!key) return null;
+    const stored = window.localStorage.getItem(key);
+    return stored ? JSON.parse(stored) as ProjectRecord : null;
   } catch {
     return null;
   }
 }
 
-export function writeTemporaryDashboardDraft(project: ProjectRecord) {
+export function writeTemporaryDashboardDraft(ownerId: string, project: ProjectRecord) {
   if (typeof window === "undefined") return;
 
   try {
-    window.localStorage.setItem(DASHBOARD_TEMPORARY_DRAFT_KEY, JSON.stringify(project));
+    window.localStorage.setItem(temporaryDraftKey(ownerId, project.id), JSON.stringify(project));
   } catch {
     // Browser storage may be unavailable in private mode.
   }
 }
 
-export function clearTemporaryDashboardDraft() {
+export function clearTemporaryDashboardDraft(ownerId: string, projectId?: string) {
   if (typeof window === "undefined") return;
 
   try {
-    window.localStorage.removeItem(DASHBOARD_TEMPORARY_DRAFT_KEY);
+    if (projectId) {
+      window.localStorage.removeItem(temporaryDraftKey(ownerId, projectId));
+      return;
+    }
+    const prefix = `${DASHBOARD_TEMPORARY_DRAFT_KEY}:${encodeURIComponent(ownerId)}:`;
+    Object.keys(window.localStorage).filter((key) => key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key));
   } catch {
     // Browser storage may be unavailable in private mode.
   }

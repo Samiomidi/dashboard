@@ -10,6 +10,7 @@ import {
 import type { DashboardData, ProjectRecord } from "../types/dashboard";
 
 type UseDashboardDataOptions = {
+  draftOwnerId: string;
   initialData: DashboardData;
   onRemoteDataLoaded?: (data: DashboardData) => void;
 };
@@ -26,10 +27,12 @@ function replaceProjectWithDraft(data: DashboardData, draft: ProjectRecord | nul
 }
 
 export function useDashboardData({
+  draftOwnerId,
   initialData,
   onRemoteDataLoaded,
 }: UseDashboardDataOptions) {
-  const initialTemporaryDraft = loadTemporaryDashboardDraft();
+  const initialTemporaryDraft = loadTemporaryDashboardDraft(draftOwnerId);
+  const [finalData, setFinalData] = useState(() => normalizeAdminData(initialData));
   const [dashboardData, setDashboardData] = useState(() =>
     replaceProjectWithDraft(initialData, initialTemporaryDraft),
   );
@@ -40,33 +43,44 @@ export function useDashboardData({
 
   function setPendingDraft(nextDraft: ProjectRecord | null) {
     if (nextDraft) {
-      writeTemporaryDashboardDraft(nextDraft);
+      writeTemporaryDashboardDraft(draftOwnerId, nextDraft);
     } else {
-      clearTemporaryDashboardDraft();
+      clearTemporaryDashboardDraft(draftOwnerId);
     }
 
     setPendingDraftState(nextDraft);
   }
 
   useEffect(() => {
+    let active = true;
     fetch(`${DASHBOARD_DATA_API}?t=${Date.now()}`, { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((remoteData) => {
-        if (!remoteData) return;
+        if (!active || !remoteData) return;
         const normalized = normalizeAdminData(remoteData);
-        const temporaryDraft = loadTemporaryDashboardDraft();
+        const temporaryDraft = loadTemporaryDashboardDraft(draftOwnerId);
         const nextData = replaceProjectWithDraft(normalized, temporaryDraft);
+        setFinalData(normalized);
         setDashboardData(nextData);
         setSelectedProjectId(temporaryDraft?.id ?? normalized.projects[0]?.id);
-        if (temporaryDraft) setPendingDraftState(temporaryDraft);
+        setPendingDraftState(temporaryDraft);
         onRemoteDataLoaded?.(normalized);
       })
       .catch(() => {});
-  }, [onRemoteDataLoaded]);
+    return () => { active = false; };
+  }, [draftOwnerId, onRemoteDataLoaded]);
+
+  useEffect(() => {
+    const temporaryDraft = loadTemporaryDashboardDraft(draftOwnerId);
+    setPendingDraftState(temporaryDraft);
+    setDashboardData(replaceProjectWithDraft(finalData, temporaryDraft));
+    setSelectedProjectId(temporaryDraft?.id ?? finalData.projects[0]?.id);
+  }, [draftOwnerId]);
 
   function persistData(nextData: DashboardData) {
     const normalized = normalizeAdminData(nextData);
     setPendingDraft(null);
+    setFinalData(normalized);
     setDashboardData(normalized);
     setSelectedProjectId(normalized.projects[0]?.id);
     writeDashboardData(normalized).catch(() => {});
@@ -77,14 +91,24 @@ export function useDashboardData({
     const calculated = deriveProject(nextProject);
 
     setPendingDraft(calculated);
-    setDashboardData((current) => replaceProjectWithDraft(current, calculated));
+    setDashboardData(replaceProjectWithDraft(finalData, calculated));
 
     setSelectedProjectId(calculated.id);
     return calculated;
   }
 
+  function discardDraft(projectId: string) {
+    clearTemporaryDashboardDraft(draftOwnerId, projectId);
+    const finalizedProject = finalData.projects.find((project) => project.id === projectId);
+    setPendingDraftState(null);
+    setDashboardData(finalData);
+    setSelectedProjectId(projectId);
+    return finalizedProject;
+  }
+
   return {
     dashboardData,
+    discardDraft,
     pendingDraft,
     persistData,
     saveProject,

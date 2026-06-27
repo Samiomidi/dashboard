@@ -684,6 +684,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<AccessUser | null>(
     readCurrentUser,
   );
+  const draftOwnerId = currentUser?.id || currentUser?.username || "anonymous";
   const [isDark, setIsDark] = useState(
     () =>
       (loadStoredTheme() ?? INITIAL_DASHBOARD_DATA.preferences?.theme) ===
@@ -733,6 +734,7 @@ export default function App() {
   }, []);
   const {
     dashboardData,
+    discardDraft,
     pendingDraft,
     persistData,
     saveProject,
@@ -740,6 +742,7 @@ export default function App() {
     setPendingDraft,
     setSelectedProjectId,
   } = useDashboardData({
+    draftOwnerId,
     initialData: INITIAL_DASHBOARD_DATA,
     onRemoteDataLoaded: handleRemoteDataLoaded,
   });
@@ -857,14 +860,14 @@ export default function App() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    const storedDraft = readStoredReportingDraft();
+    const storedDraft = readStoredReportingDraft(draftOwnerId);
     if (!storedDraft || mode === "reporting") return;
     if (
       !scopedDashboardData.projects.some(
         (project) => project.id === storedDraft.project.id,
       )
     ) {
-      clearStoredReportingDraft();
+      clearStoredReportingDraft(draftOwnerId, storedDraft.project.id);
       return;
     }
     window.history.replaceState(
@@ -873,7 +876,7 @@ export default function App() {
       getReportingPathForTab(storedDraft.projectTab),
     );
     window.dispatchEvent(new PopStateEvent("popstate"));
-  }, [isAuthenticated, mode, scopedDashboardData.projects]);
+  }, [draftOwnerId, isAuthenticated, mode, scopedDashboardData.projects]);
 
   useEffect(() => {
     sessionStorage.setItem(
@@ -899,10 +902,8 @@ export default function App() {
     function logout() {
       sessionStorage.removeItem("dashboard-authenticated");
       sessionStorage.removeItem("dashboard-current-user");
-      clearStoredReportingDraft();
       window.history.replaceState({}, "", "/");
       setCurrentUser(null);
-      setPendingDraft(null);
       setFilterSelections(
         createInitialFilterSelections(INITIAL_DASHBOARD_DATA),
       );
@@ -1238,13 +1239,14 @@ export default function App() {
       : dashboardData.projects.filter((project) =>
           userProjectIds.has(project.id),
         );
-    const storedDraft = readStoredReportingDraft();
+    const loginDraftOwnerId = user.id || user.username;
+    const storedDraft = readStoredReportingDraft(loginDraftOwnerId);
     const usableDraft =
       storedDraft &&
       allowedProjects.some((project) => project.id === storedDraft.project.id)
         ? storedDraft
         : null;
-    if (!usableDraft) clearStoredReportingDraft();
+    if (!usableDraft) clearStoredReportingDraft(loginDraftOwnerId);
     const nextPath = usableDraft
       ? getReportingPathForTab(usableDraft.projectTab)
       : "/home";
@@ -1257,7 +1259,6 @@ export default function App() {
       }),
     );
     setCurrentUser(user);
-    setPendingDraft(null);
     setDateRange(DEFAULT_DATE_RANGE);
     setSelectedProjectId(
       allowedProjects[0]?.id ?? dashboardData.projects[0]?.id ?? "",
@@ -1339,7 +1340,7 @@ export default function App() {
             isDark={isDark}
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
-            onConfirmDraft={() => setPendingDraft(null)}
+            onConfirmDraft={() => pendingDraft && handleFinalSubmit(pendingDraft)}
             onDateRangeChange={setDateRange}
             onOpenBugReport={setPendingBugReport}
             onReturnToReporting={() => navigate("reporting")}
@@ -1357,6 +1358,7 @@ export default function App() {
           <ReportingScreen
             clone={clone}
             data={scopedReportingData}
+            draftOwnerId={draftOwnerId}
             delegationContext={delegationContext}
             deriveProject={deriveProject}
             downloadTabExcel={downloadTabExcel}
@@ -1366,12 +1368,14 @@ export default function App() {
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
             onFinalSubmit={handleFinalSubmit}
+            onDiscardDraft={discardDraft}
             onOpenBugReport={setPendingBugReport}
             onSaveProject={handleSaveProject}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onTemporaryPreview={handleTemporaryPreview}
             onToggleTheme={handleToggleTheme}
             selectedProjectId={selectedProjectId}
+            pendingDraft={pendingDraft}
             tabNames={tabNames}
           />
         )}

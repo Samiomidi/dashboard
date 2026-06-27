@@ -10,7 +10,11 @@ export interface StoredReportingDraft {
   savedAt: string;
 }
 
-export const REPORTING_UNSAVED_DRAFT_KEY = "dashboard-reporting-unsaved-draft-v1";
+export const REPORTING_UNSAVED_DRAFT_KEY = "dashboard-reporting-unsaved-draft-v2";
+
+function reportingDraftKey(ownerId: string, projectId: string) {
+  return `${REPORTING_UNSAVED_DRAFT_KEY}:${encodeURIComponent(ownerId)}:${encodeURIComponent(projectId)}`;
+}
 
 const reportingTabPaths: Record<ReportingTab, string> = {
   budgeting: "/reporting/budgeting",
@@ -30,11 +34,13 @@ export function getReportingTabFromPath(pathname = window.location.pathname): Re
   return "general";
 }
 
-export function readStoredReportingDraft(): StoredReportingDraft | null {
+export function readStoredReportingDraft(ownerId: string): StoredReportingDraft | null {
   if (typeof window === "undefined") return null;
 
   try {
-    const stored = window.localStorage.getItem(REPORTING_UNSAVED_DRAFT_KEY);
+    const prefix = `${REPORTING_UNSAVED_DRAFT_KEY}:${encodeURIComponent(ownerId)}:`;
+    const key = Object.keys(window.localStorage).find((item) => item.startsWith(prefix));
+    const stored = key ? window.localStorage.getItem(key) : null;
     if (!stored) return null;
     const parsed = JSON.parse(stored) as StoredReportingDraft;
     if (!parsed?.project?.id || !parsed.projectTab) return null;
@@ -44,12 +50,12 @@ export function readStoredReportingDraft(): StoredReportingDraft | null {
   }
 }
 
-export function writeStoredReportingDraft(draft: Omit<StoredReportingDraft, "savedAt">) {
+export function writeStoredReportingDraft(ownerId: string, draft: Omit<StoredReportingDraft, "savedAt">) {
   if (typeof window === "undefined") return;
 
   try {
     window.localStorage.setItem(
-      REPORTING_UNSAVED_DRAFT_KEY,
+      reportingDraftKey(ownerId, draft.project.id),
       JSON.stringify({ ...draft, savedAt: new Date().toISOString() }),
     );
   } catch {
@@ -57,11 +63,16 @@ export function writeStoredReportingDraft(draft: Omit<StoredReportingDraft, "sav
   }
 }
 
-export function clearStoredReportingDraft() {
+export function clearStoredReportingDraft(ownerId: string, projectId?: string) {
   if (typeof window === "undefined") return;
 
   try {
-    window.localStorage.removeItem(REPORTING_UNSAVED_DRAFT_KEY);
+    if (projectId) {
+      window.localStorage.removeItem(reportingDraftKey(ownerId, projectId));
+      return;
+    }
+    const prefix = `${REPORTING_UNSAVED_DRAFT_KEY}:${encodeURIComponent(ownerId)}:`;
+    Object.keys(window.localStorage).filter((key) => key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key));
   } catch {
     // Browser storage may be unavailable in private mode.
   }

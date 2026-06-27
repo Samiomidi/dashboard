@@ -26,6 +26,7 @@ import type { DashboardData, DelegationContext, ProjectRecord } from "../types/d
 interface ReportingScreenProps {
   clone: <T>(value: T) => T;
   data: DashboardData;
+  draftOwnerId: string;
   delegationContext?: DelegationContext;
   deriveProject: (project: ProjectRecord) => ProjectRecord;
   downloadTabExcel: (
@@ -41,12 +42,14 @@ interface ReportingScreenProps {
   isDark: boolean;
   isSidebarCollapsed: boolean;
   onBackHome: () => void;
+  onDiscardDraft: (projectId: string) => ProjectRecord | undefined;
   onFinalSubmit: (project: ProjectRecord) => void;
   onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onSaveProject: (project: ProjectRecord) => ProjectRecord;
   onSidebarToggle: () => void;
   onTemporaryPreview: (project: ProjectRecord) => void;
   onToggleTheme: () => void;
+  pendingDraft: ProjectRecord | null;
   selectedProjectId?: string;
   tabNames: Record<ReportingTab, string>;
 }
@@ -64,6 +67,7 @@ interface ConfirmState {
 export default function ReportingScreen({
   clone,
   data,
+  draftOwnerId,
   delegationContext,
   deriveProject,
   downloadTabExcel,
@@ -72,20 +76,22 @@ export default function ReportingScreen({
   isDark,
   isSidebarCollapsed,
   onBackHome,
+  onDiscardDraft,
   onFinalSubmit,
   onOpenBugReport,
   onSaveProject,
   onSidebarToggle,
   onTemporaryPreview,
   onToggleTheme,
+  pendingDraft,
   selectedProjectId,
   tabNames,
 }: ReportingScreenProps) {
   const restoredDraft = useMemo(() => {
-    const stored = readStoredReportingDraft();
+    const stored = readStoredReportingDraft(draftOwnerId);
     if (!stored) return null;
     return data.projects.some((project) => project.id === stored.project.id) ? stored : null;
-  }, [data.projects]);
+  }, [data.projects, draftOwnerId]);
   const initialProject =
     restoredDraft?.project ??
     data.projects.find((project) => project.id === selectedProjectId) ??
@@ -186,7 +192,7 @@ export default function ReportingScreen({
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {
       if (!hasUnsavedChanges) return;
-      writeStoredReportingDraft({ activeMenu, isGeneralEditing, project: calculatedDraft, projectTab });
+      writeStoredReportingDraft(draftOwnerId, { activeMenu, isGeneralEditing, project: calculatedDraft, projectTab });
       event.preventDefault();
       event.returnValue = "";
     }
@@ -197,11 +203,11 @@ export default function ReportingScreen({
 
   useEffect(() => {
     if (!hasUnsavedChanges) {
-      clearStoredReportingDraft();
+      clearStoredReportingDraft(draftOwnerId, draft.id);
       return;
     }
 
-    writeStoredReportingDraft({ activeMenu, isGeneralEditing, project: calculatedDraft, projectTab });
+    writeStoredReportingDraft(draftOwnerId, { activeMenu, isGeneralEditing, project: calculatedDraft, projectTab });
   }, [activeMenu, calculatedDraft, hasUnsavedChanges, isGeneralEditing, projectTab]);
 
   function updateProjectTab(nextTab: ReportingTab) {
@@ -220,11 +226,12 @@ export default function ReportingScreen({
     });
   }
 
-  function resetDraftToSavedProject() {
-    const savedProject =
-      data.projects.find((project) => project.id === draft.id) ??
-      data.projects[0];
-    clearStoredReportingDraft();
+  function resetDraftToSavedProject(discardTemporary = false) {
+    const savedProject = discardTemporary && pendingDraft?.id === draft.id
+      ? onDiscardDraft(draft.id)
+      : data.projects.find((project) => project.id === draft.id) ?? data.projects[0];
+    if (!savedProject) return;
+    clearStoredReportingDraft(draftOwnerId, draft.id);
     setDraft(clone(savedProject));
     setIsGeneralEditing(false);
     setMessage("");
@@ -249,7 +256,7 @@ export default function ReportingScreen({
       data.projects.find((project) => project.id === projectId) ??
         data.projects[0],
     );
-    clearStoredReportingDraft();
+    clearStoredReportingDraft(draftOwnerId, draft.id);
     setDraft(nextProject);
     setMessage("");
     setIsGeneralEditing(false);
@@ -307,7 +314,7 @@ export default function ReportingScreen({
         "در صورت خروج از این صفحه، تغییرات ذخیره‌نشده حذف می‌شود و صفحه اصلی نمایش داده می‌شود.",
       isDanger: true,
       onConfirm: () => {
-        clearStoredReportingDraft();
+        clearStoredReportingDraft(draftOwnerId, draft.id);
         onBackHome();
       },
       title: "آیا از خروج از صفحه اطمینان دارید؟",
@@ -328,7 +335,7 @@ export default function ReportingScreen({
 
     try {
       const savedProject = onSaveProject(deriveProject(draft));
-      clearStoredReportingDraft();
+      clearStoredReportingDraft(draftOwnerId, draft.id);
       setDraft(clone(savedProject));
       setIsGeneralEditing(false);
       setMessage("اطلاعات کلی پروژه ذخیره شد.");
@@ -354,7 +361,7 @@ export default function ReportingScreen({
 
   function submitTemporaryPreview() {
     try {
-      clearStoredReportingDraft();
+      clearStoredReportingDraft(draftOwnerId, draft.id);
       onTemporaryPreview(calculatedDraft);
     } catch (error) {
       openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
@@ -363,7 +370,7 @@ export default function ReportingScreen({
 
   function submitFinalProject() {
     try {
-      clearStoredReportingDraft();
+      clearStoredReportingDraft(draftOwnerId, draft.id);
       onFinalSubmit(calculatedDraft);
     } catch (error) {
       openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
@@ -417,13 +424,19 @@ export default function ReportingScreen({
                     </ReportableSection>
                     <button
                       className="h-10 shrink-0 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800"
-                      onClick={handleBackHome}
+                      onClick={pendingDraft?.id === draft.id ? () => openConfirm({ confirmLabel: "لغو", description: "با لغو، نسخه موقت حذف می‌شود و آخرین اطلاعات نهایی پروژه بازگردانده خواهد شد.", isDanger: true, onConfirm: () => resetDraftToSavedProject(true), title: "نسخه موقت لغو شود؟" }) : handleBackHome}
                       type="button"
                     >
-                      بازگشت به خانه
+                      {pendingDraft?.id === draft.id ? "لغو" : "بازگشت به خانه"}
                     </button>
                   </div>
                 </div>
+
+                {pendingDraft?.id === draft.id && (
+                  <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
+                    این داشبورد با ثبت موقت نمایش داده شده است. اگر نتیجه درست است تایید نهایی کن.
+                  </div>
+                )}
 
                 <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                   <div className="flex flex-wrap gap-2">
@@ -509,7 +522,7 @@ export default function ReportingScreen({
                           description:
                             "در صورت تأیید لغو، تغییرات ذخیره‌نشده این بخش از بین می‌رود و اطلاعات به آخرین نسخه ثبت‌شده بازگردانده می‌شود.",
                           isDanger: true,
-                          onConfirm: resetDraftToSavedProject,
+                          onConfirm: () => resetDraftToSavedProject(true),
                           title: "لغو و بازگشت به اطلاعات ثبت‌شده؟",
                         })
                       }
@@ -599,7 +612,7 @@ export default function ReportingScreen({
                           description:
                             "در صورت لغو این فرم، تمام تغییرات ذخیره‌نشده تب فعلی حذف می‌شود و اطلاعات به آخرین نسخه ثبت‌شده بازگردانده می‌شود.",
                           isDanger: true,
-                          onConfirm: resetDraftToSavedProject,
+                          onConfirm: () => resetDraftToSavedProject(true),
                           title: "آیا از لغو تغییرات این تب اطمینان دارید؟",
                         })
                       }
