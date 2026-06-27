@@ -26,13 +26,6 @@ interface InboxScreenProps {
   onToggleTheme: () => void;
 }
 
-const tabs: Array<{ id: InboxTab; label: string }> = [
-  { id: "pending", label: "درخواست‌های منتظر تایید من" },
-  { id: "approved", label: "تایید شده توسط من و منتظر تایید مدیر عامل" },
-  { id: "rejected", label: "رد شده توسط من" },
-  { id: "published", label: "منتشر شده" },
-];
-
 function formatDate(value: string) {
   try {
     return new Intl.DateTimeFormat("fa-IR", {
@@ -161,18 +154,114 @@ export default function InboxScreen({
     [data.accessControl?.users],
   );
   const visibleTasks = approvalTasksVisibleToUser(data, currentUser);
+  const rolesById = new Map(
+    (data.accessControl?.roles ?? []).map((role) => [role.id, role]),
+  );
+  const currentPermissions = rolesById.get(currentUser.roleId)?.permissions ?? [];
+  const isFinalApprover =
+    currentUser.roleId === "executiveViewer" ||
+    currentUser.title === "مدیرعامل" ||
+    currentPermissions.includes("approveCeo");
+  const isSeniorApprover =
+    !isFinalApprover && currentPermissions.includes("approveSenior");
+  const approverLevel = (task: ApprovalTask) => {
+    const approver = usersById.get(task.currentApproverUserId);
+    const permissions = approver
+      ? rolesById.get(approver.roleId)?.permissions ?? []
+      : [];
+    if (
+      approver?.roleId === "executiveViewer" ||
+      approver?.title === "مدیرعامل" ||
+      permissions.includes("approveCeo")
+    )
+      return "final";
+    return permissions.includes("approveSenior") ? "senior" : "other";
+  };
+  const approverName = (level: "senior" | "final") => {
+    const task = visibleTasks.find(
+      (item) =>
+        item.status === "pending" &&
+        approverLevel(item) === level &&
+        (item.submitterUserId === currentUser.id ||
+          item.history.some(
+            (historyItem) =>
+              historyItem.action === "approve" &&
+              historyItem.actorUserId === currentUser.id,
+          )),
+    );
+    const approver = task ? usersById.get(task.currentApproverUserId) : undefined;
+    return approver
+      ? `${approver.firstName} ${approver.lastName}`.trim() || approver.username
+      : "";
+  };
+  const seniorName = approverName("senior");
+  const finalName = approverName("final");
+  const tabs: Array<{ id: InboxTab; label: string }> = isFinalApprover
+    ? [
+        { id: "pending", label: "درخواست‌های منتظر تایید من" },
+        { id: "approved", label: "تایید نهایی شده توسط من" },
+        { id: "rejected", label: "رد شده توسط من" },
+        { id: "published", label: "منتشر شده" },
+      ]
+    : isSeniorApprover
+      ? [
+          { id: "pending", label: "درخواست‌های منتظر تایید من" },
+          {
+            id: "approved",
+            label: finalName
+              ? `تایید شده توسط من و منتظر تایید ${finalName}`
+              : "تایید شده توسط من و منتظر تایید مدیر عامل",
+          },
+          { id: "rejected", label: "رد شده توسط من" },
+          { id: "published", label: "منتشر شده" },
+        ]
+      : [
+          {
+            id: "pending",
+            label: seniorName
+              ? `منتظر تایید مدیر ارشد (${seniorName})`
+              : "منتظر تایید مدیر ارشد",
+          },
+          {
+            id: "approved",
+            label: finalName
+              ? `منتظر تایید مدیر عامل (${finalName})`
+              : "منتظر تایید مدیر عامل",
+          },
+          { id: "rejected", label: "رد شده" },
+          { id: "published", label: "منتشر شده" },
+        ];
   const tasks = visibleTasks.filter((task) => {
+    const actedByCurrentUser = (action: "approve" | "reject") =>
+      task.history.some(
+        (item) => item.action === action && item.actorUserId === currentUser.id,
+      );
+    if (!isSeniorApprover && !isFinalApprover) {
+      if (activeTab === "pending")
+        return (
+          task.submitterUserId === currentUser.id &&
+          task.status === "pending" &&
+          approverLevel(task) === "senior"
+        );
+      if (activeTab === "approved")
+        return (
+          task.submitterUserId === currentUser.id &&
+          task.status === "pending" &&
+          approverLevel(task) === "final"
+        );
+      if (activeTab === "rejected")
+        return task.submitterUserId === currentUser.id && task.status === "rejected";
+      return task.submitterUserId === currentUser.id && task.status === "published";
+    }
     if (activeTab === "pending")
       return (
         task.status === "pending" &&
         task.currentApproverUserId === currentUser.id
       );
-    const actedByCurrentUser = (action: "approve" | "reject") =>
-      task.history.some(
-        (item) => item.action === action && item.actorUserId === currentUser.id,
-      );
     if (activeTab === "approved")
-      return task.status !== "published" && actedByCurrentUser("approve");
+      return isFinalApprover
+        ? task.status === "published" && actedByCurrentUser("approve")
+        : task.status !== "published" && actedByCurrentUser("approve");
     if (activeTab === "rejected")
       return task.status === "rejected" && actedByCurrentUser("reject");
     return task.status === "published" && actedByCurrentUser("approve");
