@@ -13,6 +13,11 @@ interface HeaderProps {
   delegationContext?: DelegationContext;
   isDark: boolean;
   onToggleTheme?: () => void;
+  projectSummary?: {
+    name: string;
+    manager: string;
+    status: string;
+  };
 }
 
 function focusReturnedBugReport(attempt = 0) {
@@ -40,6 +45,7 @@ export function Header({
   delegationContext,
   isDark,
   onToggleTheme,
+  projectSummary,
 }: HeaderProps) {
   const [canReturnToBugReport, setCanReturnToBugReport] = useState(
     () => sessionStorage.getItem("bugReportReturnActive") === "1",
@@ -80,11 +86,21 @@ export function Header({
 
   return (
     <header className="dashboard-header sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur transition-colors sm:px-4 md:px-6 dark:border-slate-800 dark:bg-[#0b1626]/90">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <GridIcon className="h-5 w-5 text-slate-700 dark:text-emerald-300" />
         <h1 className="truncate text-base font-extrabold text-slate-800 sm:text-xl dark:text-slate-100">
           {pageTitle}
         </h1>
+        {projectSummary ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-r border-slate-300 pr-3 text-xs font-bold text-slate-500 dark:border-slate-600 dark:text-slate-300">
+            <span className="truncate text-sm font-extrabold text-slate-700 dark:text-slate-100">
+              {projectSummary.name}
+            </span>
+            <span className="truncate">
+              مدیر پروژه: {projectSummary.manager}
+            </span>
+          </div>
+        ) : null}
       </div>
       <div className="flex items-center gap-2 text-slate-700 sm:gap-4 dark:text-slate-200">
         {delegationContext?.sources.length ? (
