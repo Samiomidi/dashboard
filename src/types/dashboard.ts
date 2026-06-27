@@ -171,6 +171,34 @@ export interface DashboardAccessControl {
   users: AccessUser[];
 }
 
+export type ApprovalTaskStatus = "pending" | "approved" | "rejected" | "published";
+export type ApprovalTaskAction = "submit" | "approve" | "reject" | "publish";
+
+export interface ApprovalTaskHistoryItem {
+  action: ApprovalTaskAction;
+  actorUserId: string;
+  actorUserName: string;
+  comment?: string;
+  createdAt: string;
+}
+
+export interface ApprovalTask {
+  approverChainUserIds: string[];
+  baseProject: ProjectRecord;
+  createdAt: string;
+  currentApproverIndex: number;
+  currentApproverUserId: string;
+  history: ApprovalTaskHistoryItem[];
+  id: string;
+  projectId: string;
+  projectName: string;
+  proposedProject: ProjectRecord;
+  status: ApprovalTaskStatus;
+  submitterUserId: string;
+  submitterUserName: string;
+  updatedAt: string;
+}
+
 export interface BugReportAttachment {
   dataUrl: string;
   id: string;
@@ -235,6 +263,7 @@ export interface BugReportItem {
 }
 
 export interface DashboardData {
+  approvalTasks?: ApprovalTask[];
   accessAudit?: AccessAuditItem[];
   accessControl?: DashboardAccessControl;
   bugReports?: BugReportItem[];

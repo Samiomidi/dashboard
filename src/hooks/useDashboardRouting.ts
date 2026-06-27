@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type AppMode = "admin" | "dashboard" | "home" | "reporting";
+export type AppMode = "admin" | "dashboard" | "home" | "inbox" | "reporting";
 
 const routes: Record<string, AppMode> = {
   "/admin": "admin",
   "/": "home",
   "/home": "home",
+  "/inbox": "inbox",
   "/dashboard": "dashboard",
   "/reporting": "reporting",
 };
@@ -14,6 +15,7 @@ const paths: Record<AppMode, string> = {
   admin: "/admin/bug-reports",
   dashboard: "/dashboard",
   home: "/home",
+  inbox: "/inbox",
   reporting: "/reporting",
 };
 

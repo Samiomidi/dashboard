@@ -14,6 +14,7 @@ import { useDashboardFilters } from "./hooks/useDashboardFilters";
 import { type AppMode, useDashboardRouting } from "./hooks/useDashboardRouting";
 import { adminChangeSummary } from "./services/dashboardChangeSummary";
 import { installAdminUnsavedGuard } from "./services/adminUnsavedGuard";
+import { approveApprovalTask, rejectApprovalTask, submitProjectForApproval } from "./services/approvalWorkflowService";
 import {
   deriveProject,
   getClientTypeMap,
@@ -67,6 +68,7 @@ const DashboardScreen = lazy(() => import("./screens/DashboardScreen"));
 const ReportingScreen = lazy(() => import("./screens/ReportingScreen"));
 const AdminScreen = lazy(() => import("./screens/AdminScreen"));
 const LoginScreen = lazy(() => import("./screens/LoginScreen"));
+const InboxScreen = lazy(() => import("./screens/InboxScreen"));
 
 const routeLoaderContent: Record<
   AppMode,
@@ -87,6 +89,7 @@ const routeLoaderContent: Record<
     description:
       "صفحه اصلی سامانه و مسیرهای دسترسی سریع در حال آماده‌سازی است.",
   },
+  inbox: { title: "کارتابل", description: "در حال بارگذاری درخواست‌های تایید" },
   reporting: {
     title: "در حال ورود به بخش گزارش‌دهی",
     description: "فرم‌های ثبت اطلاعات و گزارش‌های پروژه در حال آماده‌سازی است.",
@@ -748,6 +751,13 @@ export default function App() {
     onRemoteDataLoaded: handleRemoteDataLoaded,
   });
   useEffect(() => {
+    const count = currentUser
+      ? (dashboardData.approvalTasks ?? []).filter((task) => task.status === "pending" && task.currentApproverUserId === currentUser.id).length
+      : 0;
+    sessionStorage.setItem("dashboard-inbox-pending-count", String(count));
+    window.dispatchEvent(new CustomEvent("dashboard:inbox-count", { detail: { count } }));
+  }, [currentUser, dashboardData.approvalTasks]);
+  useEffect(() => {
     if (!currentUser) return;
     const freshUser = dashboardData.accessControl?.users.find(
       (user) => user.id === currentUser.id,
@@ -1192,21 +1202,27 @@ export default function App() {
     return saveProject(nextProject);
   }
 
-  function handleFinalSubmit(nextProject) {
+  function handleFinalSubmit(nextProject, comment?: string) {
     if (
       !currentUserCanOpenAdmin(dashboardData, currentUser) &&
       !editableProjectIds.has(nextProject.id)
     ) {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
-    const calculated = saveProject(nextProject);
-    const nextData = dataWithProject(dashboardData, calculated);
-    persistData(
-      appendAccessAudit(dashboardData, nextData, "finalSubmit", calculated),
-    );
-    setPendingDraft(null);
-    focusDashboardOnProject(calculated);
-    navigate("dashboard");
+    if (!currentUser) throw new Error("کاربر جاری برای ارسال درخواست تایید مشخص نیست.");
+    const calculated = deriveProject(nextProject);
+    const submission = submitProjectForApproval(finalData, calculated, currentUser, comment);
+    persistData(submission.data);
+  }
+
+  function handleApproveTask(taskId: string) {
+    if (!currentUser) throw new Error("کاربر جاری مشخص نیست.");
+    persistData(approveApprovalTask(finalData, taskId, currentUser), true);
+  }
+
+  function handleRejectTask(taskId: string, comment: string) {
+    if (!currentUser) throw new Error("کاربر جاری مشخص نیست.");
+    persistData(rejectApprovalTask(finalData, taskId, currentUser, comment), true);
   }
 
   function handleSaveProject(nextProject) {
@@ -1216,13 +1232,7 @@ export default function App() {
     ) {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
-    const calculated = saveProject(nextProject);
-    const nextData = dataWithProject(dashboardData, calculated);
-    persistData(
-      appendAccessAudit(dashboardData, nextData, "saveProject", calculated),
-    );
-    setPendingDraft(null);
-    return calculated;
+    return saveProject(nextProject);
   }
 
   async function handleSubmitBugReport(payload: {
@@ -1341,6 +1351,17 @@ export default function App() {
             onToggleTheme={handleToggleTheme}
           />
         )}
+        {mode === "inbox" && currentUser && (
+          <InboxScreen
+            currentUser={currentUser}
+            data={finalData}
+            isDark={isDark}
+            onApprove={handleApproveTask}
+            onBackHome={() => navigate("home")}
+            onReject={handleRejectTask}
+            onToggleTheme={handleToggleTheme}
+          />
+        )}
         {mode === "dashboard" && (
           <DashboardScreen
             SCurveChartComponent={SCurveChart}
@@ -1351,7 +1372,7 @@ export default function App() {
             isDark={isDark}
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
-            onConfirmDraft={() => pendingDraft && handleFinalSubmit(pendingDraft)}
+            onConfirmDraft={() => navigate("reporting")}
             onDateRangeChange={setDateRange}
             onOpenBugReport={setPendingBugReport}
             onReturnToReporting={() => navigate("reporting")}

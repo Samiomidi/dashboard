@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { BellIcon, GridIcon, LayoutIcon, MoonIcon, SunIcon } from "../icons";
+import { BellIcon, FolderIcon, GridIcon, LayoutIcon, MoonIcon, SunIcon } from "../icons";
 import type { DelegationContext } from "../../types/dashboard";
 
 interface HeaderProps {
@@ -28,9 +28,12 @@ function focusReturnedBugReport(attempt = 0) {
 
 export function Header({ delegationContext, isDark, onToggleTheme }: HeaderProps) {
   const [canReturnToBugReport, setCanReturnToBugReport] = useState(() => sessionStorage.getItem("bugReportReturnActive") === "1");
+  const [inboxCount, setInboxCount] = useState(() => Number(sessionStorage.getItem("dashboard-inbox-pending-count") ?? 0));
   const pathname = window.location.pathname;
   const pageTitle = pathname.startsWith("/admin")
     ? "پنل ادمین"
+    : pathname.startsWith("/inbox")
+      ? "کارتابل"
     : pathname.startsWith("/reporting")
       ? "پنل گزارش‌دهی"
       : "داشبورد مدیریتی";
@@ -41,6 +44,14 @@ export function Header({ delegationContext, isDark, onToggleTheme }: HeaderProps
     }
     window.addEventListener("bugreport:return-state", handleReturnState);
     return () => window.removeEventListener("bugreport:return-state", handleReturnState);
+  }, []);
+
+  useEffect(() => {
+    function handleInboxCount(event: Event) {
+      setInboxCount(Number((event as CustomEvent<{ count?: number }>).detail?.count ?? 0));
+    }
+    window.addEventListener("dashboard:inbox-count", handleInboxCount);
+    return () => window.removeEventListener("dashboard:inbox-count", handleInboxCount);
   }, []);
 
   return (
@@ -84,6 +95,20 @@ export function Header({ delegationContext, isDark, onToggleTheme }: HeaderProps
         <IconButton label="اعلان‌ها">
           <BellIcon className="h-5 w-5" />
         </IconButton>
+        <button
+          className="relative flex h-9 items-center gap-2 rounded-lg px-2 text-xs font-black text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+          onClick={() => {
+            if (window.location.pathname === "/inbox") return;
+            window.history.pushState({}, "", "/inbox");
+            window.dispatchEvent(new PopStateEvent("popstate"));
+          }}
+          title="کارتابل"
+          type="button"
+        >
+          <FolderIcon className="h-5 w-5" />
+          <span className="hidden sm:inline">کارتابل</span>
+          {inboxCount > 0 ? <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{inboxCount.toLocaleString("fa-IR")}</span> : null}
+        </button>
         <IconButton
           label={isDark ? "حالت روشن" : "حالت تاریک"}
           onClick={onToggleTheme}

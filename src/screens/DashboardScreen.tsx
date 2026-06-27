@@ -160,7 +160,7 @@ export default function DashboardScreen({
               <span className="text-sm font-bold text-amber-800 dark:text-amber-200">این داشبورد با ثبت موقت نمایش داده شده است. اگر نتیجه درست است تایید نهایی کن.</span>
               <div className="flex gap-2">
                 <button className="h-9 rounded-lg border border-amber-300 px-3 text-xs font-black text-amber-800 dark:border-amber-400/40 dark:text-amber-200" onClick={onReturnToReporting} type="button">بازگشت برای اصلاح</button>
-                <button className="h-9 rounded-lg bg-amber-500 px-3 text-xs font-black text-white" onClick={onConfirmDraft} type="button">تایید نهایی</button>
+                <button className="h-9 rounded-lg bg-amber-500 px-3 text-xs font-black text-white" onClick={onConfirmDraft} type="button">ارسال برای تایید</button>
               </div>
             </div>
           )}

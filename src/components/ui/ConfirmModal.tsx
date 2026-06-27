@@ -13,6 +13,10 @@ interface ConfirmModalProps {
   onSecondary?: () => void;
   secondaryLabel?: string;
   title: string;
+  textareaLabel?: string;
+  textareaPlaceholder?: string;
+  textareaValue?: string;
+  onTextareaChange?: (value: string) => void;
 }
 
 export function ConfirmModal({
@@ -27,6 +31,10 @@ export function ConfirmModal({
   onSecondary,
   secondaryLabel,
   title,
+  textareaLabel,
+  textareaPlaceholder,
+  textareaValue = "",
+  onTextareaChange,
 }: ConfirmModalProps) {
   useEffect(() => {
     if (!isOpen) return;
@@ -90,6 +98,18 @@ export function ConfirmModal({
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-sm leading-7 text-slate-600 sm:px-5 dark:text-slate-300">
             {description}
           </div>
+        ) : null}
+
+        {textareaLabel ? (
+          <label className="grid gap-2 px-4 pb-4 text-right sm:px-5">
+            <span className="text-xs font-black text-slate-600 dark:text-slate-300">{textareaLabel}</span>
+            <textarea
+              className="min-h-28 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold leading-7 text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100"
+              onChange={(event) => onTextareaChange?.(event.target.value)}
+              placeholder={textareaPlaceholder}
+              value={textareaValue}
+            />
+          </label>
         ) : null}
 
         <div className="shrink-0 border-t border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">

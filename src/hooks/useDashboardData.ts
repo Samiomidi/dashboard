@@ -77,12 +77,12 @@ export function useDashboardData({
     setSelectedProjectId(temporaryDraft?.id ?? finalData.projects[0]?.id);
   }, [draftOwnerId]);
 
-  function persistData(nextData: DashboardData) {
+  function persistData(nextData: DashboardData, preserveDraft = false) {
     const normalized = normalizeAdminData(nextData);
-    setPendingDraft(null);
+    if (!preserveDraft) setPendingDraft(null);
     setFinalData(normalized);
-    setDashboardData(normalized);
-    setSelectedProjectId(normalized.projects[0]?.id);
+    setDashboardData(replaceProjectWithDraft(normalized, preserveDraft ? pendingDraft : null));
+    setSelectedProjectId(preserveDraft && pendingDraft ? pendingDraft.id : normalized.projects[0]?.id);
     writeDashboardData(normalized).catch(() => {});
     return normalized;
   }

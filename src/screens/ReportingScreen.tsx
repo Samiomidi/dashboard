@@ -44,7 +44,7 @@ interface ReportingScreenProps {
   isSidebarCollapsed: boolean;
   onBackHome: () => void;
   onDiscardDraft: (projectId: string) => ProjectRecord | undefined;
-  onFinalSubmit: (project: ProjectRecord) => void;
+  onFinalSubmit: (project: ProjectRecord, comment?: string) => void;
   onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onSaveProject: (project: ProjectRecord) => ProjectRecord;
   onSidebarToggle: () => void;
@@ -65,6 +65,7 @@ interface ConfirmState {
   onConfirm?: () => void;
   onSecondary?: () => void;
   secondaryLabel?: string;
+  showSubmitComment?: boolean;
   title: string;
 }
 
@@ -115,6 +116,7 @@ export default function ReportingScreen({
   );
   const [isGeneralEditing, setIsGeneralEditing] = useState(restoredDraft?.isGeneralEditing ?? false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [submitterComment, setSubmitterComment] = useState("");
   const [calculatorStates, setCalculatorStates] = useState<{ budgeting: CalculatorState | null; financial: CalculatorState | null; projectId: string }>({ budgeting: null, financial: null, projectId: initialProject.id });
   const activeCalculatorStates = calculatorStates.projectId === draft.id ? calculatorStates : { budgeting: null, financial: null, projectId: draft.id };
   const updateCalculatorState = (tab: "budgeting" | "financial", state: CalculatorState) => setCalculatorStates((current) => current.projectId === draft.id ? { ...current, [tab]: state } : { budgeting: null, financial: null, projectId: draft.id, [tab]: state });
@@ -392,8 +394,12 @@ export default function ReportingScreen({
 
   function submitFinalProject() {
     try {
+      onFinalSubmit(calculatedDraft, submitterComment);
       clearStoredReportingDraft(draftOwnerId, draft.id);
-      onFinalSubmit(calculatedDraft);
+      const finalizedProject = finalizedData.projects.find((project) => project.id === draft.id);
+      if (finalizedProject) setDraft(clone(finalizedProject));
+      setSubmitterComment("");
+      setMessage("درخواست تایید با موفقیت ارسال شد.");
     } catch (error) {
       openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
     }
@@ -666,17 +672,18 @@ export default function ReportingScreen({
                       className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white dark:bg-emerald-500 dark:text-emerald-950"
                       onClick={() => {
                         if (!ensureValidBeforeSubmit()) return;
+                        setSubmitterComment("");
                         openConfirm({
-                          confirmLabel: "ثبت نهایی",
-                          description:
-                            "با ثبت نهایی، آخرین اطلاعات پروژه ذخیره می‌شود و همین نسخه مبنای داشبورد مدیریتی قرار می‌گیرد.",
+                          confirmLabel: "ارسال برای تایید",
+                          description: "اطلاعات پیشنهادی برای بررسی به تاییدکننده بعدی ارسال می‌شود.",
                           onConfirm: submitFinalProject,
-                          title: "ثبت نهایی اطلاعات پروژه انجام شود؟",
+                          showSubmitComment: true,
+                          title: "ارسال برای تایید",
                         });
                       }}
                       type="button"
                     >
-                      ثبت نهایی
+                      ارسال برای تایید
                     </button>
                   </div>
                 )}
@@ -712,6 +719,10 @@ export default function ReportingScreen({
             : undefined
         }
         secondaryLabel={confirmState?.secondaryLabel}
+        onTextareaChange={confirmState?.showSubmitComment ? setSubmitterComment : undefined}
+        textareaLabel={confirmState?.showSubmitComment ? "توضیحات تغییرات" : undefined}
+        textareaPlaceholder={confirmState?.showSubmitComment ? "در صورت نیاز توضیحی درباره تغییرات وارد کنید..." : undefined}
+        textareaValue={confirmState?.showSubmitComment ? submitterComment : undefined}
         title={confirmState?.title ?? ""}
       />
     </>
