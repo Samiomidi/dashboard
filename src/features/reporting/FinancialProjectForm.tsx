@@ -59,7 +59,7 @@ function applyContractRemaining(rows: PairRow[]) {
 type CalculatorOperator = "+" | "-" | "*" | "/";
 type CalculatorOption = { key: string; label: string; value: string };
 
-function calculateFinancialValue(left: number, operator: CalculatorOperator, right: number) {
+function applyCalculatorOperator(left: number, operator: CalculatorOperator, right: number) {
   if (operator === "+") return { result: left + right };
   if (operator === "-") return { result: left - right };
   if (operator === "*") return { result: left * right };
@@ -67,29 +67,70 @@ function calculateFinancialValue(left: number, operator: CalculatorOperator, rig
   return { result: left / right };
 }
 
+function calculateFinancialValue(first: number, firstOperator: CalculatorOperator, second: number, secondOperator: CalculatorOperator, third: number) {
+  const firstHasPrecedence = firstOperator === "*" || firstOperator === "/";
+  const secondHasPrecedence = secondOperator === "*" || secondOperator === "/";
+  if (!firstHasPrecedence && secondHasPrecedence) {
+    const right = applyCalculatorOperator(second, secondOperator, third);
+    return right.error ? right : applyCalculatorOperator(first, firstOperator, right.result ?? 0);
+  }
+  const left = applyCalculatorOperator(first, firstOperator, second);
+  return left.error ? left : applyCalculatorOperator(left.result ?? 0, secondOperator, third);
+}
+
+function CalculatorOperatorButtons({ operator, onChange }: { operator: CalculatorOperator; onChange: (operator: CalculatorOperator) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-1 self-center" dir="ltr">
+      {(["+", "-", "*", "/"] as CalculatorOperator[]).map((nextOperator) => (
+        <button
+          aria-pressed={operator === nextOperator}
+          className={`flex h-7 w-7 items-center justify-center rounded-md border text-sm font-black transition-colors ${operator === nextOperator ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-300"}`}
+          key={nextOperator}
+          onClick={() => onChange(nextOperator)}
+          type="button"
+        >
+          {{ "+": "+", "-": "−", "*": "×", "/": "÷" }[nextOperator]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function FinancialCalculator({ options }: { options: CalculatorOption[] }) {
   const [leftKey, setLeftKey] = useState(() => options[1]?.key ?? options[0]?.key ?? "");
-  const [operator, setOperator] = useState<CalculatorOperator>("-");
+  const [firstOperator, setFirstOperator] = useState<CalculatorOperator>("-");
   const [rightKey, setRightKey] = useState(() => options[2]?.key ?? options[0]?.key ?? "");
-  const left = options.find((option) => option.key === leftKey) ?? options[0];
-  const right = options.find((option) => option.key === rightKey) ?? options[0];
-  const output = calculateFinancialValue(parseNumber(left?.value), operator, parseNumber(right?.value));
+  const [secondOperator, setSecondOperator] = useState<CalculatorOperator>("+");
+  const [thirdKey, setThirdKey] = useState("");
+  const left = options.find((option) => option.key === leftKey);
+  const right = options.find((option) => option.key === rightKey);
+  const third = options.find((option) => option.key === thirdKey);
+  const output = !left || !right
+    ? {}
+    : third
+      ? calculateFinancialValue(parseNumber(left.value), firstOperator, parseNumber(right.value), secondOperator, parseNumber(third.value))
+      : applyCalculatorOperator(parseNumber(left.value), firstOperator, parseNumber(right.value));
 
   return (
     <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">ماشین‌حساب مالی</h3>
-      <div className="grid gap-3 md:grid-cols-[1fr_auto_1fr_1fr]">
+      <div className="grid gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr_1fr]">
         <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => setLeftKey(event.target.value)} value={left?.key ?? ""}>
+          <option value="">—</option>
           {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
         </select>
-        <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => setOperator(event.target.value as CalculatorOperator)} value={operator}>
-          {(["+", "-", "*", "/"] as CalculatorOperator[]).map((nextOperator) => <option key={nextOperator} value={nextOperator}>{nextOperator}</option>)}
-        </select>
+        <CalculatorOperatorButtons onChange={setFirstOperator} operator={firstOperator} />
         <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => setRightKey(event.target.value)} value={right?.key ?? ""}>
+          <option value="">—</option>
           {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
         </select>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-black text-slate-900 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100" dir="ltr">
-          {output.error ?? formatRialText(output.result ?? 0)}
+        <CalculatorOperatorButtons onChange={setSecondOperator} operator={secondOperator} />
+        <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => setThirdKey(event.target.value)} value={third?.key ?? ""}>
+          <option value="">—</option>
+          {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+        </select>
+        <div className="flex min-h-12 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-center text-xl font-black text-slate-900 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100" dir="ltr">
+          {output.error ?? (output.result === undefined ? "—" : output.result.toLocaleString("en-US"))}
         </div>
       </div>
     </div>
