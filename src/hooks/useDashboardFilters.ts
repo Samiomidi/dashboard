@@ -76,7 +76,9 @@ export function useDashboardFilters({
       dateFilteredProjects.filter((project) =>
         (Object.entries(sanitizedSelections) as [FilterId, string[]][])
           .every(([id, values]) =>
-            values.length === 0 || values.includes(projectValueByFilter(project, id)),
+            id === "projects"
+              ? values.includes(projectValueByFilter(project, id))
+              : values.length === 0 || values.includes(projectValueByFilter(project, id)),
           ),
       ),
     [dateFilteredProjects, sanitizedSelections],

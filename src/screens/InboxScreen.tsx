@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Header } from "../components/layout/Header";
+import { Sidebar } from "../components/layout/Sidebar";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
 import {
   approvalTasksVisibleToUser,
@@ -11,6 +12,7 @@ import type {
   AccessUser,
   ApprovalTask,
   DashboardData,
+  DelegationContext,
 } from "../types/dashboard";
 
 type InboxTab = "pending" | "approved" | "rejected" | "published";
@@ -18,11 +20,14 @@ type InboxTab = "pending" | "approved" | "rejected" | "published";
 interface InboxScreenProps {
   currentUser: AccessUser;
   data: DashboardData;
+  delegationContext?: DelegationContext;
   isDark: boolean;
+  isSidebarCollapsed: boolean;
   onApprove: (taskId: string) => void;
   onBackHome: () => void;
   onPreview: (task: ApprovalTask) => void;
   onReject: (taskId: string, comment: string) => void;
+  onSidebarToggle: () => void;
   onToggleTheme: () => void;
 }
 
@@ -136,11 +141,14 @@ function trend(previous: string, next: string) {
 export default function InboxScreen({
   currentUser,
   data,
+  delegationContext,
   isDark,
+  isSidebarCollapsed,
   onApprove,
   onBackHome,
   onPreview,
   onReject,
+  onSidebarToggle,
   onToggleTheme,
 }: InboxScreenProps) {
   const [activeTab, setActiveTab] = useState<InboxTab>("pending");
@@ -301,7 +309,15 @@ export default function InboxScreen({
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 transition-colors dark:bg-[#07111f]">
+    <>
+      <Sidebar
+        delegationContext={delegationContext}
+        isCollapsed={isSidebarCollapsed}
+        onToggle={onSidebarToggle}
+        showBrandIcon={false}
+        showBrandTitle={false}
+      />
+      <main className="min-h-screen bg-slate-100 pb-28 transition-[margin,background-color,color] duration-300 dark:bg-[#07111f] md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0">
       <Header isDark={isDark} onToggleTheme={onToggleTheme} />
       <section className="mx-auto w-full max-w-7xl p-3 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
@@ -511,6 +527,7 @@ export default function InboxScreen({
         textareaValue={rejectComment}
         title="رد درخواست"
       />
-    </main>
+      </main>
+    </>
   );
 }

@@ -1384,11 +1384,14 @@ export default function App() {
           <InboxScreen
             currentUser={currentUser}
             data={{ ...finalData, approvalTasks: approvalTasksVisibleToUser(finalData, currentUser) }}
+            delegationContext={delegationContext}
             isDark={isDark}
+            isSidebarCollapsed={isSidebarCollapsed}
             onApprove={handleApproveTask}
             onBackHome={() => navigate("home")}
             onPreview={handleApprovalPreview}
             onReject={handleRejectTask}
+            onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onToggleTheme={handleToggleTheme}
           />
         )}
