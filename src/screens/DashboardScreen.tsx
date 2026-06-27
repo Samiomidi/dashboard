@@ -20,6 +20,7 @@ import type { DelegationContext, ProjectRecord } from "../types/dashboard";
 
 interface DashboardScreenProps {
   approvalPreview?: boolean;
+  approvalStampApproverName?: string;
   dateRange: DateRangeState;
   dropdowns: FilterOptionGroup[];
   delegationContext?: DelegationContext;
@@ -85,6 +86,7 @@ function optionsFor(optionUniverse: FilterOptionGroup[], id: keyof FilterSelecti
 
 export default function DashboardScreen({
   approvalPreview = false,
+  approvalStampApproverName,
   SCurveChartComponent,
   dateRange,
   delegationContext,
@@ -177,6 +179,11 @@ export default function DashboardScreen({
           {selectedProjectDelegationSources.length ? (
             <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-xs font-bold leading-6 text-cyan-900 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-100">
               دسترسی این پروژه از طرف: {selectedProjectDelegationSources.map((source) => source.name).join("، ")}
+            </div>
+          ) : null}
+          {approvalStampApproverName && hasSingleProject && !pendingDraft ? (
+            <div className="w-fit rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-black text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+              تایید شده توسط {approvalStampApproverName}
             </div>
           ) : null}
 

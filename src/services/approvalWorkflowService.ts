@@ -103,9 +103,8 @@ function isFinalApprover(data: DashboardData, user: AccessUser) {
   return user.roleId === "executiveViewer" || user.title === "مدیرعامل" || permissions.includes("approveCeo") || permissions.includes("adminAll");
 }
 
-function canApprove(data: DashboardData, user: AccessUser) {
-  const permissions = rolePermissions(data, user);
-  return permissions.includes("approveSenior") || permissions.includes("approveCeo") || permissions.includes("adminAll");
+function isSeniorApprover(data: DashboardData, user: AccessUser) {
+  return rolePermissions(data, user).includes("approveSenior") && !isFinalApprover(data, user);
 }
 
 function appendWorkflowAudit(data: DashboardData, action: string, actor: AccessUser, task: ApprovalTask) {
@@ -130,7 +129,12 @@ function appendWorkflowAudit(data: DashboardData, action: string, actor: AccessU
 }
 
 export function approvalTasksVisibleToUser(data: DashboardData, user: AccessUser) {
-  return (data.approvalTasks ?? []).filter((task) => task.currentApproverUserId === user.id || task.submitterUserId === user.id);
+  return (data.approvalTasks ?? []).filter(
+    (task) =>
+      task.currentApproverUserId === user.id ||
+      task.submitterUserId === user.id ||
+      task.history.some((item) => item.actorUserId === user.id),
+  );
 }
 
 export function buildApproverChain(data: DashboardData, submitter: AccessUser) {
@@ -145,8 +149,11 @@ export function buildApproverChain(data: DashboardData, submitter: AccessUser) {
     visited.add(managerId);
     const manager = usersById.get(managerId);
     if (!manager || manager.status !== "active") throw new Error("مسیر تایید برای این کاربر کامل نیست.");
-    if (canApprove(data, manager)) chain.push(manager.id);
-    if (isFinalApprover(data, manager)) return chain;
+    if (isSeniorApprover(data, manager)) {
+      chain.push(manager.id);
+      return chain;
+    }
+    if (isFinalApprover(data, manager)) break;
     managerId = manager.managerId;
   }
 
@@ -185,25 +192,26 @@ export function submitProjectForApproval(data: DashboardData, proposedProject: P
 export function approveApprovalTask(data: DashboardData, taskId: string, approver: AccessUser, comment?: string) {
   const task = (data.approvalTasks ?? []).find((item) => item.id === taskId);
   if (!task || task.status !== "pending" || task.currentApproverUserId !== approver.id) throw new Error("این درخواست در کارتابل تایید شما نیست.");
+  if (!isSeniorApprover(data, approver)) throw new Error("این درخواست در کارتابل تایید شما نیست.");
   const now = new Date().toISOString();
   const history = [...task.history, { action: "approve" as const, actorUserId: approver.id, actorUserName: userName(approver), comment, createdAt: now }];
-  const isLast = task.currentApproverIndex === task.approverChainUserIds.length - 1;
-  if (isLast) {
+  const shouldPublish = isSeniorApprover(data, approver);
+  if (shouldPublish) {
     const currentProject = data.projects.find((project) => project.id === task.projectId);
     if (!currentProject || JSON.stringify(currentProject) !== JSON.stringify(task.baseProject)) {
       throw new Error("اطلاعات پروژه از زمان ارسال تغییر کرده است. لطفاً مجدداً بررسی شود.");
     }
   }
-  const updatedTask: ApprovalTask = isLast
+  const updatedTask: ApprovalTask = shouldPublish
     ? { ...task, currentApproverUserId: "", history: [...history, { action: "publish", actorUserId: approver.id, actorUserName: userName(approver), createdAt: now }], status: "published", updatedAt: now }
     : { ...task, currentApproverIndex: task.currentApproverIndex + 1, currentApproverUserId: task.approverChainUserIds[task.currentApproverIndex + 1], history, status: "pending", updatedAt: now };
   const approvedData = {
     ...data,
     approvalTasks: (data.approvalTasks ?? []).map((item) => item.id === taskId ? updatedTask : item),
-    projects: isLast ? data.projects.map((project) => project.id === task.projectId ? task.proposedProject : project) : data.projects,
+    projects: shouldPublish ? data.projects.map((project) => project.id === task.projectId ? task.proposedProject : project) : data.projects,
   };
   const withApprovalAudit = appendWorkflowAudit(approvedData, "تایید درخواست", approver, updatedTask);
-  return appendWorkflowAudit(withApprovalAudit, isLast ? "انتشار نهایی" : "ارسال به تاییدکننده بعدی", approver, updatedTask);
+  return appendWorkflowAudit(withApprovalAudit, shouldPublish ? "انتشار نهایی" : "ارسال به تاییدکننده بعدی", approver, updatedTask);
 }
 
 export function rejectApprovalTask(data: DashboardData, taskId: string, approver: AccessUser, comment: string) {

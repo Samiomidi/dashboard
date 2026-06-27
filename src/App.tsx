@@ -418,11 +418,20 @@ function currentUserCanOpenAdmin(data: DashboardData, user: AccessUser | null) {
   return userHasPermission(data, user, "manageUsers");
 }
 
+function isAdminOrCeo(data: DashboardData, user: AccessUser | null) {
+  if (!user) return false;
+  const role = roleForUser(data, user);
+  return (
+    role?.permissions.includes("adminAll") === true ||
+    user.roleId === "executiveViewer" ||
+    user.title === "مدیرعامل"
+  );
+}
+
 function projectIdsForUser(data: DashboardData, user: AccessUser | null) {
   if (!user) return new Set<string>();
   if (
-    userHasPermission(data, user, "adminAll") ||
-    userHasPermission(data, user, "manageUsers")
+    isAdminOrCeo(data, user)
   ) {
     return new Set(data.projects.map((project) => project.id));
   }
@@ -783,7 +792,7 @@ export default function App() {
   );
   const scopedDashboardData = useMemo(() => {
     if (!currentUser) return dashboardData;
-    if (currentUserCanOpenAdmin(dashboardData, currentUser))
+    if (isAdminOrCeo(dashboardData, currentUser))
       return dashboardData;
     const projects = dashboardData.projects.filter((project) =>
       allowedProjectIds.has(project.id),
@@ -848,6 +857,18 @@ export default function App() {
     setFilterSelections,
     setSelectedProjectId,
   });
+  const approvalStampApproverName = useMemo(() => {
+    if (!isAdminOrCeo(finalData, currentUser)) return undefined;
+    const latestTask = [...(finalData.approvalTasks ?? [])]
+      .filter(
+        (task) =>
+          task.projectId === focusedProject.id && task.status === "published",
+      )
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
+    return [...(latestTask?.history ?? [])]
+      .reverse()
+      .find((item) => item.action === "approve")?.actorUserName;
+  }, [currentUser, finalData, focusedProject.id]);
   const currentBugReportScreenshotContext = useMemo(() => {
     if (!pendingBugReport) return undefined;
     if (mode === "dashboard")
@@ -1374,6 +1395,7 @@ export default function App() {
         {mode === "dashboard" && (
           <DashboardScreen
             approvalPreview={Boolean(approvalPreviewTask)}
+            approvalStampApproverName={approvalStampApproverName}
             SCurveChartComponent={SCurveChart}
             dateRange={dateRange}
             delegationContext={delegationContext}

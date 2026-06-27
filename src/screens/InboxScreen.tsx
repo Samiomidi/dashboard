@@ -13,7 +13,7 @@ import type {
   DashboardData,
 } from "../types/dashboard";
 
-type InboxTab = "pending" | "sent" | "rejected" | "published";
+type InboxTab = "pending" | "approved" | "rejected" | "published";
 
 interface InboxScreenProps {
   currentUser: AccessUser;
@@ -27,9 +27,9 @@ interface InboxScreenProps {
 }
 
 const tabs: Array<{ id: InboxTab; label: string }> = [
-  { id: "pending", label: "در انتظار اقدام" },
-  { id: "sent", label: "ارسال‌شده توسط من" },
-  { id: "rejected", label: "رد شده" },
+  { id: "pending", label: "درخواست‌های منتظر تایید من" },
+  { id: "approved", label: "تایید شده توسط من و منتظر تایید مدیر عامل" },
+  { id: "rejected", label: "رد شده توسط من" },
   { id: "published", label: "منتشر شده" },
 ];
 
@@ -167,9 +167,15 @@ export default function InboxScreen({
         task.status === "pending" &&
         task.currentApproverUserId === currentUser.id
       );
-    if (activeTab === "sent") return task.submitterUserId === currentUser.id;
-    if (activeTab === "rejected") return task.status === "rejected" && task.submitterUserId === currentUser.id;
-    return task.status === "published";
+    const actedByCurrentUser = (action: "approve" | "reject") =>
+      task.history.some(
+        (item) => item.action === action && item.actorUserId === currentUser.id,
+      );
+    if (activeTab === "approved")
+      return task.status !== "published" && actedByCurrentUser("approve");
+    if (activeTab === "rejected")
+      return task.status === "rejected" && actedByCurrentUser("reject");
+    return task.status === "published" && actedByCurrentUser("approve");
   });
   const selectedTask =
     visibleTasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
@@ -180,11 +186,7 @@ export default function InboxScreen({
   function approve(task: ApprovalTask) {
     try {
       onApprove(task.id);
-      setMessage(
-        task.currentApproverIndex === task.approverChainUserIds.length - 1
-          ? "تغییرات نهایی منتشر شد."
-          : "درخواست تایید شد.",
-      );
+      setMessage("تغییرات نهایی منتشر شد.");
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "انجام عملیات ممکن نیست.",
