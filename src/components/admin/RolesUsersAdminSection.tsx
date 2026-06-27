@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { SelectField, TextField } from "../forms/Fields";
+import { filterChangeTrackingEvents, getCriticalEvents, getProjectTimeline, getRecentEvents, getUserActivity, type ChangeTrackingListItem } from "../../services/changeTracking/projections";
 import type { AccessAuditItem, AccessRole, AccessUser, DashboardAccessControl, DashboardData, ProjectDataOwner, ProjectRecord } from "../../types/dashboard";
 
 type PermissionKey =
@@ -558,6 +559,18 @@ function actionLabel(action: string) {
   return action;
 }
 
+function severityLabel(severity: string) {
+  if (severity === "critical") return "مهم";
+  if (severity === "warning") return "متوسط";
+  return "عادی";
+}
+
+function severityTone(severity: string) {
+  if (severity === "critical") return "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300";
+  if (severity === "warning") return "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300";
+  return "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300";
+}
+
 type AuditChange = NonNullable<AccessAuditItem["changes"]>[number];
 type DisplayAuditChange = AuditChange & { detail?: string; section?: string };
 type AuditProjectContext = Pick<ProjectRecord, "dashboard"> | undefined;
@@ -752,6 +765,13 @@ export function UsersAdminSection({
   const [jobTitles, setJobTitles] = useState(accessControl.jobTitles);
   const [newJobTitle, setNewJobTitle] = useState("");
   const [selectedActivityProjectId, setSelectedActivityProjectId] = useState("");
+  const [activityActionFilter, setActivityActionFilter] = useState("");
+  const [activityCategoryFilter, setActivityCategoryFilter] = useState("");
+  const [activityDateFrom, setActivityDateFrom] = useState("");
+  const [activityDateTo, setActivityDateTo] = useState("");
+  const [activityDetailId, setActivityDetailId] = useState("");
+  const [activityModuleFilter, setActivityModuleFilter] = useState("");
+  const [activitySeverityFilter, setActivitySeverityFilter] = useState("");
   const selectedUser = users.find((user) => user.id === selectedUserId) ?? users[0];
   const selectedEffectiveRoleId = effectiveRoleId(selectedUser);
   const selectedRole = roleTemplates.find((role) => role.id === selectedEffectiveRoleId) ?? roleTemplates[0];
@@ -806,16 +826,65 @@ export function UsersAdminSection({
   const visibleAssignedItems = assignedItems.filter((item) => matchesQuery([item.name], searchQuery));
   const visibleAvailableItems = availableItems.filter((item) => matchesQuery([item.name], searchQuery));
   const visibleJobTitles = jobTitles.filter((title) => matchesQuery([title], searchQuery));
+  const activityState = data.changeTracking;
+  const allActivityItems = useMemo(
+    () => activityState ? [...getRecentEvents(activityState, Number.MAX_SAFE_INTEGER), ...activityState.transactions.filter((item) => !activityState.events.some((event) => event.transactionId === item.id)).map((item) => ({
+      actorId: item.actor?.id,
+      actorName: item.actor?.displayName ?? item.actor?.username,
+      comment: item.comment ?? item.reason,
+      correlationId: item.correlationId,
+      entityId: item.entity?.id,
+      entityLabel: item.entity?.label,
+      entityType: item.entity?.type,
+      fieldChanges: [],
+      id: item.id,
+      metadata: item.metadata,
+      module: item.operation.module,
+      operationAction: item.operation.action,
+      operationCategory: item.operation.category,
+      operationKey: item.operation.key,
+      projectId: typeof item.metadata?.projectId === "string" ? item.metadata.projectId : item.entity?.type === "project" ? item.entity.id : undefined,
+      projectName: typeof item.metadata?.projectName === "string" ? item.metadata.projectName : item.entity?.type === "project" ? item.entity.label : undefined,
+      route: item.context.route,
+      screen: item.context.screen,
+      sessionId: item.context.sessionId,
+      severity: item.operation.defaultSeverity,
+      source: item.context.source,
+      timestamp: item.startedAt,
+      transactionId: item.id,
+      workflowApprovalStepName: item.workflow?.approvalStepName,
+      workflowId: item.workflow?.id,
+    }))] : [],
+    [activityState],
+  );
   const visibleActivityProjects = projects.filter((project) => matchesQuery([project.id, project.name], searchQuery));
   const selectedUserLoginEvents = (data.userLoginEvents ?? []).filter((item) => item.userId === selectedUser.id);
-  const normalizedAuditItems = (data.accessAudit ?? [])
-    .map((item) => ({ ...item, changes: normalizeAuditChangesForDisplay(item.changes ?? [], data.projects.find((project) => project.id === item.projectId)) }))
-    .filter((item) => item.changes.length);
-  const selectedUserAuditItems = normalizedAuditItems.filter((item) => item.actorUserId === selectedUser.id);
-  const selectedActivityProject = projects.find((project) => project.id === selectedActivityProjectId);
-  const selectedProjectAuditItems = normalizedAuditItems.filter((item) => item.projectId === selectedActivityProjectId);
-  const activeActivityAuditItems = selectedActivityProjectId ? selectedProjectAuditItems : selectedUserAuditItems;
   const lastLoginEvent = [...selectedUserLoginEvents].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+  const activityItems = filterChangeTrackingEvents(
+    allActivityItems,
+    {
+      action: activityActionFilter || undefined,
+      category: activityCategoryFilter || undefined,
+      dateFrom: activityDateFrom || undefined,
+      dateTo: activityDateTo || undefined,
+      module: activityModuleFilter || undefined,
+      projectId: selectedActivityProjectId || undefined,
+      query: searchQuery,
+      severity: activitySeverityFilter || undefined,
+      userId: selectedUserId || undefined,
+    },
+  );
+  const selectedActivityProject = projects.find((project) => project.id === selectedActivityProjectId);
+  const activitySummary = {
+    activeUsers: new Set(allActivityItems.map((item) => item.actorId).filter(Boolean)).size,
+    critical: getCriticalEvents(activityState ?? { events: [], projections: {}, snapshots: [], transactions: [] }).length,
+    today: allActivityItems.filter((item) => new Date(item.timestamp).toDateString() === new Date().toDateString()).length,
+    total: allActivityItems.length,
+  };
+  const activityModules = Array.from(new Set(allActivityItems.map((item) => item.module).filter(Boolean)));
+  const activityCategories = Array.from(new Set(allActivityItems.map((item) => item.operationCategory).filter(Boolean)));
+  const activityActions = Array.from(new Set(allActivityItems.map((item) => item.operationKey).filter(Boolean)));
+  const activityDetail = activityItems.find((item) => item.id === activityDetailId);
   const delegatedUsers = users.filter((user) => selectedUser.delegateForUserIds.includes(user.id));
   const delegateUsersForSelected = users.filter((user) => user.delegateForUserIds.includes(selectedUser.id));
   const availableDelegationTargets = users.filter(
@@ -1053,106 +1122,145 @@ export function UsersAdminSection({
           </section>
         </div>
       ) : activeTab === "activity" ? (
-        <div className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)_300px] 2xl:grid-cols-[340px_minmax(0,1fr)_340px]">
-          <aside className="flex max-h-[min(620px,calc(100vh-240px))] min-h-72 flex-col rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136] xl:col-start-1">
-            <div className="mb-3 text-sm font-black text-slate-900 dark:text-white">انتخاب کاربر</div>
-            <div className="grid min-h-0 gap-2 overflow-y-auto pl-1">
-              {visibleUsers.map((user) => {
-                const loginCount = (data.userLoginEvents ?? []).filter((item) => item.userId === user.id).length;
-                return (
-                  <button className={`rounded-lg border p-3 text-right transition ${!selectedActivityProjectId && selectedUser.id === user.id ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-[#0b1626]"}`} key={user.id} onClick={() => { setSelectedActivityProjectId(""); setSelectedUserId(user.id); }} type="button">
-                    <div className="text-sm font-black text-slate-900 dark:text-white">{userFullName(user)}</div>
-                    <div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{user.title}</div>
-                    <div className="mt-2 text-[11px] font-bold text-cyan-700 dark:text-cyan-300">ورودها: {loginCount.toLocaleString("fa-IR")}</div>
-                  </button>
-                );
-              })}
+        <section className="grid gap-4">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {[
+              { label: "تعداد کل رخدادها", value: activitySummary.total },
+              { label: "رخدادهای امروز", value: activitySummary.today },
+              { label: "عملیات مهم", value: activitySummary.critical },
+              { label: "کاربران فعال", value: activitySummary.activeUsers },
+            ].map((item) => (
+              <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]" key={item.label}>
+                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">{item.label}</div>
+                <div className="mt-3 text-2xl font-black text-slate-900 dark:text-white">{item.value.toLocaleString("fa-IR")}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136] md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
+            <SelectField label="کاربر" onChange={(value) => setSelectedUserId(visibleUsers.find((user) => userFullName(user) === value)?.id ?? "")} options={["", ...visibleUsers.map((user) => userFullName(user))]} value={selectedUserId ? userFullName(selectedUser) : ""} />
+            <SelectField label="پروژه" onChange={(value) => setSelectedActivityProjectId(projects.find((project) => project.name === value)?.id ?? "")} options={["", ...projects.map((project) => project.name)]} value={selectedActivityProjectId ? (projects.find((project) => project.id === selectedActivityProjectId)?.name ?? "") : ""} />
+            <SelectField label="ماژول / دسته عملیات" onChange={setActivityModuleFilter} options={["", ...activityModules]} value={activityModuleFilter} />
+            <SelectField label="نوع عملیات" onChange={setActivityActionFilter} options={["", ...activityActions]} value={activityActionFilter} />
+            <SelectField label="دسته" onChange={setActivityCategoryFilter} options={["", ...activityCategories]} value={activityCategoryFilter} />
+            <SelectField label="اهمیت" onChange={setActivitySeverityFilter} options={["", "low", "medium", "high", "critical"]} value={activitySeverityFilter} />
+            <div className="grid gap-3 md:grid-cols-2 2xl:col-span-2">
+              <TextField label="از تاریخ" onChange={setActivityDateFrom} type="date" value={activityDateFrom} />
+              <TextField label="تا تاریخ" onChange={setActivityDateTo} type="date" value={activityDateTo} />
             </div>
-          </aside>
-          <section className="grid gap-4 xl:col-start-2">
-            {selectedActivityProject ? (
-              <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
-                <div className="text-base font-black text-slate-900 dark:text-white">{selectedActivityProject.name}</div>
-                <div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{selectedActivityProject.id}</div>
-                <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm font-black text-slate-700 dark:bg-[#0b1626] dark:text-slate-200">
-                  همه تغییرات ثبت‌شده روی این پروژه، به تفکیک کاربر و زمان، در لیست پایین نمایش داده می‌شود.
+          </div>
+
+          <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-[#132136]">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-700">
+                <thead className="bg-slate-50 text-xs font-black text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">
+                  <tr>
+                    <th className="px-4 py-3 text-right">زمان</th>
+                    <th className="px-4 py-3 text-right">کاربر</th>
+                    <th className="px-4 py-3 text-right">دسته</th>
+                    <th className="px-4 py-3 text-right">عملیات</th>
+                    <th className="px-4 py-3 text-right">موجودیت</th>
+                    <th className="px-4 py-3 text-right">پروژه</th>
+                    <th className="px-4 py-3 text-right">توضیح</th>
+                    <th className="px-4 py-3 text-right">اهمیت</th>
+                    <th className="px-4 py-3 text-right">جزئیات</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                  {activityItems.map((item) => (
+                    <tr className="align-top text-slate-700 dark:text-slate-200" key={item.id}>
+                      <td className="px-4 py-3 text-xs font-bold">{formatDateTime(item.timestamp)}</td>
+                      <td className="px-4 py-3 text-xs font-bold">{item.actorName || "-"}</td>
+                      <td className="px-4 py-3 text-xs font-bold">{item.category}</td>
+                      <td className="px-4 py-3 text-xs font-bold">{item.action}</td>
+                      <td className="px-4 py-3 text-xs font-bold">{item.entityLabel}</td>
+                      <td className="px-4 py-3 text-xs font-bold">{item.projectName || "-"}</td>
+                      <td className="px-4 py-3 text-xs font-bold">{item.description || item.summary || "-"}</td>
+                      <td className="px-4 py-3 text-xs font-black"><span className={`inline-flex rounded-full px-2 py-1 ${severityTone(item.severity)}`}>{severityLabel(item.severity)}</span></td>
+                      <td className="px-4 py-3">
+                        <button className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-black text-slate-600 dark:border-slate-700 dark:text-slate-200" onClick={() => setActivityDetailId(item.id)} type="button">مشاهده</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!allActivityItems.length ? <div className="p-6 text-center text-sm font-bold text-slate-500 dark:text-slate-400">هنوز رخدادی برای نمایش ثبت نشده است.</div> : null}
+            {allActivityItems.length && !activityItems.length ? <div className="p-6 text-center text-sm font-bold text-slate-500 dark:text-slate-400">نتیجه‌ای مطابق فیلترهای انتخاب‌شده یافت نشد.</div> : null}
+          </div>
+
+          {activityDetail ? (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
+              <div className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-[#132136]">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-black text-slate-900 dark:text-white">جزئیات رخداد</h3>
+                    <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{activityDetail.description || activityDetail.summary || activityDetail.action}</p>
+                  </div>
+                  <button className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-black text-slate-600 dark:border-slate-700 dark:text-slate-200" onClick={() => setActivityDetailId("")} type="button">بستن</button>
                 </div>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
-                <div className="text-base font-black text-slate-900 dark:text-white">{userFullName(selectedUser)}</div>
-                <div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{selectedUser.username} - {selectedUser.title}</div>
-                <div className="mt-4 grid gap-3 md:grid-cols-3">
-                  <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]">
-                    <div className="text-xs font-bold text-slate-500 dark:text-slate-400">آخرین ورود</div>
-                    <div className="mt-2 text-sm font-black text-slate-900 dark:text-white">{formatDateTime(lastLoginEvent?.createdAt)}</div>
-                  </div>
-                  <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]">
-                    <div className="text-xs font-bold text-slate-500 dark:text-slate-400">ورود در ۷ روز گذشته</div>
-                    <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{countSince(selectedUserLoginEvents, 7).toLocaleString("fa-IR")}</div>
-                  </div>
-                  <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]">
-                    <div className="text-xs font-bold text-slate-500 dark:text-slate-400">ورود در ۳۰ روز گذشته</div>
-                    <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{countSince(selectedUserLoginEvents, 30).toLocaleString("fa-IR")}</div>
-                  </div>
+                <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {[
+                    ["کاربر", activityDetail.actorName || "-"],
+                    ["عملیات", `${activityDetail.category} / ${activityDetail.action}`],
+                    ["موجودیت", activityDetail.entityLabel],
+                    ["پروژه", activityDetail.projectName || "-"],
+                    ["زمان", formatDateTime(activityDetail.timestamp)],
+                    ["مسیر / صفحه", activityDetail.route || activityDetail.screen || "-"],
+                    ["مرورگر / دستگاه / نشست", [activityDetail.browser, activityDetail.device, activityDetail.sessionId].filter(Boolean).join(" / ") || "-"],
+                    ["correlationId", activityDetail.correlationId || "-"],
+                    ["transactionId", activityDetail.transactionId || "-"],
+                    ["workflow / approval", [activityDetail.workflowInstanceId, activityDetail.approvalTaskId].filter(Boolean).join(" / ") || "-"],
+                  ].map(([label, value]) => (
+                    <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]" key={label}>
+                      <div className="text-xs font-bold text-slate-500 dark:text-slate-400">{label}</div>
+                      <div className="mt-2 break-words text-sm font-black text-slate-900 dark:text-white">{value}</div>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            )}
-            <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
-              <h3 className="text-base font-black text-slate-900 dark:text-white">{selectedActivityProject ? "تاریخچه تغییرات پروژه" : "تاریخچه تغییرات کاربر"}</h3>
-              <div className="mt-4 grid gap-2">
-                {[...activeActivityAuditItems].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((item) => (
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-700 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-200" key={item.id}>
-                    <div className="font-black text-slate-900 dark:text-white">{actionLabel(item.action)}</div>
-                    {selectedActivityProject ? <div>کاربر: {item.actorUserName}</div> : null}
-                    {item.projectName || item.projectId ? <div>پروژه: {item.projectName ?? item.projectId}</div> : null}
-                    {item.delegatedFromUserNames.length ? <div className="text-cyan-700 dark:text-cyan-300">با دسترسی جانشینی از طرف: {item.delegatedFromUserNames.join("، ")}</div> : null}
-                    <div className="mt-2 grid gap-2">
-                      {auditChangeGroups(item.changes ?? []).slice(0, 20).map((group, index) => (
-                        <div className="rounded-md bg-white/80 p-2 dark:bg-[#132136]" key={`${item.id}-${index}`}>
-                          <div className="font-black text-slate-900 dark:text-white">{group.field}</div>
-                          <div className="mt-1 grid gap-1">
-                            {group.changes.map((change, changeIndex) => (
-                              "detail" in change && change.detail ? (
-                                <div key={`${item.id}-${index}-${changeIndex}`}>
-                                  {change.detail}: از <span className="text-rose-700 dark:text-rose-300">{change.previousValue}</span> به <span className="text-emerald-700 dark:text-emerald-300">{change.nextValue}</span> {changeDirection(change.previousValue, change.nextValue)}
-                                </div>
-                              ) : (
-                                <div className="grid gap-1 md:grid-cols-2" key={`${item.id}-${index}-${changeIndex}`}>
-                                  <div>از: <span className="text-rose-700 dark:text-rose-300">{change.previousValue}</span></div>
-                                  <div>به: <span className="text-emerald-700 dark:text-emerald-300">{change.nextValue}</span></div>
-                                </div>
-                              )
-                            ))}
-                          </div>
+                {activityDetail.metadataEntries.length ? (
+                  <div className="mt-4 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
+                    <div className="text-sm font-black text-slate-900 dark:text-white">metadata</div>
+                    <div className="mt-3 grid gap-2 md:grid-cols-2">
+                      {activityDetail.metadataEntries.map(([key, value]) => (
+                        <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold text-slate-700 dark:bg-[#0b1626] dark:text-slate-200" key={key}>
+                          <div className="text-slate-500 dark:text-slate-400">{key}</div>
+                          <div className="mt-1 break-words">{String(value)}</div>
                         </div>
                       ))}
-                      {auditChangeGroups(item.changes ?? []).length > 20 ? <div className="text-slate-500 dark:text-slate-400">و {(auditChangeGroups(item.changes ?? []).length - 20).toLocaleString("fa-IR")} تغییر دیگر</div> : null}
                     </div>
-                    <div className="text-slate-500 dark:text-slate-400">{formatDateTime(item.createdAt)}</div>
                   </div>
-                ))}
-                {!activeActivityAuditItems.length ? <div className="rounded-lg bg-slate-50 p-4 text-center text-xs font-bold text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">{selectedActivityProject ? "هنوز تغییری برای این پروژه ثبت نشده است." : "هنوز تغییری برای این کاربر ثبت نشده است."}</div> : null}
+                ) : null}
+                <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+                  <div className="bg-slate-50 px-4 py-3 text-sm font-black text-slate-900 dark:bg-[#0b1626] dark:text-white">تغییرات سطح فیلد</div>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-700">
+                      <thead className="bg-slate-50 text-xs font-black text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">
+                        <tr>
+                          <th className="px-4 py-3 text-right">نام فیلد</th>
+                          <th className="px-4 py-3 text-right">مقدار قبلی</th>
+                          <th className="px-4 py-3 text-right">مقدار جدید</th>
+                          <th className="px-4 py-3 text-right">نوع تغییر</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                        {activityDetail.fieldChanges.map((change, index) => (
+                          <tr key={`${change.fieldPath}-${index}`}>
+                            <td className="px-4 py-3 text-xs font-bold text-slate-700 dark:text-slate-200">{change.fieldLabel || change.fieldPath}</td>
+                            <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300">{change.previousDisplayValue || "-"}</td>
+                            <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300">{change.nextDisplayValue || "-"}</td>
+                            <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300">{change.changeType}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!activityDetail.fieldChanges.length ? <div className="p-4 text-center text-xs font-bold text-slate-500 dark:text-slate-400">بدون تغییر سطح فیلد</div> : null}
+                </div>
               </div>
             </div>
-          </section>
-          <aside className="flex max-h-[min(620px,calc(100vh-240px))] min-h-72 flex-col rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#132136] xl:col-start-3">
-            <div className="mb-3 text-sm font-black text-slate-900 dark:text-white">فیلتر پروژه</div>
-            <div className="grid min-h-0 gap-2 overflow-y-auto pl-1">
-              {visibleActivityProjects.map((project) => {
-                const changesCount = normalizedAuditItems.filter((item) => item.projectId === project.id).length;
-                return (
-                  <button className={`rounded-lg border p-3 text-right transition ${selectedActivityProjectId === project.id ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-[#0b1626]"}`} key={project.id} onClick={() => setSelectedActivityProjectId(project.id)} type="button">
-                    <div className="text-sm font-black text-slate-900 dark:text-white">{project.name}</div>
-                    <div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{project.id}</div>
-                    <div className="mt-2 text-[11px] font-bold text-cyan-700 dark:text-cyan-300">تغییرات: {changesCount.toLocaleString("fa-IR")}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
-        </div>
-      ) : activeTab === "titles" ? (
+          ) : null}
+        </section>      ) : activeTab === "titles" ? (
         <section className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
             <div>

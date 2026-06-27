@@ -6,8 +6,8 @@ import {
   approvalTasksVisibleToUser,
   APPROVAL_ACTION_LABELS,
   APPROVAL_STATUS_LABELS,
-  buildApprovalChangeGroups,
 } from "../services/approvalWorkflowService";
+import { getApprovalChangeDetails } from "../services/changeTracking/projections";
 import type {
   AccessUser,
   ApprovalTask,
@@ -42,50 +42,6 @@ function formatDate(value: string) {
   }
 }
 
-function displayValue(value: unknown) {
-  if (value === undefined || value === null || value === "") return "-";
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
-}
-
-function collectChanges(
-  previous: unknown,
-  next: unknown,
-  path = "",
-): Array<{ field: string; previous: string; next: string }> {
-  if (JSON.stringify(previous) === JSON.stringify(next)) return [];
-  if (Array.isArray(previous) || Array.isArray(next)) {
-    const left = Array.isArray(previous) ? previous : [];
-    const right = Array.isArray(next) ? next : [];
-    return Array.from({ length: Math.max(left.length, right.length) }).flatMap(
-      (_, index) =>
-        collectChanges(left[index], right[index], `${path}[${index + 1}]`),
-    );
-  }
-  if (
-    (previous && typeof previous === "object") ||
-    (next && typeof next === "object")
-  ) {
-    const left =
-      previous && typeof previous === "object"
-        ? (previous as Record<string, unknown>)
-        : {};
-    const right =
-      next && typeof next === "object" ? (next as Record<string, unknown>) : {};
-    return [...new Set([...Object.keys(left), ...Object.keys(right)])].flatMap(
-      (key) =>
-        collectChanges(left[key], right[key], path ? `${path}.${key}` : key),
-    );
-  }
-  return [
-    {
-      field: path || "مقدار",
-      previous: displayValue(previous),
-      next: displayValue(next),
-    },
-  ];
-}
-
 function statusTone(status: ApprovalTask["status"]) {
   if (status === "published")
     return "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300";
@@ -94,48 +50,6 @@ function statusTone(status: ApprovalTask["status"]) {
   if (status === "approved")
     return "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300";
   return "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300";
-}
-
-type ChangeItem = { label: string; previous: string; next: string };
-
-function numericValue(value: string) {
-  const parsed = Number(value.replace(/,/g, "").replace(/[%٪]/g, "").trim());
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function visibleChangeItems(items: ChangeItem[]) {
-  const valueItem = items.find((item) => item.label === "مقدار");
-  const percentItem = items.find((item) => item.label === "درصد");
-  const valuePrevious = valueItem ? numericValue(valueItem.previous) : null;
-  const valueNext = valueItem ? numericValue(valueItem.next) : null;
-  const percentPrevious = percentItem ? numericValue(percentItem.previous) : null;
-  const percentNext = percentItem ? numericValue(percentItem.next) : null;
-  if (
-    valueItem &&
-    percentItem &&
-    valuePrevious !== null &&
-    valueNext !== null &&
-    valuePrevious === percentPrevious &&
-    valueNext === percentNext
-  ) {
-    return items.filter((item) => item !== valueItem);
-  }
-  return items;
-}
-
-function comparisonValue(value: string, isPercent: boolean) {
-  const cleanValue = value.replace(/[%٪]/g, "").trim();
-  return isPercent ? `% ${cleanValue}` : value;
-}
-
-function trend(previous: string, next: string) {
-  const previousValue = numericValue(previous);
-  const nextValue = numericValue(next);
-  if (previousValue === null || nextValue === null || previousValue === nextValue)
-    return { icon: "→", tone: "text-slate-400" };
-  if (nextValue > previousValue)
-    return { icon: "↑", tone: "text-emerald-600 dark:text-emerald-400" };
-  return { icon: "↓", tone: "text-rose-600 dark:text-rose-400" };
 }
 
 export default function InboxScreen({
@@ -276,9 +190,12 @@ export default function InboxScreen({
   });
   const selectedTask =
     visibleTasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
-  const changeGroups = selectedTask
-    ? buildApprovalChangeGroups(selectedTask.baseProject, selectedTask.proposedProject)
-    : [];
+  const approvalChangeDetails = selectedTask
+    ? getApprovalChangeDetails(
+        data.changeTracking ?? { events: [], projections: {}, snapshots: [], transactions: [] },
+        selectedTask.changeTransactionId ?? selectedTask.id,
+      )
+    : null;
 
   function approve(task: ApprovalTask) {
     try {
@@ -446,42 +363,60 @@ export default function InboxScreen({
                 <h3 className="mb-2 text-sm font-black text-slate-900 dark:text-white">
                   تغییرات پیشنهادی نسبت به اطلاعات نهایی
                 </h3>
-                <div className="grid max-h-96 gap-3 overflow-auto rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                  {changeGroups.map((group) => (
-                    <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]" key={group.title}>
-                      <h4 className="mb-2 text-xs font-black text-slate-900 dark:text-white">{group.title}</h4>
-                      <div className="grid gap-2">
-                        {visibleChangeItems(group.items).map((item, index) => {
-                          const itemTrend = trend(item.previous, item.next);
-                          const isPercent = item.label === "درصد";
-                          return (
-                            <div className="rounded-md border border-slate-200 bg-white p-2 text-xs dark:border-slate-700 dark:bg-[#132136]" key={`${item.label}-${index}`}>
-                              <div className="font-bold text-slate-700 dark:text-slate-200">{item.label}</div>
-                              <div className="mt-2 grid gap-3">
-                                <div className="flex items-center gap-2 font-bold text-orange-600 dark:text-orange-300">
-                                  <span>قبلی:</span>
-                                  <span dir="ltr">{comparisonValue(item.previous, isPercent)}</span>
-                                </div>
-                                <div className="flex items-center gap-2 font-bold text-emerald-600 dark:text-emerald-300">
-                                  <span>جدید:</span>
-                                  <span dir="ltr">{comparisonValue(item.next, isPercent)}</span>
-                                  <span className={itemTrend.tone} dir="ltr">{itemTrend.icon}</span>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
+                <div className="grid gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                    <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold text-slate-600 dark:bg-[#0b1626] dark:text-slate-300">
+                      <div className="text-slate-500 dark:text-slate-400">ارسال‌کننده</div>
+                      <div className="mt-1 text-slate-900 dark:text-white">{selectedTask.submitterUserName}</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold text-slate-600 dark:bg-[#0b1626] dark:text-slate-300">
+                      <div className="text-slate-500 dark:text-slate-400">تاریخ ارسال</div>
+                      <div className="mt-1 text-slate-900 dark:text-white">{formatDate(selectedTask.createdAt)}</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold text-slate-600 dark:bg-[#0b1626] dark:text-slate-300">
+                      <div className="text-slate-500 dark:text-slate-400">پروژه</div>
+                      <div className="mt-1 text-slate-900 dark:text-white">{selectedTask.projectName}</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold text-slate-600 dark:bg-[#0b1626] dark:text-slate-300">
+                      <div className="text-slate-500 dark:text-slate-400">transaction / correlation</div>
+                      <div className="mt-1 break-words text-slate-900 dark:text-white">{selectedTask.changeTransactionId || "-"}{selectedTask.changeCorrelationId ? ` / ${selectedTask.changeCorrelationId}` : ""}</div>
+                    </div>
+                  </div>
+                  {approvalChangeDetails && Object.entries(approvalChangeDetails.groupedChanges).length ? (
+                    Object.entries(approvalChangeDetails.groupedChanges).map(([groupLabel, changes]) => (
+                      <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700" key={groupLabel}>
+                        <div className="bg-slate-50 px-4 py-3 text-xs font-black text-slate-900 dark:bg-[#0b1626] dark:text-white">{groupLabel}</div>
+                        <div className="overflow-x-auto">
+                          <table className="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-700">
+                            <thead className="bg-slate-50 text-xs font-black text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">
+                              <tr>
+                                <th className="px-4 py-3 text-right">نام فیلد</th>
+                                <th className="px-4 py-3 text-right">مقدار قبلی</th>
+                                <th className="px-4 py-3 text-right">مقدار پیشنهادی</th>
+                                <th className="px-4 py-3 text-right">نوع تغییر</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                              {changes.map((change, index) => (
+                                <tr key={`${change.fieldPath}-${index}`}>
+                                  <td className="px-4 py-3 text-xs font-bold text-slate-700 dark:text-slate-200">{change.fieldLabel || change.fieldPath}</td>
+                                  <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300"><span dir="ltr">{change.previousDisplayValue || "-"}</span></td>
+                                  <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300"><span dir="ltr">{change.nextDisplayValue || "-"}</span></td>
+                                  <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300">{change.changeType}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                  {!changeGroups.length ? (
+                    ))
+                  ) : (
                     <div className="p-4 text-center text-xs font-bold text-slate-500">
-                      تغییری ثبت نشده است.
+                      برای این درخواست تایید، تغییری ثبت نشده است.
                     </div>
-                  ) : null}
+                  )}
                 </div>
-              </section>
-              <section>
+              </section>              <section>
                 <h3 className="mb-2 text-sm font-black text-slate-900 dark:text-white">
                   سوابق تایید
                 </h3>
