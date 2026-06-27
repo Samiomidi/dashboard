@@ -1,8 +1,16 @@
 import { useMemo, useState } from "react";
 import { Header } from "../components/layout/Header";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
-import { APPROVAL_ACTION_LABELS, APPROVAL_STATUS_LABELS } from "../services/approvalWorkflowService";
-import type { AccessUser, ApprovalTask, DashboardData } from "../types/dashboard";
+import {
+  approvalTasksVisibleToUser,
+  APPROVAL_ACTION_LABELS,
+  APPROVAL_STATUS_LABELS,
+} from "../services/approvalWorkflowService";
+import type {
+  AccessUser,
+  ApprovalTask,
+  DashboardData,
+} from "../types/dashboard";
 
 type InboxTab = "pending" | "sent" | "rejected" | "published";
 
@@ -25,7 +33,10 @@ const tabs: Array<{ id: InboxTab; label: string }> = [
 
 function formatDate(value: string) {
   try {
-    return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+    return new Intl.DateTimeFormat("fa-IR", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(value));
   } catch {
     return value;
   }
@@ -37,51 +48,102 @@ function displayValue(value: unknown) {
   return String(value);
 }
 
-function collectChanges(previous: unknown, next: unknown, path = ""): Array<{ field: string; previous: string; next: string }> {
+function collectChanges(
+  previous: unknown,
+  next: unknown,
+  path = "",
+): Array<{ field: string; previous: string; next: string }> {
   if (JSON.stringify(previous) === JSON.stringify(next)) return [];
   if (Array.isArray(previous) || Array.isArray(next)) {
     const left = Array.isArray(previous) ? previous : [];
     const right = Array.isArray(next) ? next : [];
-    return Array.from({ length: Math.max(left.length, right.length) }).flatMap((_, index) => collectChanges(left[index], right[index], `${path}[${index + 1}]`));
+    return Array.from({ length: Math.max(left.length, right.length) }).flatMap(
+      (_, index) =>
+        collectChanges(left[index], right[index], `${path}[${index + 1}]`),
+    );
   }
-  if ((previous && typeof previous === "object") || (next && typeof next === "object")) {
-    const left = previous && typeof previous === "object" ? previous as Record<string, unknown> : {};
-    const right = next && typeof next === "object" ? next as Record<string, unknown> : {};
-    return [...new Set([...Object.keys(left), ...Object.keys(right)])].flatMap((key) => collectChanges(left[key], right[key], path ? `${path}.${key}` : key));
+  if (
+    (previous && typeof previous === "object") ||
+    (next && typeof next === "object")
+  ) {
+    const left =
+      previous && typeof previous === "object"
+        ? (previous as Record<string, unknown>)
+        : {};
+    const right =
+      next && typeof next === "object" ? (next as Record<string, unknown>) : {};
+    return [...new Set([...Object.keys(left), ...Object.keys(right)])].flatMap(
+      (key) =>
+        collectChanges(left[key], right[key], path ? `${path}.${key}` : key),
+    );
   }
-  return [{ field: path || "مقدار", previous: displayValue(previous), next: displayValue(next) }];
+  return [
+    {
+      field: path || "مقدار",
+      previous: displayValue(previous),
+      next: displayValue(next),
+    },
+  ];
 }
 
 function statusTone(status: ApprovalTask["status"]) {
-  if (status === "published") return "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300";
-  if (status === "rejected") return "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300";
-  if (status === "approved") return "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300";
+  if (status === "published")
+    return "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300";
+  if (status === "rejected")
+    return "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300";
+  if (status === "approved")
+    return "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300";
   return "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300";
 }
 
-export default function InboxScreen({ currentUser, data, isDark, onApprove, onBackHome, onReject, onToggleTheme }: InboxScreenProps) {
+export default function InboxScreen({
+  currentUser,
+  data,
+  isDark,
+  onApprove,
+  onBackHome,
+  onReject,
+  onToggleTheme,
+}: InboxScreenProps) {
   const [activeTab, setActiveTab] = useState<InboxTab>("pending");
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [rejectTaskId, setRejectTaskId] = useState("");
   const [rejectComment, setRejectComment] = useState("");
   const [message, setMessage] = useState("");
-  const usersById = useMemo(() => new Map((data.accessControl?.users ?? []).map((user) => [user.id, user])), [data.accessControl?.users]);
-  const visibleTasks = (data.approvalTasks ?? []).filter((task) => task.submitterUserId === currentUser.id || task.currentApproverUserId === currentUser.id || task.approverChainUserIds.includes(currentUser.id));
+  const usersById = useMemo(
+    () =>
+      new Map((data.accessControl?.users ?? []).map((user) => [user.id, user])),
+    [data.accessControl?.users],
+  );
+  const visibleTasks = approvalTasksVisibleToUser(data, currentUser);
   const tasks = visibleTasks.filter((task) => {
-    if (activeTab === "pending") return task.status === "pending" && task.currentApproverUserId === currentUser.id;
+    if (activeTab === "pending")
+      return (
+        task.status === "pending" &&
+        task.currentApproverUserId === currentUser.id
+      );
     if (activeTab === "sent") return task.submitterUserId === currentUser.id;
-    if (activeTab === "rejected") return task.status === "rejected" && (task.submitterUserId === currentUser.id || task.approverChainUserIds.includes(currentUser.id));
+    if (activeTab === "rejected") return task.status === "rejected" && task.submitterUserId === currentUser.id;
     return task.status === "published";
   });
-  const selectedTask = visibleTasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
-  const changes = selectedTask ? collectChanges(selectedTask.baseProject, selectedTask.proposedProject) : [];
+  const selectedTask =
+    visibleTasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
+  const changes = selectedTask
+    ? collectChanges(selectedTask.baseProject, selectedTask.proposedProject)
+    : [];
 
   function approve(task: ApprovalTask) {
     try {
       onApprove(task.id);
-      setMessage(task.currentApproverIndex === task.approverChainUserIds.length - 1 ? "درخواست تایید و منتشر شد." : "درخواست به تاییدکننده بعدی ارسال شد.");
+      setMessage(
+        task.currentApproverIndex === task.approverChainUserIds.length - 1
+          ? "تغییرات نهایی منتشر شد."
+          : "درخواست تایید شد.",
+      );
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "انجام عملیات ممکن نیست.");
+      setMessage(
+        error instanceof Error ? error.message : "انجام عملیات ممکن نیست.",
+      );
     }
   }
 
@@ -94,9 +156,11 @@ export default function InboxScreen({ currentUser, data, isDark, onApprove, onBa
       onReject(rejectTaskId, rejectComment.trim());
       setRejectTaskId("");
       setRejectComment("");
-      setMessage("درخواست رد شد و به ارسال‌کننده بازگشت.");
+      setMessage("درخواست رد شد.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "انجام عملیات ممکن نیست.");
+      setMessage(
+        error instanceof Error ? error.message : "انجام عملیات ممکن نیست.",
+      );
     }
   }
 
@@ -105,32 +169,205 @@ export default function InboxScreen({ currentUser, data, isDark, onApprove, onBa
       <Header isDark={isDark} onToggleTheme={onToggleTheme} />
       <section className="mx-auto w-full max-w-7xl p-3 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h1 className="text-xl font-black text-slate-900 dark:text-white">کارتابل</h1>
-          <button className="h-10 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300" onClick={onBackHome} type="button">بازگشت به خانه</button>
+          <h1 className="text-xl font-black text-slate-900 dark:text-white">
+            کارتابل
+          </h1>
+          <button
+            className="h-10 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300"
+            onClick={onBackHome}
+            type="button"
+          >
+            بازگشت به خانه
+          </button>
         </div>
         <div className="mb-4 flex flex-wrap gap-2">
-          {tabs.map((tab) => <button className={`h-10 rounded-lg px-4 text-xs font-black ${activeTab === tab.id ? "bg-emerald-600 text-white" : "border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300"}`} key={tab.id} onClick={() => { setActiveTab(tab.id); setSelectedTaskId(""); }} type="button">{tab.label}</button>)}
+          {tabs.map((tab) => (
+            <button
+              className={`h-10 rounded-lg px-4 text-xs font-black ${activeTab === tab.id ? "bg-emerald-600 text-white" : "border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300"}`}
+              key={tab.id}
+              onClick={() => {
+                setActiveTab(tab.id);
+                setSelectedTaskId("");
+              }}
+              type="button"
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
-        {message ? <div className="mb-4 rounded-lg bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-800 dark:bg-cyan-500/10 dark:text-cyan-200">{message}</div> : null}
+        {message ? (
+          <div className="mb-4 rounded-lg bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-800 dark:bg-cyan-500/10 dark:text-cyan-200">
+            {message}
+          </div>
+        ) : null}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
           <div className="grid content-start gap-3">
-            {!tasks.length ? <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">درخواستی در این بخش وجود ندارد.</div> : null}
+            {!tasks.length ? (
+              <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">
+                {activeTab === "pending" ? "درخواستی در انتظار اقدام شما نیست." : "موردی برای نمایش وجود ندارد."}
+              </div>
+            ) : null}
             {tasks.map((task) => {
-              const submitComment = task.history.find((item) => item.action === "submit")?.comment;
-              return <button className={`rounded-lg border bg-white p-4 text-right shadow-sm transition dark:bg-[#132136] ${selectedTask?.id === task.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} key={task.id} onClick={() => setSelectedTaskId(task.id)} type="button">
-                <div className="flex items-start justify-between gap-2"><span className="font-black text-slate-900 dark:text-white">پروژه: {task.projectName}</span><span className={`rounded-full px-2 py-1 text-[11px] font-black ${statusTone(task.status)}`}>{APPROVAL_STATUS_LABELS[task.status]}</span></div>
-                <div className="mt-3 grid gap-1 text-xs font-bold leading-6 text-slate-500 dark:text-slate-400"><span>ارسال‌کننده: {task.submitterUserName}</span><span>تاریخ ارسال: {formatDate(task.createdAt)}</span><span>مرحله تایید: {Math.min(task.currentApproverIndex + 1, task.approverChainUserIds.length)} از {task.approverChainUserIds.length}</span><span>توضیحات تغییرات: {submitComment || "-"}</span></div>
-              </button>;
+              const submitComment = task.history.find(
+                (item) => item.action === "submit",
+              )?.comment;
+              return (
+                <button
+                  className={`rounded-lg border bg-white p-4 text-right shadow-sm transition dark:bg-[#132136] ${selectedTask?.id === task.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`}
+                  key={task.id}
+                  onClick={() => setSelectedTaskId(task.id)}
+                  type="button"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-black text-slate-900 dark:text-white">
+                      پروژه: {task.projectName}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-1 text-[11px] font-black ${statusTone(task.status)}`}
+                    >
+                      {APPROVAL_STATUS_LABELS[task.status]}
+                    </span>
+                  </div>
+                  <div className="mt-3 grid gap-1 text-xs font-bold leading-6 text-slate-500 dark:text-slate-400">
+                    <span>ارسال‌کننده: {task.submitterUserName}</span>
+                    <span>تاریخ ارسال: {formatDate(task.createdAt)}</span>
+                    <span>
+                      مرحله تایید:{" "}
+                      {Math.min(
+                        task.currentApproverIndex + 1,
+                        task.approverChainUserIds.length,
+                      )}{" "}
+                      از {task.approverChainUserIds.length}
+                    </span>
+                    <span>توضیحات تغییرات: {submitComment || "-"}</span>
+                  </div>
+                </button>
+              );
             })}
           </div>
-          {selectedTask ? <div className="grid content-start gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-black text-slate-900 dark:text-white">{selectedTask.projectName}</h2><p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">تاییدکننده فعلی: {usersById.get(selectedTask.currentApproverUserId)?.firstName || "-"} {usersById.get(selectedTask.currentApproverUserId)?.lastName || ""}</p></div>{selectedTask.status === "pending" && selectedTask.currentApproverUserId === currentUser.id ? <div className="flex gap-2"><button className="h-10 rounded-lg border border-rose-300 px-4 text-xs font-black text-rose-700 dark:text-rose-300" onClick={() => { setRejectTaskId(selectedTask.id); setRejectComment(""); }} type="button">رد</button><button className="h-10 rounded-lg bg-emerald-600 px-4 text-xs font-black text-white" onClick={() => approve(selectedTask)} type="button">تایید</button></div> : null}</div>
-            <section><h3 className="mb-2 text-sm font-black text-slate-900 dark:text-white">تغییرات پیشنهادی نسبت به اطلاعات نهایی</h3><div className="max-h-80 overflow-auto rounded-lg border border-slate-200 dark:border-slate-700"><table className="w-full text-right text-xs"><thead className="sticky top-0 bg-slate-100 text-slate-600 dark:bg-[#0b1626] dark:text-slate-300"><tr><th className="p-2">فیلد</th><th className="p-2">مقدار نهایی</th><th className="p-2">مقدار پیشنهادی</th></tr></thead><tbody>{changes.map((change, index) => <tr className="border-t border-slate-100 dark:border-slate-700" key={`${change.field}-${index}`}><td className="p-2 font-bold text-slate-600 dark:text-slate-300">{change.field}</td><td className="p-2 text-slate-500 dark:text-slate-400">{change.previous}</td><td className="p-2 font-bold text-amber-700 dark:text-amber-300">{change.next}</td></tr>)}</tbody></table>{!changes.length ? <div className="p-4 text-center text-xs font-bold text-slate-500">تغییری ثبت نشده است.</div> : null}</div></section>
-            <section><h3 className="mb-2 text-sm font-black text-slate-900 dark:text-white">سوابق تایید</h3><div className="grid gap-2">{selectedTask.history.map((item, index) => <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600 dark:bg-[#0b1626] dark:text-slate-300" key={`${item.createdAt}-${index}`}><div className="flex flex-wrap justify-between gap-2"><span>{APPROVAL_ACTION_LABELS[item.action]} — {item.actorUserName}</span><span>{formatDate(item.createdAt)}</span></div>{item.comment ? <p className="mt-1 text-slate-500 dark:text-slate-400">{item.comment}</p> : null}</div>)}</div></section>
-          </div> : null}
+          {selectedTask ? (
+            <div className="grid content-start gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-black text-slate-900 dark:text-white">
+                    {selectedTask.projectName}
+                  </h2>
+                  <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+                    تاییدکننده فعلی:{" "}
+                    {usersById.get(selectedTask.currentApproverUserId)
+                      ?.firstName || "-"}{" "}
+                    {usersById.get(selectedTask.currentApproverUserId)
+                      ?.lastName || ""}
+                  </p>
+                </div>
+                {selectedTask.status === "pending" &&
+                selectedTask.currentApproverUserId === currentUser.id ? (
+                  <div className="flex gap-2">
+                    <button
+                      className="h-10 rounded-lg border border-rose-300 px-4 text-xs font-black text-rose-700 dark:text-rose-300"
+                      onClick={() => {
+                        setRejectTaskId(selectedTask.id);
+                        setRejectComment("");
+                      }}
+                      type="button"
+                    >
+                      رد
+                    </button>
+                    <button
+                      className="h-10 rounded-lg bg-emerald-600 px-4 text-xs font-black text-white"
+                      onClick={() => approve(selectedTask)}
+                      type="button"
+                    >
+                      تایید
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+              <section>
+                <h3 className="mb-2 text-sm font-black text-slate-900 dark:text-white">
+                  تغییرات پیشنهادی نسبت به اطلاعات نهایی
+                </h3>
+                <div className="max-h-80 overflow-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                  <table className="w-full text-right text-xs">
+                    <thead className="sticky top-0 bg-slate-100 text-slate-600 dark:bg-[#0b1626] dark:text-slate-300">
+                      <tr>
+                        <th className="p-2">فیلد</th>
+                        <th className="p-2">مقدار نهایی</th>
+                        <th className="p-2">مقدار پیشنهادی</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {changes.map((change, index) => (
+                        <tr
+                          className="border-t border-slate-100 dark:border-slate-700"
+                          key={`${change.field}-${index}`}
+                        >
+                          <td className="p-2 font-bold text-slate-600 dark:text-slate-300">
+                            {change.field}
+                          </td>
+                          <td className="p-2 text-slate-500 dark:text-slate-400">
+                            {change.previous}
+                          </td>
+                          <td className="p-2 font-bold text-amber-700 dark:text-amber-300">
+                            {change.next}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!changes.length ? (
+                    <div className="p-4 text-center text-xs font-bold text-slate-500">
+                      تغییری ثبت نشده است.
+                    </div>
+                  ) : null}
+                </div>
+              </section>
+              <section>
+                <h3 className="mb-2 text-sm font-black text-slate-900 dark:text-white">
+                  سوابق تایید
+                </h3>
+                <div className="grid gap-2">
+                  {selectedTask.history.map((item, index) => (
+                    <div
+                      className="rounded-lg bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600 dark:bg-[#0b1626] dark:text-slate-300"
+                      key={`${item.createdAt}-${index}`}
+                    >
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span>
+                          {APPROVAL_ACTION_LABELS[item.action]} —{" "}
+                          {item.actorUserName}
+                        </span>
+                        <span>{formatDate(item.createdAt)}</span>
+                      </div>
+                      {item.comment ? (
+                        <p className="mt-1 text-slate-500 dark:text-slate-400">
+                          {item.comment}
+                        </p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          ) : null}
         </div>
       </section>
-      <ConfirmModal cancelLabel="انصراف" confirmLabel="رد درخواست" description="با رد درخواست، اطلاعات پیشنهادی منتشر نمی‌شود و به ارسال‌کننده بازمی‌گردد." isDanger isOpen={Boolean(rejectTaskId)} onCancel={() => { setRejectTaskId(""); setRejectComment(""); }} onConfirm={reject} onTextareaChange={setRejectComment} textareaLabel="علت رد" textareaValue={rejectComment} title="رد درخواست" />
+      <ConfirmModal
+        cancelLabel="انصراف"
+        confirmLabel="رد درخواست"
+        description="با رد درخواست، اطلاعات پیشنهادی منتشر نمی‌شود و به ارسال‌کننده بازمی‌گردد."
+        isDanger
+        isOpen={Boolean(rejectTaskId)}
+        onCancel={() => {
+          setRejectTaskId("");
+          setRejectComment("");
+        }}
+        onConfirm={reject}
+        onTextareaChange={setRejectComment}
+        textareaLabel="علت رد"
+        textareaValue={rejectComment}
+        title="رد درخواست"
+      />
     </main>
   );
 }

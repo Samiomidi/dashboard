@@ -1,5 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { BellIcon, FolderIcon, GridIcon, LayoutIcon, MoonIcon, SunIcon } from "../icons";
+import {
+  BellIcon,
+  FolderIcon,
+  GridIcon,
+  LayoutIcon,
+  MoonIcon,
+  SunIcon,
+} from "../icons";
 import type { DelegationContext } from "../../types/dashboard";
 
 interface HeaderProps {
@@ -10,9 +17,12 @@ interface HeaderProps {
 
 function focusReturnedBugReport(attempt = 0) {
   const reportId = sessionStorage.getItem("bugReportReturnReportId");
-  const report = reportId ? document.querySelector<HTMLElement>(`[data-bug-report-id="${reportId}"]`) : null;
+  const report = reportId
+    ? document.querySelector<HTMLElement>(`[data-bug-report-id="${reportId}"]`)
+    : null;
   if (!report) {
-    if (attempt < 16) window.setTimeout(() => focusReturnedBugReport(attempt + 1), 250);
+    if (attempt < 16)
+      window.setTimeout(() => focusReturnedBugReport(attempt + 1), 250);
     return;
   }
   report.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -26,32 +36,46 @@ function focusReturnedBugReport(attempt = 0) {
   }, 4500);
 }
 
-export function Header({ delegationContext, isDark, onToggleTheme }: HeaderProps) {
-  const [canReturnToBugReport, setCanReturnToBugReport] = useState(() => sessionStorage.getItem("bugReportReturnActive") === "1");
-  const [inboxCount, setInboxCount] = useState(() => Number(sessionStorage.getItem("dashboard-inbox-pending-count") ?? 0));
+export function Header({
+  delegationContext,
+  isDark,
+  onToggleTheme,
+}: HeaderProps) {
+  const [canReturnToBugReport, setCanReturnToBugReport] = useState(
+    () => sessionStorage.getItem("bugReportReturnActive") === "1",
+  );
+  const [inboxCount, setInboxCount] = useState(() =>
+    Number(sessionStorage.getItem("dashboard-inbox-pending-count") ?? 0),
+  );
   const pathname = window.location.pathname;
   const pageTitle = pathname.startsWith("/admin")
     ? "پنل ادمین"
     : pathname.startsWith("/inbox")
       ? "کارتابل"
-    : pathname.startsWith("/reporting")
-      ? "پنل گزارش‌دهی"
-      : "داشبورد مدیریتی";
+      : pathname.startsWith("/reporting")
+        ? "پنل گزارش‌دهی"
+        : "داشبورد مدیریتی";
 
   useEffect(() => {
     function handleReturnState(event: Event) {
-      setCanReturnToBugReport(Boolean((event as CustomEvent<{ active?: boolean }>).detail?.active));
+      setCanReturnToBugReport(
+        Boolean((event as CustomEvent<{ active?: boolean }>).detail?.active),
+      );
     }
     window.addEventListener("bugreport:return-state", handleReturnState);
-    return () => window.removeEventListener("bugreport:return-state", handleReturnState);
+    return () =>
+      window.removeEventListener("bugreport:return-state", handleReturnState);
   }, []);
 
   useEffect(() => {
     function handleInboxCount(event: Event) {
-      setInboxCount(Number((event as CustomEvent<{ count?: number }>).detail?.count ?? 0));
+      setInboxCount(
+        Number((event as CustomEvent<{ count?: number }>).detail?.count ?? 0),
+      );
     }
     window.addEventListener("dashboard:inbox-count", handleInboxCount);
-    return () => window.removeEventListener("dashboard:inbox-count", handleInboxCount);
+    return () =>
+      window.removeEventListener("dashboard:inbox-count", handleInboxCount);
   }, []);
 
   return (
@@ -65,17 +89,24 @@ export function Header({ delegationContext, isDark, onToggleTheme }: HeaderProps
       <div className="flex items-center gap-2 text-slate-700 sm:gap-4 dark:text-slate-200">
         {delegationContext?.sources.length ? (
           <div className="group relative">
-            <button className="h-9 rounded-lg border border-cyan-200 bg-cyan-50 px-3 text-xs font-black text-cyan-700 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-200" type="button">
+            <button
+              className="h-9 rounded-lg border border-cyan-200 bg-cyan-50 px-3 text-xs font-black text-cyan-700 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-200"
+              type="button"
+            >
               جانشین {delegationContext.sources.length} نفر
             </button>
             <div className="pointer-events-none invisible absolute left-0 top-[calc(100%+0.5rem)] z-[500] w-56 rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold leading-6 text-slate-600 opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200">
-              {delegationContext.sources.map((source) => <div key={source.id}>{source.name}</div>)}
+              {delegationContext.sources.map((source) => (
+                <div key={source.id}>{source.name}</div>
+              ))}
             </div>
           </div>
         ) : null}
         <button
           className="logout-icon-button h-9 w-9 rounded-lg text-rose-500 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10"
-          onClick={() => window.dispatchEvent(new CustomEvent("dashboard:logout"))}
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent("dashboard:logout"))
+          }
           type="button"
         >
           خروج از حساب
@@ -84,7 +115,9 @@ export function Header({ delegationContext, isDark, onToggleTheme }: HeaderProps
           <button
             className="h-9 rounded-lg bg-rose-600 px-3 text-xs font-black text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-700"
             onClick={() => {
-              window.dispatchEvent(new CustomEvent("bugreport:return-to-admin"));
+              window.dispatchEvent(
+                new CustomEvent("bugreport:return-to-admin"),
+              );
               window.setTimeout(() => focusReturnedBugReport(), 500);
             }}
             type="button"
@@ -106,8 +139,11 @@ export function Header({ delegationContext, isDark, onToggleTheme }: HeaderProps
           type="button"
         >
           <FolderIcon className="h-5 w-5" />
-          <span className="hidden sm:inline">کارتابل</span>
-          {inboxCount > 0 ? <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{inboxCount.toLocaleString("fa-IR")}</span> : null}
+          {inboxCount > 0 ? (
+            <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">
+              {inboxCount.toLocaleString("fa-IR")}
+            </span>
+          ) : null}
         </button>
         <IconButton
           label={isDark ? "حالت روشن" : "حالت تاریک"}

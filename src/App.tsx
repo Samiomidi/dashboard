@@ -14,7 +14,7 @@ import { useDashboardFilters } from "./hooks/useDashboardFilters";
 import { type AppMode, useDashboardRouting } from "./hooks/useDashboardRouting";
 import { adminChangeSummary } from "./services/dashboardChangeSummary";
 import { installAdminUnsavedGuard } from "./services/adminUnsavedGuard";
-import { approveApprovalTask, rejectApprovalTask, submitProjectForApproval } from "./services/approvalWorkflowService";
+import { approvalTasksVisibleToUser, approveApprovalTask, rejectApprovalTask, submitProjectForApproval } from "./services/approvalWorkflowService";
 import {
   deriveProject,
   getClientTypeMap,
@@ -1354,7 +1354,7 @@ export default function App() {
         {mode === "inbox" && currentUser && (
           <InboxScreen
             currentUser={currentUser}
-            data={finalData}
+            data={{ ...finalData, approvalTasks: approvalTasksVisibleToUser(finalData, currentUser) }}
             isDark={isDark}
             onApprove={handleApproveTask}
             onBackHome={() => navigate("home")}
