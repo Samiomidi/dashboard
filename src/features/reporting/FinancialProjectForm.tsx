@@ -13,6 +13,7 @@ interface FinancialProjectFormProps {
   calculatorState: CalculatorState | null;
   calculatedDraft: ProjectRecord;
   draft: ProjectRecord;
+  finalizedProject: ProjectRecord;
   onCalculatorStateChange: (state: CalculatorState) => void;
   patchDraft: PatchDraft;
   validation: ReportingValidationResult["financial"];
@@ -21,6 +22,7 @@ interface FinancialProjectFormProps {
 interface BudgetingProjectFormProps {
   calculatorState: CalculatorState | null;
   draft: ProjectRecord;
+  finalizedProject: ProjectRecord;
   onCalculatorStateChange: (state: CalculatorState) => void;
   patchDraft: PatchDraft;
   validation: ReportingValidationResult["financial"];
@@ -168,7 +170,7 @@ function ComputedFinancialMetric({ detail, formula, source, title, value }: { de
   );
 }
 
-function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUnit, onChange, renderAddon, rows, title }: { getError?: (index: number) => string | undefined; getFormula?: (index: number) => string | undefined; getLabel?: (label: string, index: number) => string; getReadOnly?: (index: number) => boolean; getUnit?: (label: string, index: number) => string; onChange: (rows: PairRow[]) => void; renderAddon?: (index: number) => ReactNode; rows: PairRow[]; title: string }) {
+function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUnit, onChange, previousRows, renderAddon, rows, title }: { getError?: (index: number) => string | undefined; getFormula?: (index: number) => string | undefined; getLabel?: (label: string, index: number) => string; getReadOnly?: (index: number) => boolean; getUnit?: (label: string, index: number) => string; onChange: (rows: PairRow[]) => void; previousRows?: PairRow[]; renderAddon?: (index: number) => ReactNode; rows: PairRow[]; title: string }) {
   function updateValue(index: number, value: string) {
     const [label] = rows[index];
     const unit = getUnit ? getUnit(label, index) : "";
@@ -182,6 +184,8 @@ function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUni
       <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">{title}</h3>
       <div className="grid gap-3 md:grid-cols-2">
         {rows.map(([label, value], index) => {
+          const previousValue = previousRows?.[index]?.[1];
+          const changed = previousValue !== undefined && String(previousValue ?? "") !== String(value ?? "");
           const displayLabel = getLabel ? getLabel(label, index) : label;
           const formula = getFormula?.(index);
           const addon = renderAddon?.(index);
@@ -192,7 +196,8 @@ function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUni
                   <span>{displayLabel}</span>
                   {formula ? <FormulaTooltip formula={formula} source={title} title={displayLabel} tone="emerald" /> : null}
                 </div>
-                <div className="flex flex-wrap items-baseline gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200" dir="ltr">
+                {changed ? <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">مقدار قبلی: {previousValue || "-"}</div> : null}
+                <div className={`flex flex-wrap items-baseline gap-2 rounded-lg border bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 dark:bg-slate-800/60 dark:text-slate-200 ${changed ? "border-amber-400 dark:border-amber-400" : "border-slate-200 dark:border-slate-700"}`} dir="ltr">
                   <span>{value || "0"}</span>
                   {addon}
                 </div>
@@ -208,6 +213,7 @@ function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUni
                   <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{displayLabel}</span>
                   {addon}
                 </div>
+                {changed ? <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300">مقدار قبلی: {previousValue || "-"}</span> : null}
                 {error ? <span className="text-xs font-bold text-rose-500">{error}</span> : null}
                 <div className="relative">
                   <input
@@ -216,7 +222,7 @@ function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUni
                     } ${
                       error
                         ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
-                        : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
+                        : changed ? "border-amber-400 focus:border-amber-500 dark:border-amber-400" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
                     }`}
                     inputMode="numeric"
                     onChange={(event) => {
@@ -242,6 +248,7 @@ function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUni
               key={`${label}-${index}`}
               label={displayLabel}
               onChange={(nextValue) => updateValue(index, nextValue)}
+              previousValue={previousValue}
               unit={getUnit ? getUnit(label, index) : ""}
               value={value}
             />
@@ -252,7 +259,7 @@ function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUni
   );
 }
 
-export function FinancialProjectForm({ calculatorState, calculatedDraft, draft, onCalculatorStateChange, patchDraft, validation }: FinancialProjectFormProps) {
+export function FinancialProjectForm({ calculatorState, calculatedDraft, draft, finalizedProject, onCalculatorStateChange, patchDraft, validation }: FinancialProjectFormProps) {
   const financialRealizationValue = calculatedDraft.dashboard.budgetUsageChart.data[0] ?? 0;
   const costToBudgetValue = calculatedDraft.dashboard.costToBudgetChart.data[0] ?? 0;
   const actualCost = parseNumber(calculatedDraft.dashboard.costRows?.[0]?.[1]);
@@ -277,13 +284,13 @@ export function FinancialProjectForm({ calculatorState, calculatedDraft, draft, 
           <ComputedFinancialMetric detail={`${formatOperand(received)} / ${formatOperand(plannedFinancial)}`} formula={FINANCIAL_REALIZATION_FORMULA} source={FINANCIAL_REALIZATION_SOURCE} title={FINANCIAL_KPI_TITLE} value={financialRealizationValue} />
         </div>
       </div>
-      <NumericPairEditor getError={(index) => validation.pairErrors[`costRows.${index + 1}`]} getFormula={(index) => index === 4 ? "مانده پرداخت = صورت وضعیت‌های تایید شده - صورت وضعیت‌های پرداخت شده - پیش دریافت" : undefined} getReadOnly={(index) => index === 4} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.costRows = applyPaymentRemaining([next.dashboard.costRows[0], ...rows]); next.dashboard.contractRows = applyReceivedAmount(next.dashboard.costRows, next.dashboard.contractRows); })} renderAddon={(index) => index === 4 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({paymentRemainingOperandText})</div> : null} rows={draft.dashboard.costRows.slice(1)} title="صورت وضعیت‌ها" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`contractRows.${index}`]} getFormula={(index) => index === 2 ? "مبلغ کل دریافتی تا کنون = صورت وضعیت‌های پرداخت شده + پیش دریافت" : index === 3 ? "مبلغ باقی‌مانده قرارداد = مبلغ کل قرارداد/متمم/الحاقیه‌ها - مبلغ کل دریافتی تا کنون" : undefined} getReadOnly={(index) => index === 2 || index === 3} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.contractRows = applyReceivedAmount(next.dashboard.costRows, rows); })} renderAddon={(index) => index === 2 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({receivedOperandText})</div> : index === 3 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({contractRemainingOperandText})</div> : null} rows={draft.dashboard.contractRows} title="اطلاعات قرارداد" />
+      <NumericPairEditor getError={(index) => validation.pairErrors[`costRows.${index + 1}`]} getFormula={(index) => index === 4 ? "مانده پرداخت = صورت وضعیت‌های تایید شده - صورت وضعیت‌های پرداخت شده - پیش دریافت" : undefined} getReadOnly={(index) => index === 4} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.costRows = applyPaymentRemaining([next.dashboard.costRows[0], ...rows]); next.dashboard.contractRows = applyReceivedAmount(next.dashboard.costRows, next.dashboard.contractRows); })} previousRows={finalizedProject.dashboard.costRows.slice(1)} renderAddon={(index) => index === 4 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({paymentRemainingOperandText})</div> : null} rows={draft.dashboard.costRows.slice(1)} title="صورت وضعیت‌ها" />
+      <NumericPairEditor getError={(index) => validation.pairErrors[`contractRows.${index}`]} getFormula={(index) => index === 2 ? "مبلغ کل دریافتی تا کنون = صورت وضعیت‌های پرداخت شده + پیش دریافت" : index === 3 ? "مبلغ باقی‌مانده قرارداد = مبلغ کل قرارداد/متمم/الحاقیه‌ها - مبلغ کل دریافتی تا کنون" : undefined} getReadOnly={(index) => index === 2 || index === 3} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.contractRows = applyReceivedAmount(next.dashboard.costRows, rows); })} previousRows={finalizedProject.dashboard.contractRows} renderAddon={(index) => index === 2 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({receivedOperandText})</div> : index === 3 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({contractRemainingOperandText})</div> : null} rows={draft.dashboard.contractRows} title="اطلاعات قرارداد" />
     </div>
   );
 }
 
-export function BudgetingProjectForm({ calculatorState, draft, onCalculatorStateChange, patchDraft, validation }: BudgetingProjectFormProps) {
+export function BudgetingProjectForm({ calculatorState, draft, finalizedProject, onCalculatorStateChange, patchDraft, validation }: BudgetingProjectFormProps) {
   const currencyType = draft.currencyType ?? "";
   const isRialOnly = isRialOnlyProject(draft);
   const budgetCurrencyLabel = draft.contractFinancialType === "ارزی" || draft.contractFinancialType === "ریالی، ارزی" ? `بودجه ارزی${currencyType ? ` (${currencyType})` : ""}` : "بودجه ارزی";
@@ -304,6 +311,9 @@ export function BudgetingProjectForm({ calculatorState, draft, onCalculatorState
     ...draft.dashboard.actualCosts,
     draft.dashboard.costRows[0] ?? ["هزینه انجام شده کل", ""],
   ];
+  const finalizedVisibleBudgetRows = isRialOnly ? finalizedProject.dashboard.budgetRows.slice(0, 1) : finalizedProject.dashboard.budgetRows;
+  const finalizedBudgetInfoRows: PairRow[] = [finalizedProject.dashboard.budgetEquivalent, ...finalizedVisibleBudgetRows, finalizedProject.dashboard.budgetRemaining];
+  const finalizedBudgetConsumedRows = [...finalizedProject.dashboard.actualCosts, finalizedProject.dashboard.costRows[0]];
   const budgetingCalculatorOptions = [
     { key: "budgetEquivalent", label: draft.dashboard.budgetEquivalent[0], value: formatRialText(budgetTotal) },
     { key: "budgetRemaining", label: draft.dashboard.budgetRemaining[0], value: formatRialText(budgetRemaining) },
@@ -315,9 +325,9 @@ export function BudgetingProjectForm({ calculatorState, draft, onCalculatorState
   return (
     <div className="grid gap-5">
       <FinancialCalculator onStateChange={onCalculatorStateChange} options={budgetingCalculatorOptions} state={calculatorState} />
-      <NumericPairEditor getError={(index) => index > 0 && index <= visibleBudgetRows.length ? validation.pairErrors[`budgetRows.${index - 1}`] : undefined} getFormula={(index) => index === 0 ? (isRialOnly ? "معادل ریالی کل بودجه = بودجه ریالی" : "معادل ریالی کل بودجه = بودجه ریالی + (بودجه ارزی × نرخ تبدیل)") : index === visibleBudgetRows.length + 1 ? "باقی‌مانده بودجه = معادل ریالی کل بودجه - هزینه انجام شده کل" : undefined} getLabel={(label, index) => (index === 2 && !isRialOnly ? budgetCurrencyLabel : label)} getReadOnly={(index) => index === 0 || index === visibleBudgetRows.length + 1} getUnit={(label, index) => { if (index === 0 || index === visibleBudgetRows.length + 1) return ""; if (index === 2 && !isRialOnly) return currencyType; return "ریال"; }} onChange={(rows) => patchDraft((next) => { const nextBudgetRows = [...next.dashboard.budgetRows]; rows.slice(1, 1 + visibleBudgetRows.length).forEach((row, index) => { nextBudgetRows[index] = row; }); next.dashboard.budgetRows = nextBudgetRows; if (isRialOnlyProject(next)) { if (next.dashboard.budgetRows[1]) next.dashboard.budgetRows[1][1] = "0"; if (next.dashboard.budgetRows[2]) next.dashboard.budgetRows[2][1] = "0"; } const nextBudgetTotal = projectBudget(next); next.dashboard.budgetEquivalent[1] = formatRialText(nextBudgetTotal); next.dashboard.budgetRemaining[1] = formatRialText(nextBudgetTotal - parseNumber(next.dashboard.costRows[0]?.[1])); })} renderAddon={(index) => index === 0 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({budgetOperandText})</div> : index === visibleBudgetRows.length + 1 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({budgetRemainingOperandText})</div> : null} rows={budgetInfoRows} title="اطلاعات بودجه" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`definedCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.definedCosts = rows; })} rows={draft.dashboard.definedCosts} title="بودجه تعریف شده" />
-      <NumericPairEditor getError={(index) => index < draft.dashboard.actualCosts.length ? validation.pairErrors[`actualCosts.${index}`] : validation.pairErrors["costRows.0"]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.actualCosts = rows.slice(0, draft.dashboard.actualCosts.length); next.dashboard.costRows = [rows[draft.dashboard.actualCosts.length], ...next.dashboard.costRows.slice(1)]; })} rows={budgetConsumedRows} title="بودجه مصرف شده" />
+      <NumericPairEditor getError={(index) => index > 0 && index <= visibleBudgetRows.length ? validation.pairErrors[`budgetRows.${index - 1}`] : undefined} getFormula={(index) => index === 0 ? (isRialOnly ? "معادل ریالی کل بودجه = بودجه ریالی" : "معادل ریالی کل بودجه = بودجه ریالی + (بودجه ارزی × نرخ تبدیل)") : index === visibleBudgetRows.length + 1 ? "باقی‌مانده بودجه = معادل ریالی کل بودجه - هزینه انجام شده کل" : undefined} getLabel={(label, index) => (index === 2 && !isRialOnly ? budgetCurrencyLabel : label)} getReadOnly={(index) => index === 0 || index === visibleBudgetRows.length + 1} getUnit={(label, index) => { if (index === 0 || index === visibleBudgetRows.length + 1) return ""; if (index === 2 && !isRialOnly) return currencyType; return "ریال"; }} onChange={(rows) => patchDraft((next) => { const nextBudgetRows = [...next.dashboard.budgetRows]; rows.slice(1, 1 + visibleBudgetRows.length).forEach((row, index) => { nextBudgetRows[index] = row; }); next.dashboard.budgetRows = nextBudgetRows; if (isRialOnlyProject(next)) { if (next.dashboard.budgetRows[1]) next.dashboard.budgetRows[1][1] = "0"; if (next.dashboard.budgetRows[2]) next.dashboard.budgetRows[2][1] = "0"; } const nextBudgetTotal = projectBudget(next); next.dashboard.budgetEquivalent[1] = formatRialText(nextBudgetTotal); next.dashboard.budgetRemaining[1] = formatRialText(nextBudgetTotal - parseNumber(next.dashboard.costRows[0]?.[1])); })} previousRows={finalizedBudgetInfoRows} renderAddon={(index) => index === 0 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({budgetOperandText})</div> : index === visibleBudgetRows.length + 1 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({budgetRemainingOperandText})</div> : null} rows={budgetInfoRows} title="اطلاعات بودجه" />
+      <NumericPairEditor getError={(index) => validation.pairErrors[`definedCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.definedCosts = rows; })} previousRows={finalizedProject.dashboard.definedCosts} rows={draft.dashboard.definedCosts} title="بودجه تعریف شده" />
+      <NumericPairEditor getError={(index) => index < draft.dashboard.actualCosts.length ? validation.pairErrors[`actualCosts.${index}`] : validation.pairErrors["costRows.0"]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.actualCosts = rows.slice(0, draft.dashboard.actualCosts.length); next.dashboard.costRows = [rows[draft.dashboard.actualCosts.length], ...next.dashboard.costRows.slice(1)]; })} previousRows={finalizedBudgetConsumedRows} rows={budgetConsumedRows} title="بودجه مصرف شده" />
     </div>
   );
 }

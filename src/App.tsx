@@ -735,6 +735,7 @@ export default function App() {
   const {
     dashboardData,
     discardDraft,
+    finalData,
     pendingDraft,
     persistData,
     saveProject,
@@ -1359,6 +1360,7 @@ export default function App() {
             clone={clone}
             data={scopedReportingData}
             draftOwnerId={draftOwnerId}
+            finalizedData={finalData}
             delegationContext={delegationContext}
             deriveProject={deriveProject}
             downloadTabExcel={downloadTabExcel}

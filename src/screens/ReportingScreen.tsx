@@ -27,6 +27,7 @@ interface ReportingScreenProps {
   clone: <T>(value: T) => T;
   data: DashboardData;
   draftOwnerId: string;
+  finalizedData: DashboardData;
   delegationContext?: DelegationContext;
   deriveProject: (project: ProjectRecord) => ProjectRecord;
   downloadTabExcel: (
@@ -68,6 +69,7 @@ export default function ReportingScreen({
   clone,
   data,
   draftOwnerId,
+  finalizedData,
   delegationContext,
   deriveProject,
   downloadTabExcel,
@@ -514,6 +516,7 @@ export default function ReportingScreen({
                       }
                       currencyType={draft.currencyType ?? ""}
                       draft={draft}
+                      finalizedProject={pendingDraft?.id === draft.id ? finalizedData.projects.find((project) => project.id === draft.id) ?? draft : draft}
                       errors={reportingValidation.general}
                       isEditing={isGeneralEditing}
                       onCancel={() =>
@@ -556,6 +559,7 @@ export default function ReportingScreen({
                     <ProgressProjectForm
                       calculatedDraft={calculatedDraft}
                       draft={draft}
+                      finalizedProject={pendingDraft?.id === draft.id ? finalizedData.projects.find((project) => project.id === draft.id) ?? draft : draft}
                       patchDraft={patchDraft}
                       validation={reportingValidation.progress}
                     />
@@ -575,6 +579,7 @@ export default function ReportingScreen({
                     <FinancialProjectForm
                       calculatorState={activeCalculatorStates.financial}
                       draft={draft}
+                      finalizedProject={pendingDraft?.id === draft.id ? finalizedData.projects.find((project) => project.id === draft.id) ?? draft : draft}
                       onCalculatorStateChange={(state) => updateCalculatorState("financial", state)}
                       patchDraft={patchDraft}
                       validation={reportingValidation.financial}
@@ -595,6 +600,7 @@ export default function ReportingScreen({
                     <BudgetingProjectForm
                       calculatorState={activeCalculatorStates.budgeting}
                       draft={draft}
+                      finalizedProject={pendingDraft?.id === draft.id ? finalizedData.projects.find((project) => project.id === draft.id) ?? draft : draft}
                       onCalculatorStateChange={(state) => updateCalculatorState("budgeting", state)}
                       patchDraft={patchDraft}
                       validation={reportingValidation.financial}

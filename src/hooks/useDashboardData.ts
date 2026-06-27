@@ -109,6 +109,7 @@ export function useDashboardData({
   return {
     dashboardData,
     discardDraft,
+    finalData,
     pendingDraft,
     persistData,
     saveProject,

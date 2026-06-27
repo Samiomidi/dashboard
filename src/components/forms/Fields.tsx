@@ -16,6 +16,7 @@ interface TextFieldProps {
   label: string;
   name?: string;
   onChange: (value: string) => void;
+  previousValue?: string | number | null;
   value: string | number | null | undefined;
 }
 
@@ -30,11 +31,13 @@ interface SelectFieldProps {
   name?: string;
   onChange: (value: string) => void;
   options: Array<string | number | null | undefined>;
+  previousValue?: string | number | null;
   value: string | null | undefined;
 }
 
 interface ReadOnlyFieldProps {
   label: string;
+  previousValue?: string | number | null;
   value: string | number | null | undefined;
 }
 
@@ -42,6 +45,7 @@ interface ValidatedPersianDateFieldProps {
   error?: string;
   label: string;
   onChange: (value: string) => void;
+  previousValue?: string | number | null;
   value: string | null | undefined;
 }
 
@@ -51,6 +55,15 @@ function normalizeOption(option: string | number | null | undefined) {
 
 function uniqueValues(values: Array<string | number | null | undefined> = []) {
   return [...new Set(values.map(normalizeOption).filter(Boolean))];
+}
+
+function draftDiff(previousValue: unknown, value: unknown) {
+  const hasPrevious = previousValue !== undefined;
+  return { changed: hasPrevious && String(previousValue ?? "") !== String(value ?? ""), previousText: String(previousValue ?? "-") };
+}
+
+function PreviousValue({ changed, value }: { changed: boolean; value: string }) {
+  return changed ? <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300">مقدار قبلی: {value}</span> : null;
 }
 
 export function FormGrid({ children }: FormGridProps) {
@@ -68,10 +81,12 @@ export function TextField({
   label,
   name,
   onChange,
+  previousValue,
   value,
 }: TextFieldProps) {
   const generatedName = useId();
   const isProjectNameField = label === "نام پروژه";
+  const diff = draftDiff(previousValue, value);
   return (
     <label
       className={`grid min-w-0 flex-1 gap-1 text-right ${
@@ -81,6 +96,7 @@ export function TextField({
       <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
         {label}
       </span>
+      <PreviousValue changed={diff.changed} value={diff.previousText} />
       {error ? (
         <span className="text-xs font-bold text-rose-500">{error}</span>
       ) : helperText ? (
@@ -95,7 +111,7 @@ export function TextField({
         className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${
           error
             ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
-            : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
+            : diff.changed ? "border-amber-400 focus:border-amber-500 focus:ring-amber-500/20 dark:border-amber-400" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
         }`}
         data-form-type="other"
         data-lpignore="true"
@@ -115,6 +131,7 @@ export function SelectField({
   name,
   onChange,
   options,
+  previousValue,
   value,
 }: SelectFieldProps) {
   const searchInputName = useId();
@@ -122,6 +139,7 @@ export function SelectField({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const diff = draftDiff(previousValue, value);
   const safeOptions = uniqueValues(value ? [...options, value] : options);
   const visibleOptions = safeOptions.filter((option) =>
     option.toLowerCase().includes(query.trim().toLowerCase()),
@@ -157,6 +175,7 @@ export function SelectField({
       <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
         {label}
       </span>
+      <PreviousValue changed={diff.changed} value={diff.previousText} />
       {error ? (
         <span className="text-xs font-bold text-rose-500">{error}</span>
       ) : null}
@@ -164,7 +183,7 @@ export function SelectField({
         className={`flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border bg-white px-3 text-right text-sm font-bold text-slate-800 outline-none transition hover:border-slate-300 focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${
           error
             ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
-            : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
+            : diff.changed ? "border-amber-400 focus:border-amber-500 focus:ring-amber-500/20 dark:border-amber-400" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
         }`}
         data-enter-navigation="field"
         onClick={toggleOpen}
@@ -234,13 +253,15 @@ export function SelectField({
   );
 }
 
-export function ReadOnlyField({ label, value }: ReadOnlyFieldProps) {
+export function ReadOnlyField({ label, previousValue, value }: ReadOnlyFieldProps) {
+  const diff = draftDiff(previousValue, value);
   return (
     <label className="grid min-w-0 flex-1 gap-1 text-right">
       <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
         {label}
       </span>
-      <div className="flex h-10 min-w-0 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-black text-slate-600 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-300">
+      <PreviousValue changed={diff.changed} value={diff.previousText} />
+      <div className={`flex h-10 min-w-0 items-center rounded-lg border bg-slate-50 px-3 text-sm font-black text-slate-600 dark:bg-[#07111f] dark:text-slate-300 ${diff.changed ? "border-amber-400 dark:border-amber-400" : "border-slate-200 dark:border-slate-700"}`}>
         {value === undefined || value === null || value === "" ? "-" : value}
       </div>
     </label>
@@ -252,16 +273,19 @@ export function NumberField({
   helperText,
   label,
   onChange,
+  previousValue,
   value,
   unit = "",
 }: NumberFieldProps) {
   const displayValue = formatGroupedInputNumber(value);
+  const diff = draftDiff(previousValue, value);
 
   return (
     <label className="grid min-w-0 flex-1 gap-1 text-right">
       <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
         {label}
       </span>
+      <PreviousValue changed={diff.changed} value={diff.previousText} />
       {error ? (
         <span className="text-xs font-bold text-rose-500">{error}</span>
       ) : helperText ? (
@@ -276,7 +300,7 @@ export function NumberField({
           } ${
             error
               ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
-              : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
+              : diff.changed ? "border-amber-400 focus:border-amber-500 focus:ring-amber-500/20 dark:border-amber-400" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"
           }`}
           inputMode="numeric"
           onChange={(event) => {
@@ -301,15 +325,18 @@ export function ValidatedPersianDateField({
   error,
   label,
   onChange,
+  previousValue,
   value,
 }: ValidatedPersianDateFieldProps) {
   const inputValue = value ?? "";
+  const diff = draftDiff(previousValue, value);
 
   return (
     <div className="relative z-20 grid min-w-0 flex-1 gap-1 text-right">
       <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
         {label}
       </span>
+      <PreviousValue changed={diff.changed} value={diff.previousText} />
       {error ? (
         <span className="text-xs font-bold text-rose-500">{error}</span>
       ) : null}
@@ -329,7 +356,7 @@ export function ValidatedPersianDateField({
             className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:bg-[#132136] dark:text-slate-100 ${
               error
                 ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500"
-                : "border-slate-200 dark:border-slate-700"
+                : diff.changed ? "border-amber-400 dark:border-amber-400" : "border-slate-200 dark:border-slate-700"
             }`}
             onChange={(event) => {
               const nextValue = toEnglishDigits(event.target.value);

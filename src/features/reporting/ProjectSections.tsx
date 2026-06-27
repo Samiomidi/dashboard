@@ -107,6 +107,7 @@ interface GeneralFormProps {
   contractFinancialType: string;
   currencyType: string;
   draft: ProjectRecord;
+  finalizedProject: ProjectRecord;
   errors: ReportingValidationResult["general"];
   isEditing: boolean;
   onCancel: () => void;
@@ -118,20 +119,24 @@ interface GeneralFormProps {
 
 interface ProjectFormProps {
   draft: ProjectRecord;
+  finalizedProject: ProjectRecord;
   patchDraft: PatchDraft;
 }
 
 function FormulaReadOnlyField({
   label,
+  previousValue,
   value,
 }: {
   label: string;
+  previousValue?: string | number;
   value: string | number;
 }) {
   const formula = PERFORMANCE_FORMULAS[label];
+  const changed = previousValue !== undefined && String(previousValue) !== String(value);
 
   return (
-    <div className="relative min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]">
+    <div className={`relative min-w-0 rounded-lg border bg-slate-50 p-3 dark:bg-[#132136] ${changed ? "border-amber-400 dark:border-amber-400" : "border-slate-200 dark:border-slate-700"}`}>
       <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
         <span className="min-w-0 truncate text-xs font-bold text-slate-500 dark:text-slate-400">
           {label}
@@ -156,6 +161,7 @@ function SCurveField({
   error,
   label,
   onChange,
+  previousValue,
   readOnly = false,
   unit = "",
   value,
@@ -163,10 +169,12 @@ function SCurveField({
   error?: string;
   label: string;
   onChange: (value: string) => void;
+  previousValue?: string | number | null;
   readOnly?: boolean;
   unit?: string;
   value: string | number | null | undefined;
 }) {
+  const changed = previousValue !== undefined && String(previousValue ?? "") !== String(value ?? "");
   return (
     <label className="grid min-w-0 gap-1 text-right">
       <span
@@ -175,6 +183,7 @@ function SCurveField({
       >
         {label}
       </span>
+      {changed ? <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">مقدار قبلی: {String(previousValue ?? "-")}</span> : null}
       {error ? (
         <span
           className="truncate text-[10px] font-bold text-rose-500"
@@ -185,7 +194,7 @@ function SCurveField({
       ) : null}
       <div className="relative">
         <input
-          className={`h-8 w-full min-w-0 rounded-md border px-6 text-center text-xs font-black outline-none focus:ring-2 ${unit ? "pl-11" : ""} ${readOnly ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-300" : "bg-white text-slate-800 dark:bg-[#132136] dark:text-slate-100"} ${error ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"}`}
+          className={`h-8 w-full min-w-0 rounded-md border px-6 text-center text-xs font-black outline-none focus:ring-2 ${unit ? "pl-11" : ""} ${readOnly ? "cursor-not-allowed bg-slate-100 text-slate-500 dark:bg-[#07111f] dark:text-slate-300" : "bg-white text-slate-800 dark:bg-[#132136] dark:text-slate-100"} ${error ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500" : changed ? "border-amber-400 focus:border-amber-500 dark:border-amber-400" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"}`}
           dir="ltr"
           inputMode="decimal"
           onChange={(event) => {
@@ -208,13 +217,16 @@ function SCurveActualCostField({
   amount,
   month,
   onAmountChange,
+  previousAmount,
   percent,
 }: {
   amount: string | number | null | undefined;
   month: string;
   onAmountChange: (value: string) => void;
+  previousAmount?: string | number | null;
   percent: string | number | null | undefined;
 }) {
+  const changed = previousAmount !== undefined && String(previousAmount ?? "") !== String(amount ?? "");
   return (
     <label className="grid min-w-0 gap-1 text-right">
       <span
@@ -223,9 +235,10 @@ function SCurveActualCostField({
       >
         {month}
       </span>
+      {changed ? <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">مقدار قبلی: {String(previousAmount ?? "-")}</span> : null}
       <div className="relative">
         <input
-          className="h-8 w-full min-w-0 rounded-md border border-slate-200 bg-white px-2 pl-11 text-left text-xs font-black text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-100"
+          className={`h-8 w-full min-w-0 rounded-md border bg-white px-2 pl-11 text-left text-xs font-black text-slate-800 outline-none focus:ring-2 dark:bg-[#132136] dark:text-slate-100 ${changed ? "border-amber-400 focus:border-amber-500 dark:border-amber-400" : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700"}`}
           dir="ltr"
           inputMode="numeric"
           onChange={(event) => {
@@ -242,6 +255,7 @@ function SCurveActualCostField({
           {LABELS.rial}
         </span>
       </div>
+      {changed ? <div className="mb-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">مقدار قبلی: {previousValue}</div> : null}
       <div
         className="flex h-8 min-w-0 items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 text-[11px] font-black text-slate-600 dark:border-slate-700 dark:bg-[#07111f] dark:text-slate-300"
         dir="ltr"
@@ -286,6 +300,7 @@ export function ProjectGeneralForm({
   contractFinancialType,
   currencyType,
   draft,
+  finalizedProject,
   errors,
   isEditing,
   onCancel,
@@ -312,19 +327,21 @@ export function ProjectGeneralForm({
   function EditableField({
     children,
     label,
+    previousValue,
     value,
   }: {
     children: ReactNode;
     label: string;
+    previousValue: string;
     value: string;
   }) {
-    return isEditing ? children : <ReadOnlyField label={label} value={value} />;
+    return isEditing ? children : <ReadOnlyField label={label} previousValue={previousValue} value={value} />;
   }
 
   return (
     <div className="grid gap-4">
       <FormGrid>
-        <EditableField label={LABELS.name} value={draft.name}>
+        <EditableField label={LABELS.name} previousValue={finalizedProject.name} value={draft.name}>
           <TextField
             error={isEditing ? errors.name : ""}
             label={LABELS.name}
@@ -333,11 +350,12 @@ export function ProjectGeneralForm({
                 next.name = value;
               })
             }
+            previousValue={finalizedProject.name}
             value={draft.name}
           />
         </EditableField>
-        <ReadOnlyField label={LABELS.code} value={draft.id} />
-        <EditableField label={LABELS.status} value={draft.status}>
+        <ReadOnlyField label={LABELS.code} previousValue={finalizedProject.id} value={draft.id} />
+        <EditableField label={LABELS.status} previousValue={finalizedProject.status} value={draft.status}>
           <SelectField
             error={isEditing ? errors.status : ""}
             label={LABELS.status}
@@ -348,30 +366,34 @@ export function ProjectGeneralForm({
               })
             }
             options={statusOptions}
+            previousValue={finalizedProject.status}
             value={draft.status}
           />
         </EditableField>
-        <EditableField label={LABELS.client} value={draft.client}>
+        <EditableField label={LABELS.client} previousValue={finalizedProject.client} value={draft.client}>
           <SelectField
             label={LABELS.client}
             onChange={updateClient}
             options={clientOptions}
+            previousValue={finalizedProject.client}
             value={draft.client}
           />
         </EditableField>
-        <ReadOnlyField label={LABELS.clientType} value={draft.clientType} />
-        <ReadOnlyField label={LABELS.manager} value={draft.manager} />
-        <ReadOnlyField label={LABELS.costCenter} value={draft.costCenterCode} />
+        <ReadOnlyField label={LABELS.clientType} previousValue={finalizedProject.clientType} value={draft.clientType} />
+        <ReadOnlyField label={LABELS.manager} previousValue={finalizedProject.manager} value={draft.manager} />
+        <ReadOnlyField label={LABELS.costCenter} previousValue={finalizedProject.costCenterCode} value={draft.costCenterCode} />
         <ReadOnlyField
           label={LABELS.contractType}
+          previousValue={finalizedProject.contractFinancialType}
           value={contractFinancialType}
         />
         {(contractFinancialType === LABELS.currency ||
           contractFinancialType === LABELS.rialCurrency) && (
-          <ReadOnlyField label={LABELS.currencyType} value={currencyType} />
+          <ReadOnlyField label={LABELS.currencyType} previousValue={finalizedProject.currencyType} value={currencyType} />
         )}
         <EditableField
           label={LABELS.start}
+          previousValue={finalizedProject.dashboard.projectInfo[4][1]}
           value={draft.dashboard.projectInfo[4][1]}
         >
           <ValidatedPersianDateField
@@ -384,11 +406,13 @@ export function ProjectGeneralForm({
                 next.dashboard.projectInfo[4][1] = value;
               })
             }
+            previousValue={finalizedProject.dashboard.projectInfo[4][1]}
             value={draft.dashboard.projectInfo[4][1]}
           />
         </EditableField>
         <EditableField
           label={LABELS.finish}
+          previousValue={finalizedProject.dashboard.projectInfo[3][1]}
           value={draft.dashboard.projectInfo[3][1]}
         >
           <ValidatedPersianDateField
@@ -401,6 +425,7 @@ export function ProjectGeneralForm({
                 next.dashboard.projectInfo[3][1] = value;
               })
             }
+            previousValue={finalizedProject.dashboard.projectInfo[3][1]}
             value={draft.dashboard.projectInfo[3][1]}
           />
         </EditableField>
@@ -446,6 +471,7 @@ export function ProjectGeneralForm({
 export function ProgressProjectForm({
   calculatedDraft,
   draft,
+  finalizedProject,
   patchDraft,
   validation,
 }: ProjectFormProps & {
@@ -461,7 +487,7 @@ export function ProgressProjectForm({
         <div className="grid min-w-0 gap-3 md:grid-cols-3">
           {calculatedDraft.dashboard.kpis.map((kpi) => (
             <div
-              className="flex min-h-32 min-w-0 flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#132136]"
+              className={`flex min-h-32 min-w-0 flex-col justify-between rounded-lg border bg-slate-50 p-3 dark:bg-[#132136] ${String(finalizedProject.dashboard.kpis.find((item) => item.title === kpi.title)?.value ?? "") !== String(kpi.value) ? "border-amber-400 dark:border-amber-400" : "border-slate-200 dark:border-slate-700"}`}
               key={kpi.title}
             >
               <div className="flex min-w-0 items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -475,6 +501,7 @@ export function ProgressProjectForm({
                   />
                 ) : null}
               </div>
+              {String(finalizedProject.dashboard.kpis.find((item) => item.title === kpi.title)?.value ?? "") !== String(kpi.value) ? <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">مقدار قبلی: {finalizedProject.dashboard.kpis.find((item) => item.title === kpi.title)?.value ?? "-"}</div> : null}
               <div
                 className="text-xl font-black text-slate-900 dark:text-white"
                 dir="ltr"
@@ -495,12 +522,14 @@ export function ProgressProjectForm({
         <div className="grid min-w-0 gap-3 md:grid-cols-2">
           <FormulaReadOnlyField
             label={LABELS.totalProgress}
+            previousValue={`${finalizedProject.dashboard.progress.percent}${LABELS.percent}`}
             value={`${calculatedDraft.dashboard.progress.percent}${LABELS.percent}`}
           />
           {calculatedDraft.dashboard.progress.stats.map((item, index) => (
             <FormulaReadOnlyField
               key={`${item.label}-${index}`}
               label={item.label}
+              previousValue={finalizedProject.dashboard.progress.stats[index]?.value}
               value={item.value}
             />
           ))}
@@ -509,6 +538,7 @@ export function ProgressProjectForm({
       <SCurveEditor
         draft={draft}
         errors={validation.sCurveErrors}
+        finalizedProject={finalizedProject}
         patchDraft={patchDraft}
       />
     </div>
@@ -518,6 +548,7 @@ export function ProgressProjectForm({
 export function FinancialProjectForm({
   calculatorState,
   draft,
+  finalizedProject,
   onCalculatorStateChange,
   patchDraft,
   validation,
@@ -528,6 +559,7 @@ export function FinancialProjectForm({
       calculatorState={calculatorState}
       calculatedDraft={calculatedDraft}
       draft={draft}
+      finalizedProject={finalizedProject}
       onCalculatorStateChange={onCalculatorStateChange}
       patchDraft={patchDraft}
       validation={validation}
@@ -540,6 +572,7 @@ export { BudgetingProjectForm };
 function SCurveEditor({
   draft,
   errors,
+  finalizedProject,
   patchDraft,
 }: ProjectFormProps & { errors: Record<string, string> }) {
   const labels = draft.dashboard.sCurveChart.labels;
@@ -547,6 +580,7 @@ function SCurveEditor({
   const plannedDataset = draft.dashboard.sCurveChart.datasets.find((dataset) =>
     dataset.label.includes("\u0628\u0631\u0646\u0627\u0645\u0647"),
   );
+  const finalizedDatasets = finalizedProject.dashboard.sCurveChart.datasets;
   return (
     <div className="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">
@@ -633,6 +667,7 @@ function SCurveEditor({
                               : Math.round((amount / budget) * 10000) / 100;
                         })
                       }
+                      previousAmount={finalizedDatasets[datasetIndex]?.amountData?.[monthIndex]}
                       percent={
                         dataset.data[monthIndex] === null ||
                         dataset.data[monthIndex] === undefined
@@ -664,6 +699,7 @@ function SCurveEditor({
                           }
                         })
                       }
+                      previousValue={finalizedDatasets[datasetIndex]?.data?.[monthIndex]}
                       readOnly={isFinancialPlan && isLinkedToPlanned}
                       value={dataset.data[monthIndex] ?? ""}
                     />
