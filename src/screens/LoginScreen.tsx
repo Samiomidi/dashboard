@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { AccessUser } from "../types/dashboard";
 
-export default function LoginScreen({ onLogin, users = [] }: { onLogin: (user: AccessUser) => void; users?: AccessUser[] }) {
+export default function LoginScreen({ onFailedLogin, onLogin, users = [] }: { onFailedLogin?: (username: string) => void; onLogin: (user: AccessUser) => void; users?: AccessUser[] }) {
   const [showLogin, setShowLogin] = useState(() => window.location.pathname === "/login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -19,6 +19,7 @@ export default function LoginScreen({ onLogin, users = [] }: { onLogin: (user: A
     const matchedUser = users.find((user) => user.username === username.trim() && user.password === password && user.status === "active");
     if (!matchedUser) {
       setError("نام کاربری یا رمز عبور صحیح نیست.");
+      onFailedLogin?.(username.trim());
       return;
     }
     setError("");

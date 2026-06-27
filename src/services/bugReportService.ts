@@ -6,6 +6,8 @@ import type {
   BugReportScreenshot,
   DashboardData,
 } from "../types/dashboard";
+import { OperationCatalog } from "./changeTracking/operationCatalog";
+import { trackChange } from "./changeTracking/tracker";
 
 export interface PendingBugReportDraft {
   area: BugReportItem["area"];
@@ -314,8 +316,31 @@ export function appendBugReport(
     status: "new",
   };
 
-  return {
+  const nextData = {
     ...data,
     bugReports: [nextReport, ...(data.bugReports ?? [])],
   };
+  return trackChange(nextData, {
+    context: { source: "ui" },
+    entity: {
+      id: nextReport.id,
+      label: nextReport.sectionTitle,
+      module: "bugReport",
+      type: "bugReport",
+    },
+    metadata: {
+      area: nextReport.area,
+      projectId: nextReport.projectId,
+      screenshotCount: normalizedScreenshots.length,
+    },
+    nextValue: {
+      ...nextReport,
+      attachments: nextReport.attachments.map((attachment) => ({ ...attachment, dataUrl: "[omitted]" })),
+      screenshotDataUrl: "[omitted]",
+      screenshots: nextReport.screenshots?.map((screenshot) => ({ ...screenshot, dataUrl: "[omitted]" })),
+    },
+    operation: OperationCatalog.BugReport.Create,
+    previousValue: undefined,
+    source: "ui",
+  }).data;
 }

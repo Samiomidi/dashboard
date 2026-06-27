@@ -7,12 +7,16 @@ import {
   writeDashboardData,
   writeTemporaryDashboardDraft,
 } from "../services/dashboardStorage";
+import { OperationCatalog } from "../services/changeTracking/operationCatalog";
+import { trackProjectChange } from "../services/changeTracking/tracker";
 import type { DashboardData, ProjectRecord } from "../types/dashboard";
+import type { ActorRef, OperationDefinition } from "../services/changeTracking/schema";
 
 type UseDashboardDataOptions = {
   draftOwnerId: string;
   initialData: DashboardData;
   onRemoteDataLoaded?: (data: DashboardData) => void;
+  trackingActor?: Partial<ActorRef>;
 };
 
 function replaceProjectWithDraft(data: DashboardData, draft: ProjectRecord | null) {
@@ -30,6 +34,7 @@ export function useDashboardData({
   draftOwnerId,
   initialData,
   onRemoteDataLoaded,
+  trackingActor,
 }: UseDashboardDataOptions) {
   const initialTemporaryDraft = loadTemporaryDashboardDraft(draftOwnerId);
   const [finalData, setFinalData] = useState(() => normalizeAdminData(initialData));
@@ -87,11 +92,24 @@ export function useDashboardData({
     return normalized;
   }
 
-  function saveProject(nextProject: ProjectRecord) {
+  function saveProject(
+    nextProject: ProjectRecord,
+    operation: OperationDefinition = OperationCatalog.Project.SaveDraft,
+  ) {
     const calculated = deriveProject(nextProject);
+    const trackedData = trackProjectChange(finalData, {
+      actor: trackingActor,
+      nextValue: calculated,
+      operation,
+      previousValue: finalData.projects.find((project) => project.id === calculated.id),
+      projectId: calculated.id,
+      projectName: calculated.name,
+      skipIfNoChanges: true,
+      source: "ui",
+    }).data;
 
     setPendingDraft(calculated);
-    setDashboardData(replaceProjectWithDraft(finalData, calculated));
+    setDashboardData(replaceProjectWithDraft(trackedData, calculated));
 
     setSelectedProjectId(calculated.id);
     return calculated;
@@ -100,8 +118,20 @@ export function useDashboardData({
   function discardDraft(projectId: string) {
     clearTemporaryDashboardDraft(draftOwnerId, projectId);
     const finalizedProject = finalData.projects.find((project) => project.id === projectId);
+    const trackedData = finalizedProject
+      ? trackProjectChange(finalData, {
+          actor: trackingActor,
+          nextValue: finalizedProject,
+          operation: OperationCatalog.Project.DiscardDraft,
+          previousValue: pendingDraft ?? finalizedProject,
+          projectId: finalizedProject.id,
+          projectName: finalizedProject.name,
+          skipIfNoChanges: false,
+          source: "ui",
+        }).data
+      : finalData;
     setPendingDraftState(null);
-    setDashboardData(finalData);
+    setDashboardData(trackedData);
     setSelectedProjectId(projectId);
     return finalizedProject;
   }

@@ -186,6 +186,10 @@ export interface ApprovalTaskHistoryItem {
 export interface ApprovalTask {
   approverChainUserIds: string[];
   baseProject: ProjectRecord;
+  changeCorrelationId?: string;
+  changedFieldCount?: number;
+  changedFieldsSummary?: string[];
+  changeTransactionId?: string;
   createdAt: string;
   currentApproverIndex: number;
   currentApproverUserId: string;

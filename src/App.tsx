@@ -15,6 +15,8 @@ import { type AppMode, useDashboardRouting } from "./hooks/useDashboardRouting";
 import { adminChangeSummary } from "./services/dashboardChangeSummary";
 import { installAdminUnsavedGuard } from "./services/adminUnsavedGuard";
 import { approvalTasksVisibleToUser, approveApprovalTask, rejectApprovalTask, submitProjectForApproval } from "./services/approvalWorkflowService";
+import { OperationCatalog } from "./services/changeTracking/operationCatalog";
+import { trackChange, trackProjectChange } from "./services/changeTracking/tracker";
 import {
   deriveProject,
   getClientTypeMap,
@@ -760,6 +762,14 @@ export default function App() {
     draftOwnerId,
     initialData: INITIAL_DASHBOARD_DATA,
     onRemoteDataLoaded: handleRemoteDataLoaded,
+    trackingActor: currentUser
+      ? {
+          displayName: userFullName(currentUser),
+          id: currentUser.id,
+          roleId: currentUser.roleId,
+          username: currentUser.username,
+        }
+      : undefined,
   });
   useEffect(() => {
     const count = currentUser
@@ -934,6 +944,26 @@ export default function App() {
 
   useEffect(() => {
     function logout() {
+      if (currentUser) {
+        persistData(trackChange(finalData, {
+          actor: {
+            displayName: userFullName(currentUser),
+            id: currentUser.id,
+            roleId: currentUser.roleId,
+            username: currentUser.username,
+          },
+          context: { source: "ui" },
+          entity: {
+            id: currentUser.id,
+            label: userFullName(currentUser),
+            module: "auth",
+            type: "session",
+          },
+          metadata: { route: window.location.pathname },
+          operation: OperationCatalog.Auth.Logout,
+          source: "ui",
+        }).data, true);
+      }
       sessionStorage.removeItem("dashboard-authenticated");
       sessionStorage.removeItem("dashboard-current-user");
       window.history.replaceState({}, "", "/");
@@ -946,7 +976,7 @@ export default function App() {
     }
     window.addEventListener("dashboard:logout", logout);
     return () => window.removeEventListener("dashboard:logout", logout);
-  }, []);
+  }, [currentUser, finalData, persistData]);
 
   useEffect(() => {
     function tabLabelFromPath(pathname: string) {
@@ -1209,7 +1239,7 @@ export default function App() {
     ) {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
-    const calculated = saveProject(nextProject);
+    const calculated = saveProject(nextProject, OperationCatalog.Project.Update);
     setPendingDraft(calculated);
     focusDashboardOnProject(calculated);
     navigate("dashboard");
@@ -1222,7 +1252,7 @@ export default function App() {
     ) {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
-    return saveProject(nextProject);
+    return saveProject(nextProject, OperationCatalog.Project.SaveDraft);
   }
 
   function handleFinalSubmit(nextProject, comment?: string) {
@@ -1261,7 +1291,7 @@ export default function App() {
     ) {
       throw new Error("شما مجاز به انجام این تغییر نیستید.");
     }
-    return saveProject(nextProject);
+    return saveProject(nextProject, OperationCatalog.Project.Update);
   }
 
   async function handleSubmitBugReport(payload: {
@@ -1317,9 +1347,42 @@ export default function App() {
       ...createInitialFilterSelections(dashboardData),
       projects: allowedProjects.map((project) => project.name),
     });
+    persistData(trackChange(dashboardData, {
+      actor: {
+        displayName: userFullName(user),
+        id: user.id,
+        roleId: user.roleId,
+        username: user.username,
+      },
+      context: { source: "ui" },
+      entity: {
+        id: user.id,
+        label: userFullName(user),
+        module: "auth",
+        type: "session",
+      },
+      metadata: { restoredDraftProjectId: usableDraft?.project.id },
+      operation: OperationCatalog.Auth.Login,
+      source: "ui",
+    }).data, true);
     window.history.replaceState({}, "", nextPath);
     setIsAuthenticated(true);
     window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+
+  function handleFailedLogin(username: string) {
+    persistData(trackChange(dashboardData, {
+      context: { source: "ui" },
+      entity: {
+        id: username || "unknown",
+        label: username || "unknown",
+        module: "auth",
+        type: "session",
+      },
+      metadata: { attemptedUsername: username || undefined },
+      operation: OperationCatalog.Auth.FailedLogin,
+      source: "ui",
+    }).data, true);
   }
 
   const adminTools = useMemo(
@@ -1327,25 +1390,88 @@ export default function App() {
       adminChangeSummary,
       buildAdminProject,
       clone,
-      downloadAdminExcel,
-      downloadSectionExcel,
+      downloadAdminExcel: async (...args: Parameters<typeof downloadAdminExcel>) => {
+        await downloadAdminExcel(...args);
+        persistData(trackChange(dashboardData, {
+          actor: currentUser ? {
+            displayName: userFullName(currentUser),
+            id: currentUser.id,
+            roleId: currentUser.roleId,
+            username: currentUser.username,
+          } : undefined,
+          metadata: { kind: "adminFull" },
+          nextValue: { projectCount: args[0].projects.length },
+          operation: OperationCatalog.Excel.Export,
+          previousValue: undefined,
+          source: "export",
+        }).data, true);
+      },
+      downloadSectionExcel: async (...args: Parameters<typeof downloadSectionExcel>) => {
+        await downloadSectionExcel(...args);
+        persistData(trackChange(dashboardData, {
+          actor: currentUser ? {
+            displayName: userFullName(currentUser),
+            id: currentUser.id,
+            roleId: currentUser.roleId,
+            username: currentUser.username,
+          } : undefined,
+          metadata: { kind: "adminSection", section: args[1] },
+          nextValue: { section: args[1] },
+          operation: OperationCatalog.Excel.Export,
+          previousValue: undefined,
+          source: "export",
+        }).data, true);
+      },
       getClientTypeMap,
       getFilterOptions,
-      importAdminExcel,
-      importSectionExcel,
+      importAdminExcel: async (...args: Parameters<typeof importAdminExcel>) => {
+        const imported = await importAdminExcel(...args);
+        persistData(trackChange(dashboardData, {
+          actor: currentUser ? {
+            displayName: userFullName(currentUser),
+            id: currentUser.id,
+            roleId: currentUser.roleId,
+            username: currentUser.username,
+          } : undefined,
+          metadata: { kind: "adminFull" },
+          nextValue: imported,
+          operation: OperationCatalog.Excel.Import,
+          previousValue: args[1],
+          source: "import",
+        }).data, true);
+        return imported;
+      },
+      importSectionExcel: async (...args: Parameters<typeof importSectionExcel>) => {
+        const imported = await importSectionExcel(...args);
+        persistData(trackChange(dashboardData, {
+          actor: currentUser ? {
+            displayName: userFullName(currentUser),
+            id: currentUser.id,
+            roleId: currentUser.roleId,
+            username: currentUser.username,
+          } : undefined,
+          metadata: { kind: "adminSection", section: args[1] },
+          nextValue: imported,
+          operation: OperationCatalog.Excel.Import,
+          previousValue: args[2],
+          source: "import",
+        }).data, true);
+        return imported;
+      },
       initialDashboardData,
       matchesSearch,
       normalizeAdminData,
       reviewAdminImport,
       setDraftFilterOptions,
     }),
-    [],
+    [currentUser, dashboardData, persistData],
   );
 
   if (!isAuthenticated) {
     return (
       <Suspense fallback={null}>
         <LoginScreen
+          onFailedLogin={handleFailedLogin}
           onLogin={handleLogin}
           users={dashboardData.accessControl?.users ?? []}
         />
@@ -1430,9 +1556,46 @@ export default function App() {
             finalizedData={finalData}
             delegationContext={delegationContext}
             deriveProject={deriveProject}
-            downloadTabExcel={downloadTabExcel}
+            downloadTabExcel={async (...args) => {
+              await downloadTabExcel(...args);
+              persistData(trackProjectChange(dashboardData, {
+                actor: currentUser ? {
+                  displayName: userFullName(currentUser),
+                  id: currentUser.id,
+                  roleId: currentUser.roleId,
+                  username: currentUser.username,
+                } : undefined,
+                metadata: { tab: args[1] },
+                nextValue: args[0],
+                operation: OperationCatalog.Excel.Export,
+                previousValue: args[0],
+                projectId: args[0].id,
+                projectName: args[0].name,
+                skipIfNoChanges: false,
+                source: "export",
+              }).data, true);
+            }}
             getFilterOptions={getFilterOptions}
-            importTabExcel={importTabExcel}
+            importTabExcel={async (...args) => {
+              const imported = await importTabExcel(...args);
+              persistData(trackProjectChange(dashboardData, {
+                actor: currentUser ? {
+                  displayName: userFullName(currentUser),
+                  id: currentUser.id,
+                  roleId: currentUser.roleId,
+                  username: currentUser.username,
+                } : undefined,
+                metadata: { tab: args[1] },
+                nextValue: imported,
+                operation: OperationCatalog.Excel.Import,
+                previousValue: args[2],
+                projectId: imported.id,
+                projectName: imported.name,
+                skipIfNoChanges: false,
+                source: "import",
+              }).data, true);
+              return imported;
+            }}
             isDark={isDark}
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
@@ -1467,7 +1630,19 @@ export default function App() {
               persistData(
                 appendAccessAudit(
                   dashboardData,
-                  normalizedNextData,
+                  trackChange(dashboardData, {
+                    actor: currentUser ? {
+                      displayName: userFullName(currentUser),
+                      id: currentUser.id,
+                      roleId: currentUser.roleId,
+                      username: currentUser.username,
+                    } : undefined,
+                    metadata: { area: "admin" },
+                    nextValue: normalizedNextData,
+                    operation: OperationCatalog.Access.UserChange,
+                    previousValue: dashboardData,
+                    source: "ui",
+                  }).data,
                   "adminDataChange",
                 ),
               );

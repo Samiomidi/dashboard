@@ -1,4 +1,6 @@
 import type { AccessUser, ApprovalTask, ApprovalTaskAction, ApprovalTaskStatus, DashboardData, ProjectRecord } from "../types/dashboard";
+import { OperationCatalog } from "./changeTracking/operationCatalog";
+import { trackApprovalChange, trackProjectChange } from "./changeTracking/tracker";
 
 export const APPROVAL_STATUS_LABELS: Record<ApprovalTaskStatus, string> = {
   pending: "در انتظار تایید",
@@ -128,6 +130,15 @@ function appendWorkflowAudit(data: DashboardData, action: string, actor: AccessU
   };
 }
 
+function trackingActor(user: AccessUser) {
+  return {
+    displayName: userName(user),
+    id: user.id,
+    roleId: user.roleId,
+    username: user.username,
+  };
+}
+
 export function approvalTasksVisibleToUser(data: DashboardData, user: AccessUser) {
   return (data.approvalTasks ?? []).filter(
     (task) =>
@@ -185,7 +196,37 @@ export function submitProjectForApproval(data: DashboardData, proposedProject: P
     submitterUserName: userName(submitter),
     updatedAt: now,
   };
-  const nextData = { ...data, approvalTasks: [...(data.approvalTasks ?? []), task] };
+  const tracked = trackProjectChange(
+    { ...data, approvalTasks: [...(data.approvalTasks ?? []), task] },
+    {
+      actor: trackingActor(submitter),
+      comment,
+      metadata: { approvalTaskId: task.id },
+      nextValue: proposedProject,
+      operation: OperationCatalog.Project.SubmitForApproval,
+      previousValue: baseProject,
+      projectId: proposedProject.id,
+      projectName: proposedProject.name,
+      reason: comment,
+      source: "workflow",
+      workflow: {
+        approvalStepId: approverChainUserIds[0],
+        approvalStepIndex: 0,
+        approvalStepName: "submit",
+        id: task.id,
+        state: "pending",
+        type: "approval",
+      },
+    },
+  );
+  task.changeCorrelationId = tracked.transaction?.correlationId;
+  task.changedFieldCount = tracked.fieldChanges.length;
+  task.changedFieldsSummary = tracked.transaction?.metadata?.changedFieldsSummary as string[] | undefined;
+  task.changeTransactionId = tracked.transaction?.id;
+  const nextData = {
+    ...tracked.data,
+    approvalTasks: (tracked.data.approvalTasks ?? []).map((item) => item.id === task.id ? task : item),
+  };
   return { data: appendWorkflowAudit(nextData, "ارسال برای تایید", submitter, task), task };
 }
 
@@ -210,7 +251,68 @@ export function approveApprovalTask(data: DashboardData, taskId: string, approve
     approvalTasks: (data.approvalTasks ?? []).map((item) => item.id === taskId ? updatedTask : item),
     projects: shouldPublish ? data.projects.map((project) => project.id === task.projectId ? task.proposedProject : project) : data.projects,
   };
-  const withApprovalAudit = appendWorkflowAudit(approvedData, "تایید درخواست", approver, updatedTask);
+  const trackedApprovalData = trackApprovalChange(approvedData, {
+    actor: trackingActor(approver),
+    approvalTaskId: updatedTask.id,
+    approvalTaskName: updatedTask.projectName,
+    comment,
+    metadata: { projectId: updatedTask.projectId, publishTriggered: shouldPublish },
+    nextValue: updatedTask,
+    operation: OperationCatalog.Approval.Approve,
+    previousValue: task,
+    projectId: updatedTask.projectId,
+    projectName: updatedTask.projectName,
+    reason: comment,
+    source: "workflow",
+    workflow: {
+      approvalStepId: approver.id,
+      approvalStepIndex: updatedTask.currentApproverIndex,
+      approvalStepName: shouldPublish ? "publish" : "approve",
+      id: updatedTask.id,
+      state: updatedTask.status,
+      type: "approval",
+    },
+  }).data;
+  const trackedData = shouldPublish
+    ? trackProjectChange(trackedApprovalData, {
+        actor: trackingActor(approver),
+        metadata: { approvalTaskId: updatedTask.id },
+        nextValue: task.proposedProject,
+        operation: OperationCatalog.Project.Publish,
+        previousValue: task.baseProject,
+        projectId: task.projectId,
+        projectName: task.projectName,
+        source: "workflow",
+        workflow: {
+          approvalStepId: approver.id,
+          approvalStepIndex: updatedTask.currentApproverIndex,
+          approvalStepName: "publish",
+          id: updatedTask.id,
+          state: updatedTask.status,
+          type: "approval",
+        },
+      }).data
+    : trackApprovalChange(trackedApprovalData, {
+        actor: trackingActor(approver),
+        approvalTaskId: updatedTask.id,
+        approvalTaskName: updatedTask.projectName,
+        metadata: { forwardedToUserId: updatedTask.currentApproverUserId, projectId: updatedTask.projectId },
+        nextValue: updatedTask,
+        operation: OperationCatalog.Approval.Forward,
+        previousValue: task,
+        projectId: updatedTask.projectId,
+        projectName: updatedTask.projectName,
+        source: "workflow",
+        workflow: {
+          approvalStepId: updatedTask.currentApproverUserId,
+          approvalStepIndex: updatedTask.currentApproverIndex,
+          approvalStepName: "forward",
+          id: updatedTask.id,
+          state: updatedTask.status,
+          type: "approval",
+        },
+      }).data;
+  const withApprovalAudit = appendWorkflowAudit(trackedData, "تایید درخواست", approver, updatedTask);
   return appendWorkflowAudit(withApprovalAudit, shouldPublish ? "انتشار نهایی" : "ارسال به تاییدکننده بعدی", approver, updatedTask);
 }
 
@@ -219,6 +321,29 @@ export function rejectApprovalTask(data: DashboardData, taskId: string, approver
   if (!task || task.status !== "pending" || task.currentApproverUserId !== approver.id) throw new Error("این درخواست در کارتابل تایید شما نیست.");
   const now = new Date().toISOString();
   const updatedTask: ApprovalTask = { ...task, currentApproverUserId: task.submitterUserId, history: [...task.history, { action: "reject", actorUserId: approver.id, actorUserName: userName(approver), comment, createdAt: now }], status: "rejected", updatedAt: now };
-  const rejectedData = { ...data, approvalTasks: (data.approvalTasks ?? []).map((item) => item.id === taskId ? updatedTask : item) };
+  const rejectedData = trackApprovalChange(
+    { ...data, approvalTasks: (data.approvalTasks ?? []).map((item) => item.id === taskId ? updatedTask : item) },
+    {
+      actor: trackingActor(approver),
+      approvalTaskId: updatedTask.id,
+      approvalTaskName: updatedTask.projectName,
+      comment,
+      nextValue: updatedTask,
+      operation: OperationCatalog.Approval.Reject,
+      previousValue: task,
+      projectId: updatedTask.projectId,
+      projectName: updatedTask.projectName,
+      reason: comment,
+      source: "workflow",
+      workflow: {
+        approvalStepId: approver.id,
+        approvalStepIndex: updatedTask.currentApproverIndex,
+        approvalStepName: "reject",
+        id: updatedTask.id,
+        state: updatedTask.status,
+        type: "approval",
+      },
+    },
+  ).data;
   return appendWorkflowAudit(rejectedData, "رد درخواست", approver, updatedTask);
 }
