@@ -36,10 +36,16 @@ function formatOperand(value: number) {
 
 function applyPaymentRemaining(rows: PairRow[]) {
   const nextRows = rows.map((row) => [...row] as PairRow);
-  if (nextRows[3]) {
-    nextRows[3][1] = formatRialText(parseNumber(nextRows[1]?.[1]) - parseNumber(nextRows[2]?.[1]));
+  if (nextRows[5]) {
+    nextRows[5][1] = formatRialText(parseNumber(nextRows[2]?.[1]) - parseNumber(nextRows[3]?.[1]));
   }
   return nextRows;
+}
+
+function applyReceivedAmount(costRows: PairRow[], contractRows: PairRow[]) {
+  const nextRows = contractRows.map((row) => [...row] as PairRow);
+  nextRows[2][1] = formatRialText(parseNumber(costRows[3]?.[1]) + parseNumber(costRows[4]?.[1]));
+  return applyContractRemaining(nextRows);
 }
 
 function applyContractRemaining(rows: PairRow[]) {
@@ -197,10 +203,11 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
   const budget = projectBudget(calculatedDraft);
   const received = receivedAmount(calculatedDraft);
   const plannedFinancial = plannedFinancialAmountToDate(calculatedDraft);
-  const paidStatementsValue = draft.dashboard.costRows?.[2]?.[1] ?? "";
+  const paidStatementsValue = draft.dashboard.costRows?.[3]?.[1] ?? "";
+  const advancePaymentValue = draft.dashboard.costRows?.[4]?.[1] ?? "";
   const receivedValue = draft.dashboard.contractRows?.[2]?.[1] ?? "";
-  const [syncReceivedWithPaid, setSyncReceivedWithPaid] = useState(() => parseNumber(receivedValue) === parseNumber(paidStatementsValue) && Boolean(String(paidStatementsValue).trim()));
-  const paymentRemainingOperandText = `${formatOperand(parseNumber(draft.dashboard.costRows?.[1]?.[1]))} − ${formatOperand(parseNumber(draft.dashboard.costRows?.[2]?.[1]))}`;
+  const [syncReceivedWithPaid, setSyncReceivedWithPaid] = useState(() => parseNumber(advancePaymentValue) === 0 && parseNumber(receivedValue) === parseNumber(paidStatementsValue));
+  const paymentRemainingOperandText = `${formatOperand(parseNumber(draft.dashboard.costRows?.[2]?.[1]))} − ${formatOperand(parseNumber(draft.dashboard.costRows?.[3]?.[1]))}`;
   const contractRemainingOperandText = `${formatOperand(parseNumber(draft.dashboard.contractRows?.[0]?.[1]))} − ${formatOperand(parseNumber(draft.dashboard.contractRows?.[2]?.[1]))}`;
   const financialCalculatorOptions = [
     ...draft.dashboard.costRows.map(([label, value], index) => ({ key: `costRows.${index}`, label, value })),
@@ -217,10 +224,10 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
           <ComputedFinancialMetric detail={`${formatOperand(received)} / ${formatOperand(plannedFinancial)}`} formula={FINANCIAL_REALIZATION_FORMULA} source={FINANCIAL_REALIZATION_SOURCE} title={FINANCIAL_KPI_TITLE} value={financialRealizationValue} />
         </div>
       </div>
-      <NumericPairEditor getError={(index) => validation.pairErrors[`costRows.${index + 1}`]} getFormula={(index) => index === 2 ? "مانده پرداخت = صورت وضعیت‌های تایید شده - صورت وضعیت‌های پرداخت شده" : undefined} getReadOnly={(index) => index === 2} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { const costRows = applyPaymentRemaining([next.dashboard.costRows[0], ...rows]); next.dashboard.costRows = costRows; if (syncReceivedWithPaid) { next.dashboard.contractRows[2][1] = costRows[2]?.[1] ?? ""; next.dashboard.contractRows = applyContractRemaining(next.dashboard.contractRows); } })} renderAddon={(index) => index === 2 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({paymentRemainingOperandText})</div> : null} rows={draft.dashboard.costRows.slice(1)} title="صورت وضعیت‌ها" />
-      <NumericPairEditor getError={(index) => validation.pairErrors[`contractRows.${index}`]} getFormula={(index) => index === 2 && syncReceivedWithPaid ? "مبلغ کل دریافتی تا کنون = صورت وضعیت‌های پرداخت شده" : index === 3 ? "مبلغ باقی‌مانده قرارداد = مبلغ کل قرارداد/متمم/الحاقیه‌ها - مبلغ کل دریافتی تا کنون" : undefined} getReadOnly={(index) => (index === 2 && syncReceivedWithPaid) || index === 3} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.contractRows = applyContractRemaining(rows); })} renderAddon={(index) => index === 2 ? (
+      <NumericPairEditor getError={(index) => validation.pairErrors[`costRows.${index + 1}`]} getFormula={(index) => index === 4 ? "مانده پرداخت = صورت وضعیت‌های تایید شده - صورت وضعیت‌های پرداخت شده" : undefined} getReadOnly={(index) => index === 4 || (index === 3 && syncReceivedWithPaid)} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { const costRows = applyPaymentRemaining([next.dashboard.costRows[0], ...rows]); if (syncReceivedWithPaid) costRows[4][1] = "0 ریال"; next.dashboard.costRows = costRows; next.dashboard.contractRows = applyReceivedAmount(costRows, next.dashboard.contractRows); })} renderAddon={(index) => index === 4 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({paymentRemainingOperandText})</div> : null} rows={draft.dashboard.costRows.slice(1)} title="صورت وضعیت‌ها" />
+      <NumericPairEditor getError={(index) => validation.pairErrors[`contractRows.${index}`]} getFormula={(index) => index === 2 ? syncReceivedWithPaid ? "مبلغ کل دریافتی تا کنون = صورت وضعیت‌های پرداخت شده" : "مبلغ کل دریافتی تا کنون = صورت وضعیت‌های پرداخت شده + پیش دریافت" : index === 3 ? "مبلغ باقی‌مانده قرارداد = مبلغ کل قرارداد/متمم/الحاقیه‌ها - مبلغ کل دریافتی تا کنون" : undefined} getReadOnly={(index) => index === 2 || index === 3} getUnit={() => "ریال"} onChange={(rows) => patchDraft((next) => { next.dashboard.contractRows = applyReceivedAmount(next.dashboard.costRows, rows); })} renderAddon={(index) => index === 2 ? (
         <label className="flex h-4 items-center gap-2 whitespace-nowrap text-xs font-bold text-slate-600 dark:text-slate-300" dir="rtl">
-          <input checked={syncReceivedWithPaid} className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" onChange={(event) => { setSyncReceivedWithPaid(event.target.checked); patchDraft((next) => { if (event.target.checked) { next.dashboard.contractRows[2][1] = next.dashboard.costRows?.[2]?.[1] ?? ""; } next.dashboard.contractRows = applyContractRemaining(next.dashboard.contractRows); }); }} type="checkbox" />
+          <input checked={syncReceivedWithPaid} className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" onChange={(event) => { setSyncReceivedWithPaid(event.target.checked); patchDraft((next) => { if (event.target.checked) next.dashboard.costRows[4][1] = "0 ریال"; next.dashboard.contractRows = applyReceivedAmount(next.dashboard.costRows, next.dashboard.contractRows); }); }} type="checkbox" />
           برابر با صورت وضعیت‌های پرداخت شده
         </label>
       ) : index === 3 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({contractRemainingOperandText})</div> : null} rows={draft.dashboard.contractRows} title="اطلاعات قرارداد" />

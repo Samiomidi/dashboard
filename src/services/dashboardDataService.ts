@@ -154,6 +154,15 @@ function updateKpi(project: ProjectRecord, title: string, ratio: number) {
 
 export function deriveProject(project: ProjectRecord): ProjectRecord {
   const next = clone(project);
+  const costValue = (label: string) => next.dashboard.costRows.find(([rowLabel]) => rowLabel === label)?.[1] ?? "0 ریال";
+  next.dashboard.costRows = [
+    ["هزینه انجام شده کل", costValue("هزینه انجام شده کل")],
+    ["صورت وضعیت ارسال شده", costValue("صورت وضعیت ارسال شده")],
+    ["صورت وضعیت‌های تایید شده", costValue("صورت وضعیت‌های تایید شده")],
+    ["صورت وضعیت‌های پرداخت شده", costValue("صورت وضعیت‌های پرداخت شده")],
+    ["پیش دریافت", costValue("پیش دریافت")],
+    ["مانده پرداخت", costValue("مانده پرداخت")],
+  ];
   normalizeSCurveDatasets(next);
   ensureFinancialPlanDataset(next);
 
@@ -161,12 +170,14 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
   const planned = lastNumber(findDataset(chart, "برنامه").data);
   const actual = lastNumber(findDataset(chart, "فیزیکی").data);
   const spentProgress = lastNumber(findDataset(chart, "هزینه").data);
-  const financialRealization = financialRealizationRatio(next);
   const actualCost = parseNumber(next.dashboard.costRows?.[0]?.[1]);
-  const financialKpiRatio = actualCost ? receivedAmount(next) / actualCost : 0;
-  const approvedStatements = parseNumber(next.dashboard.costRows?.[1]?.[1]);
-  const paidStatements = parseNumber(next.dashboard.costRows?.[2]?.[1]);
+  const approvedStatements = parseNumber(next.dashboard.costRows?.[2]?.[1]);
+  const paidStatements = parseNumber(next.dashboard.costRows?.[3]?.[1]);
+  const advancePayment = parseNumber(next.dashboard.costRows?.[4]?.[1]);
+  next.dashboard.contractRows[2][1] = rialText(paidStatements + advancePayment);
   const received = receivedAmount(next);
+  const financialRealization = financialRealizationRatio(next);
+  const financialKpiRatio = actualCost ? received / actualCost : 0;
   const contractTotal = parseNumber(next.dashboard.contractRows?.[0]?.[1]);
   const budget = projectBudget(next);
 
@@ -181,8 +192,8 @@ export function deriveProject(project: ProjectRecord): ProjectRecord {
     next.dashboard.budgetRemaining[1] = rialText(budget - actualCost);
   }
 
-  if (next.dashboard.costRows?.[3]) {
-    next.dashboard.costRows[3][1] = rialText(approvedStatements - paidStatements);
+  if (next.dashboard.costRows?.[5]) {
+    next.dashboard.costRows[5][1] = rialText(approvedStatements - paidStatements);
   }
   if (next.dashboard.contractRows?.[3]) {
     next.dashboard.contractRows[3][1] = rialText(contractTotal - received);
