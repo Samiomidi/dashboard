@@ -57,6 +57,7 @@ import type {
   BugReportFilterContext,
   BugReportScreenshot,
   AccessUser,
+  ApprovalTask,
   DashboardData,
   DelegationContext,
   DelegationSource,
@@ -687,6 +688,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<AccessUser | null>(
     readCurrentUser,
   );
+  const [approvalPreviewTask, setApprovalPreviewTask] = useState<ApprovalTask | null>(null);
   const draftOwnerId = currentUser?.id || currentUser?.username || "anonymous";
   const [isDark, setIsDark] = useState(
     () =>
@@ -1225,6 +1227,12 @@ export default function App() {
     persistData(rejectApprovalTask(finalData, taskId, currentUser, comment), true);
   }
 
+  function handleApprovalPreview(task: ApprovalTask) {
+    setApprovalPreviewTask(task);
+    focusDashboardOnProject(task.proposedProject);
+    navigate("dashboard");
+  }
+
   function handleSaveProject(nextProject) {
     if (
       !currentUserCanOpenAdmin(dashboardData, currentUser) &&
@@ -1358,12 +1366,14 @@ export default function App() {
             isDark={isDark}
             onApprove={handleApproveTask}
             onBackHome={() => navigate("home")}
+            onPreview={handleApprovalPreview}
             onReject={handleRejectTask}
             onToggleTheme={handleToggleTheme}
           />
         )}
         {mode === "dashboard" && (
           <DashboardScreen
+            approvalPreview={Boolean(approvalPreviewTask)}
             SCurveChartComponent={SCurveChart}
             dateRange={dateRange}
             delegationContext={delegationContext}
@@ -1376,12 +1386,13 @@ export default function App() {
             onDateRangeChange={setDateRange}
             onOpenBugReport={setPendingBugReport}
             onReturnToReporting={() => navigate("reporting")}
+            onReturnToInbox={() => { setApprovalPreviewTask(null); navigate("inbox"); }}
             onSelectionsChange={setFilterSelections}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onToggleTheme={handleToggleTheme}
             optionUniverse={baseDropdowns}
             monthOptions={getMonthOptions(scopedDashboardData.filters)}
-            pendingDraft={pendingDraft}
+            pendingDraft={approvalPreviewTask?.proposedProject ?? pendingDraft}
             selectedProject={focusedProject}
             selections={sanitizedSelections}
           />

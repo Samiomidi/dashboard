@@ -5,6 +5,7 @@ import {
   approvalTasksVisibleToUser,
   APPROVAL_ACTION_LABELS,
   APPROVAL_STATUS_LABELS,
+  buildApprovalChangeGroups,
 } from "../services/approvalWorkflowService";
 import type {
   AccessUser,
@@ -20,6 +21,7 @@ interface InboxScreenProps {
   isDark: boolean;
   onApprove: (taskId: string) => void;
   onBackHome: () => void;
+  onPreview: (task: ApprovalTask) => void;
   onReject: (taskId: string, comment: string) => void;
   onToggleTheme: () => void;
 }
@@ -102,6 +104,7 @@ export default function InboxScreen({
   isDark,
   onApprove,
   onBackHome,
+  onPreview,
   onReject,
   onToggleTheme,
 }: InboxScreenProps) {
@@ -128,8 +131,8 @@ export default function InboxScreen({
   });
   const selectedTask =
     visibleTasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
-  const changes = selectedTask
-    ? collectChanges(selectedTask.baseProject, selectedTask.proposedProject)
+  const changeGroups = selectedTask
+    ? buildApprovalChangeGroups(selectedTask.baseProject, selectedTask.proposedProject)
     : [];
 
   function approve(task: ApprovalTask) {
@@ -283,39 +286,32 @@ export default function InboxScreen({
                   </div>
                 ) : null}
               </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-300">
+                <div className="text-slate-900 dark:text-white">توضیحات ثبت‌کننده</div>
+                <div className="mt-1">{selectedTask.history.find((item) => item.action === "submit")?.comment || "بدون توضیحات"}</div>
+              </div>
+              <button className="h-10 w-fit rounded-lg border border-amber-300 bg-amber-50 px-4 text-xs font-black text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-200" onClick={() => onPreview(selectedTask)} type="button">
+                نمایش داشبورد موقت
+              </button>
               <section>
                 <h3 className="mb-2 text-sm font-black text-slate-900 dark:text-white">
                   تغییرات پیشنهادی نسبت به اطلاعات نهایی
                 </h3>
-                <div className="max-h-80 overflow-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                  <table className="w-full text-right text-xs">
-                    <thead className="sticky top-0 bg-slate-100 text-slate-600 dark:bg-[#0b1626] dark:text-slate-300">
-                      <tr>
-                        <th className="p-2">فیلد</th>
-                        <th className="p-2">مقدار نهایی</th>
-                        <th className="p-2">مقدار پیشنهادی</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {changes.map((change, index) => (
-                        <tr
-                          className="border-t border-slate-100 dark:border-slate-700"
-                          key={`${change.field}-${index}`}
-                        >
-                          <td className="p-2 font-bold text-slate-600 dark:text-slate-300">
-                            {change.field}
-                          </td>
-                          <td className="p-2 text-slate-500 dark:text-slate-400">
-                            {change.previous}
-                          </td>
-                          <td className="p-2 font-bold text-amber-700 dark:text-amber-300">
-                            {change.next}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {!changes.length ? (
+                <div className="grid max-h-96 gap-3 overflow-auto rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                  {changeGroups.map((group) => (
+                    <div className="rounded-lg bg-slate-50 p-3 dark:bg-[#0b1626]" key={group.title}>
+                      <h4 className="mb-2 text-xs font-black text-slate-900 dark:text-white">{group.title}</h4>
+                      <div className="grid gap-2">
+                        {group.items.map((item, index) => (
+                          <div className="rounded-md border border-slate-200 bg-white p-2 text-xs dark:border-slate-700 dark:bg-[#132136]" key={`${item.label}-${index}`}>
+                            <div className="font-bold text-slate-700 dark:text-slate-200">{item.label}</div>
+                            <div className="mt-1 flex flex-wrap gap-4" dir="ltr"><span className="text-slate-500">previous: {item.previous}</span><span className="font-bold text-amber-700 dark:text-amber-300">new: {item.next}</span></div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {!changeGroups.length ? (
                     <div className="p-4 text-center text-xs font-bold text-slate-500">
                       تغییری ثبت نشده است.
                     </div>

@@ -19,6 +19,7 @@ import type { PendingBugReportDraft } from "../services/bugReportService";
 import type { DelegationContext, ProjectRecord } from "../types/dashboard";
 
 interface DashboardScreenProps {
+  approvalPreview?: boolean;
   dateRange: DateRangeState;
   dropdowns: FilterOptionGroup[];
   delegationContext?: DelegationContext;
@@ -31,6 +32,7 @@ interface DashboardScreenProps {
   onDateRangeChange: (dateRange: DateRangeState) => void;
   onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onReturnToReporting: () => void;
+  onReturnToInbox: () => void;
   onSelectionsChange: (selections: FilterSelections) => void;
   onSidebarToggle: () => void;
   onToggleTheme: () => void;
@@ -82,6 +84,7 @@ function optionsFor(optionUniverse: FilterOptionGroup[], id: keyof FilterSelecti
 }
 
 export default function DashboardScreen({
+  approvalPreview = false,
   SCurveChartComponent,
   dateRange,
   delegationContext,
@@ -95,6 +98,7 @@ export default function DashboardScreen({
   onDateRangeChange,
   onOpenBugReport,
   onReturnToReporting,
+  onReturnToInbox,
   onSelectionsChange,
   onSidebarToggle,
   onToggleTheme,
@@ -159,8 +163,14 @@ export default function DashboardScreen({
             <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-amber-400/30 dark:bg-amber-500/10">
               <span className="text-sm font-bold text-amber-800 dark:text-amber-200">این داشبورد با ثبت موقت نمایش داده شده است. اگر نتیجه درست است تایید نهایی کن.</span>
               <div className="flex gap-2">
-                <button className="h-9 rounded-lg border border-amber-300 px-3 text-xs font-black text-amber-800 dark:border-amber-400/40 dark:text-amber-200" onClick={onReturnToReporting} type="button">بازگشت برای اصلاح</button>
-                <button className="h-9 rounded-lg bg-amber-500 px-3 text-xs font-black text-white" onClick={onConfirmDraft} type="button">ارسال برای تایید</button>
+                {approvalPreview ? (
+                  <button className="h-9 rounded-lg border border-amber-300 px-3 text-xs font-black text-amber-800 dark:border-amber-400/40 dark:text-amber-200" onClick={onReturnToInbox} type="button">بازگشت به کارتابل</button>
+                ) : (
+                  <>
+                    <button className="h-9 rounded-lg border border-amber-300 px-3 text-xs font-black text-amber-800 dark:border-amber-400/40 dark:text-amber-200" onClick={onReturnToReporting} type="button">بازگشت برای اصلاح</button>
+                    <button className="h-9 rounded-lg bg-amber-500 px-3 text-xs font-black text-white" onClick={onConfirmDraft} type="button">ارسال برای تایید</button>
+                  </>
+                )}
               </div>
             </div>
           )}

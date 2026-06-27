@@ -14,6 +14,82 @@ export const APPROVAL_ACTION_LABELS: Record<ApprovalTaskAction, string> = {
   publish: "انتشار نهایی",
 };
 
+export interface ApprovalChangeItem {
+  label: string;
+  next: string;
+  previous: string;
+}
+
+export interface ApprovalChangeGroup {
+  items: ApprovalChangeItem[];
+  title: string;
+}
+
+function englishValue(value: unknown) {
+  if (value === undefined || value === null || value === "") return "-";
+  if (typeof value === "number") return value.toLocaleString("en-US");
+  return String(value)
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
+function changedItem(label: string, previous: unknown, next: unknown): ApprovalChangeItem | null {
+  if (JSON.stringify(previous) === JSON.stringify(next)) return null;
+  return { label, previous: englishValue(previous), next: englishValue(next) };
+}
+
+export function buildApprovalChangeGroups(base: ProjectRecord, proposed: ProjectRecord): ApprovalChangeGroup[] {
+  const groups: ApprovalChangeGroup[] = [];
+  const addGroup = (title: string, items: Array<ApprovalChangeItem | null>) => {
+    const changed = items.filter((item): item is ApprovalChangeItem => Boolean(item));
+    if (changed.length) groups.push({ title, items: changed });
+  };
+
+  addGroup("اطلاعات کلی پروژه", [
+    changedItem("نام پروژه", base.name, proposed.name),
+    changedItem("وضعیت پروژه", base.status, proposed.status),
+    changedItem("کارفرما", base.client, proposed.client),
+    changedItem("نوع کارفرما", base.clientType, proposed.clientType),
+    changedItem("مدیر پروژه", base.manager, proposed.manager),
+    changedItem("کد مرکز هزینه", base.costCenterCode, proposed.costCenterCode),
+    changedItem("نوع مالی قرارداد", base.contractFinancialType, proposed.contractFinancialType),
+    changedItem("نوع ارز", base.currencyType, proposed.currencyType),
+  ]);
+
+  addGroup("اطلاعات تکمیلی پروژه", proposed.dashboard.projectInfo.map((row, index) => changedItem(row[0], base.dashboard.projectInfo[index]?.[1], row[1])));
+
+  proposed.dashboard.sCurveChart.datasets.forEach((dataset, datasetIndex) => {
+    const baseDataset = base.dashboard.sCurveChart.datasets[datasetIndex];
+    const items = proposed.dashboard.sCurveChart.labels.flatMap((month, monthIndex) => [
+      changedItem(month, baseDataset?.data?.[monthIndex], dataset.data?.[monthIndex]),
+      dataset.amountData || baseDataset?.amountData ? changedItem(`${month} - مبلغ`, baseDataset?.amountData?.[monthIndex], dataset.amountData?.[monthIndex]) : null,
+    ]);
+    addGroup(dataset.label || `داده پیشرفت ${datasetIndex + 1}`, items);
+  });
+
+  proposed.dashboard.kpis.forEach((kpi, index) => {
+    const previous = base.dashboard.kpis[index];
+    addGroup(kpi.title, [changedItem("مقدار", previous?.value, kpi.value), changedItem("درصد", previous?.percent, kpi.percent)]);
+  });
+
+  addGroup("پیشرفت کل", [changedItem("مقدار", base.dashboard.progress.percent, proposed.dashboard.progress.percent)]);
+  proposed.dashboard.progress.stats.forEach((stat, index) => addGroup(stat.label, [changedItem("مقدار", base.dashboard.progress.stats[index]?.value, stat.value)]));
+
+  const pairSections: Array<[string, ProjectRecord["dashboard"]["costRows"], ProjectRecord["dashboard"]["costRows"]]> = [
+    ["صورت وضعیت‌ها", base.dashboard.costRows, proposed.dashboard.costRows],
+    ["اطلاعات قرارداد", base.dashboard.contractRows, proposed.dashboard.contractRows],
+    ["اطلاعات بودجه", base.dashboard.budgetRows, proposed.dashboard.budgetRows],
+    ["بودجه تعریف شده", base.dashboard.definedCosts, proposed.dashboard.definedCosts],
+    ["بودجه مصرف شده", base.dashboard.actualCosts, proposed.dashboard.actualCosts],
+  ];
+  pairSections.forEach(([title, previousRows, nextRows]) => addGroup(title, nextRows.map((row, index) => changedItem(row[0], previousRows[index]?.[1], row[1]))));
+  addGroup("محاسبات بودجه", [
+    changedItem(proposed.dashboard.budgetEquivalent[0], base.dashboard.budgetEquivalent[1], proposed.dashboard.budgetEquivalent[1]),
+    changedItem(proposed.dashboard.budgetRemaining[0], base.dashboard.budgetRemaining[1], proposed.dashboard.budgetRemaining[1]),
+  ]);
+  return groups;
+}
+
 function userName(user: AccessUser) {
   return `${user.firstName} ${user.lastName}`.trim() || user.username;
 }
