@@ -13,6 +13,7 @@ import {
   projectBudget,
 } from "../../services/dashboardDataService";
 import { BudgetingProjectForm, FinancialProjectForm as FinancialRealizationProjectForm } from "./FinancialProjectForm";
+import type { CalculatorState } from "./FinancialProjectForm";
 import type { ProjectRecord } from "../../types/dashboard";
 import { parseNumber } from "../../utils/common";
 import { isValidPersianDateInput } from "../../utils/persianDate";
@@ -515,15 +516,19 @@ export function ProgressProjectForm({
 }
 
 export function FinancialProjectForm({
+  calculatorState,
   draft,
+  onCalculatorStateChange,
   patchDraft,
   validation,
-}: ProjectFormProps & { validation: ReportingValidationResult["financial"] }) {
+}: ProjectFormProps & { calculatorState: CalculatorState | null; onCalculatorStateChange: (state: CalculatorState) => void; validation: ReportingValidationResult["financial"] }) {
   const calculatedDraft = deriveProject(draft);
   return (
     <FinancialRealizationProjectForm
+      calculatorState={calculatorState}
       calculatedDraft={calculatedDraft}
       draft={draft}
+      onCalculatorStateChange={onCalculatorStateChange}
       patchDraft={patchDraft}
       validation={validation}
     />

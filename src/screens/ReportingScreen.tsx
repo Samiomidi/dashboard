@@ -6,6 +6,7 @@ import {
   ProgressProjectForm,
   ProjectGeneralForm,
 } from "../features/reporting/ProjectSections";
+import type { CalculatorState } from "../features/reporting/FinancialProjectForm";
 import { ReportableSection } from "../components/feedback/ReportableSection";
 import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
@@ -102,6 +103,9 @@ export default function ReportingScreen({
   );
   const [isGeneralEditing, setIsGeneralEditing] = useState(restoredDraft?.isGeneralEditing ?? false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [calculatorStates, setCalculatorStates] = useState<{ budgeting: CalculatorState | null; financial: CalculatorState | null; projectId: string }>({ budgeting: null, financial: null, projectId: initialProject.id });
+  const activeCalculatorStates = calculatorStates.projectId === draft.id ? calculatorStates : { budgeting: null, financial: null, projectId: draft.id };
+  const updateCalculatorState = (tab: "budgeting" | "financial", state: CalculatorState) => setCalculatorStates((current) => current.projectId === draft.id ? { ...current, [tab]: state } : { budgeting: null, financial: null, projectId: draft.id, [tab]: state });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastAppliedSelectedProjectIdRef = useRef(selectedProjectId);
@@ -556,7 +560,9 @@ export default function ReportingScreen({
                     sectionTitle="اطلاعات مالی پروژه"
                   >
                     <FinancialProjectForm
+                      calculatorState={activeCalculatorStates.financial}
                       draft={draft}
+                      onCalculatorStateChange={(state) => updateCalculatorState("financial", state)}
                       patchDraft={patchDraft}
                       validation={reportingValidation.financial}
                     />
@@ -574,7 +580,9 @@ export default function ReportingScreen({
                     sectionTitle="بودجه‌بندی"
                   >
                     <BudgetingProjectForm
+                      calculatorState={activeCalculatorStates.budgeting}
                       draft={draft}
+                      onCalculatorStateChange={(state) => updateCalculatorState("budgeting", state)}
                       patchDraft={patchDraft}
                       validation={reportingValidation.financial}
                     />

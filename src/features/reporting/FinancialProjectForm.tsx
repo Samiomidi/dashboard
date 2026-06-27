@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode } from "react";
 import { NumberField } from "../../components/forms/Fields";
 import { FormulaTooltip } from "../../components/ui/FormulaTooltip";
 import type { ReportingValidationResult } from "../../services/formValidation";
@@ -10,14 +10,18 @@ import { formatGroupedInputNumber, parseNumber } from "../../utils/common";
 type PatchDraft = (updater: (project: ProjectRecord) => void) => void;
 
 interface FinancialProjectFormProps {
+  calculatorState: CalculatorState | null;
   calculatedDraft: ProjectRecord;
   draft: ProjectRecord;
+  onCalculatorStateChange: (state: CalculatorState) => void;
   patchDraft: PatchDraft;
   validation: ReportingValidationResult["financial"];
 }
 
 interface BudgetingProjectFormProps {
+  calculatorState: CalculatorState | null;
   draft: ProjectRecord;
+  onCalculatorStateChange: (state: CalculatorState) => void;
   patchDraft: PatchDraft;
   validation: ReportingValidationResult["financial"];
 }
@@ -58,6 +62,13 @@ function applyContractRemaining(rows: PairRow[]) {
 
 type CalculatorOperator = "+" | "-" | "*" | "/";
 type CalculatorOption = { key: string; label: string; value: string };
+export interface CalculatorState {
+  firstOperator: CalculatorOperator;
+  leftKey: string;
+  rightKey: string;
+  secondOperator: CalculatorOperator;
+  thirdKey: string;
+}
 
 function applyCalculatorOperator(left: number, operator: CalculatorOperator, right: number) {
   if (operator === "+") return { result: left + right };
@@ -96,12 +107,16 @@ function CalculatorOperatorButtons({ operator, onChange }: { operator: Calculato
   );
 }
 
-function FinancialCalculator({ options }: { options: CalculatorOption[] }) {
-  const [leftKey, setLeftKey] = useState(() => options[1]?.key ?? options[0]?.key ?? "");
-  const [firstOperator, setFirstOperator] = useState<CalculatorOperator>("-");
-  const [rightKey, setRightKey] = useState(() => options[2]?.key ?? options[0]?.key ?? "");
-  const [secondOperator, setSecondOperator] = useState<CalculatorOperator>("+");
-  const [thirdKey, setThirdKey] = useState("");
+function FinancialCalculator({ options, state, onStateChange }: { options: CalculatorOption[]; state: CalculatorState | null; onStateChange: (state: CalculatorState) => void }) {
+  const current: CalculatorState = state ?? {
+    firstOperator: "-",
+    leftKey: options[1]?.key ?? options[0]?.key ?? "",
+    rightKey: options[2]?.key ?? options[0]?.key ?? "",
+    secondOperator: "+",
+    thirdKey: "",
+  };
+  const { firstOperator, leftKey, rightKey, secondOperator, thirdKey } = current;
+  const updateState = (patch: Partial<CalculatorState>) => onStateChange({ ...current, ...patch });
   const left = options.find((option) => option.key === leftKey);
   const right = options.find((option) => option.key === rightKey);
   const third = options.find((option) => option.key === thirdKey);
@@ -115,17 +130,17 @@ function FinancialCalculator({ options }: { options: CalculatorOption[] }) {
     <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">ماشین‌حساب مالی</h3>
       <div className="grid gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr_1fr]">
-        <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => setLeftKey(event.target.value)} value={left?.key ?? ""}>
+        <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => updateState({ leftKey: event.target.value })} value={left?.key ?? ""}>
           <option value="">—</option>
           {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
         </select>
-        <CalculatorOperatorButtons onChange={setFirstOperator} operator={firstOperator} />
-        <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => setRightKey(event.target.value)} value={right?.key ?? ""}>
+        <CalculatorOperatorButtons onChange={(operator) => updateState({ firstOperator: operator })} operator={firstOperator} />
+        <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => updateState({ rightKey: event.target.value })} value={right?.key ?? ""}>
           <option value="">—</option>
           {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
         </select>
-        <CalculatorOperatorButtons onChange={setSecondOperator} operator={secondOperator} />
-        <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => setThirdKey(event.target.value)} value={third?.key ?? ""}>
+        <CalculatorOperatorButtons onChange={(operator) => updateState({ secondOperator: operator })} operator={secondOperator} />
+        <select className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#101c2d] dark:text-slate-200" onChange={(event) => updateState({ thirdKey: event.target.value })} value={third?.key ?? ""}>
           <option value="">—</option>
           {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
         </select>
@@ -237,7 +252,7 @@ function NumericPairEditor({ getError, getFormula, getLabel, getReadOnly, getUni
   );
 }
 
-export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, validation }: FinancialProjectFormProps) {
+export function FinancialProjectForm({ calculatorState, calculatedDraft, draft, onCalculatorStateChange, patchDraft, validation }: FinancialProjectFormProps) {
   const financialRealizationValue = calculatedDraft.dashboard.budgetUsageChart.data[0] ?? 0;
   const costToBudgetValue = calculatedDraft.dashboard.costToBudgetChart.data[0] ?? 0;
   const actualCost = parseNumber(calculatedDraft.dashboard.costRows?.[0]?.[1]);
@@ -254,7 +269,7 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
 
   return (
     <div className="grid gap-5">
-      <FinancialCalculator options={financialCalculatorOptions} />
+      <FinancialCalculator onStateChange={onCalculatorStateChange} options={financialCalculatorOptions} state={calculatorState} />
       <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-400/25 dark:bg-emerald-500/5" data-report-title data-reportable-card="true">
         <h3 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">شاخص‌های مالی محاسباتی</h3>
         <div className="grid min-w-0 gap-3 md:grid-cols-2">
@@ -268,7 +283,7 @@ export function FinancialProjectForm({ calculatedDraft, draft, patchDraft, valid
   );
 }
 
-export function BudgetingProjectForm({ draft, patchDraft, validation }: BudgetingProjectFormProps) {
+export function BudgetingProjectForm({ calculatorState, draft, onCalculatorStateChange, patchDraft, validation }: BudgetingProjectFormProps) {
   const currencyType = draft.currencyType ?? "";
   const isRialOnly = isRialOnlyProject(draft);
   const budgetCurrencyLabel = draft.contractFinancialType === "ارزی" || draft.contractFinancialType === "ریالی، ارزی" ? `بودجه ارزی${currencyType ? ` (${currencyType})` : ""}` : "بودجه ارزی";
@@ -299,7 +314,7 @@ export function BudgetingProjectForm({ draft, patchDraft, validation }: Budgetin
 
   return (
     <div className="grid gap-5">
-      <FinancialCalculator options={budgetingCalculatorOptions} />
+      <FinancialCalculator onStateChange={onCalculatorStateChange} options={budgetingCalculatorOptions} state={calculatorState} />
       <NumericPairEditor getError={(index) => index > 0 && index <= visibleBudgetRows.length ? validation.pairErrors[`budgetRows.${index - 1}`] : undefined} getFormula={(index) => index === 0 ? (isRialOnly ? "معادل ریالی کل بودجه = بودجه ریالی" : "معادل ریالی کل بودجه = بودجه ریالی + (بودجه ارزی × نرخ تبدیل)") : index === visibleBudgetRows.length + 1 ? "باقی‌مانده بودجه = معادل ریالی کل بودجه - هزینه انجام شده کل" : undefined} getLabel={(label, index) => (index === 2 && !isRialOnly ? budgetCurrencyLabel : label)} getReadOnly={(index) => index === 0 || index === visibleBudgetRows.length + 1} getUnit={(label, index) => { if (index === 0 || index === visibleBudgetRows.length + 1) return ""; if (index === 2 && !isRialOnly) return currencyType; return "ریال"; }} onChange={(rows) => patchDraft((next) => { const nextBudgetRows = [...next.dashboard.budgetRows]; rows.slice(1, 1 + visibleBudgetRows.length).forEach((row, index) => { nextBudgetRows[index] = row; }); next.dashboard.budgetRows = nextBudgetRows; if (isRialOnlyProject(next)) { if (next.dashboard.budgetRows[1]) next.dashboard.budgetRows[1][1] = "0"; if (next.dashboard.budgetRows[2]) next.dashboard.budgetRows[2][1] = "0"; } const nextBudgetTotal = projectBudget(next); next.dashboard.budgetEquivalent[1] = formatRialText(nextBudgetTotal); next.dashboard.budgetRemaining[1] = formatRialText(nextBudgetTotal - parseNumber(next.dashboard.costRows[0]?.[1])); })} renderAddon={(index) => index === 0 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({budgetOperandText})</div> : index === visibleBudgetRows.length + 1 ? <div className="text-xs font-bold text-slate-500 dark:text-slate-400" dir="ltr">({budgetRemainingOperandText})</div> : null} rows={budgetInfoRows} title="اطلاعات بودجه" />
       <NumericPairEditor getError={(index) => validation.pairErrors[`definedCosts.${index}`]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.definedCosts = rows; })} rows={draft.dashboard.definedCosts} title="بودجه تعریف شده" />
       <NumericPairEditor getError={(index) => index < draft.dashboard.actualCosts.length ? validation.pairErrors[`actualCosts.${index}`] : validation.pairErrors["costRows.0"]} getUnit={(label, index) => (index === 0 ? "" : "ریال")} onChange={(rows) => patchDraft((next) => { next.dashboard.actualCosts = rows.slice(0, draft.dashboard.actualCosts.length); next.dashboard.costRows = [rows[draft.dashboard.actualCosts.length], ...next.dashboard.costRows.slice(1)]; })} rows={budgetConsumedRows} title="بودجه مصرف شده" />
