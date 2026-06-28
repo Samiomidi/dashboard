@@ -1753,6 +1753,7 @@ export default function App() {
         {mode === "admin" && (
           <AdminScreen
             adminBugReportUnreadCount={adminBugReportUnreadCount}
+            currentUserId={currentUser?.id ?? ""}
             data={dashboardData}
             delegationContext={delegationContext}
             isDark={isDark}

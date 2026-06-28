@@ -17,6 +17,7 @@ type UsersTab = "access" | "activity" | "titles" | "users";
 
 type Props = {
   adminBugReportUnreadCount: number;
+  currentUserId: string;
   data: DashboardData;
   delegationContext?: DelegationContext;
   isDark: boolean;
@@ -170,6 +171,7 @@ function AccessAuditPanel({ data }: { data: DashboardData }) {
 
 export default function AdminScreen({
   adminBugReportUnreadCount,
+  currentUserId,
   data,
   delegationContext,
   isDark,
@@ -440,7 +442,7 @@ export default function AdminScreen({
             </label>
             <ReportableSection area="admin" hideReportButton onOpenBugReport={onOpenBugReport} sectionId={`admin-${activeAdminTab}`} sectionTitle="پنل ادمین">
               <div className="mt-4">
-                {activeAdminTab === "bugReports" && <BugReportsAdminSection onReply={onReplyBugReport} reports={editingData.bugReports ?? []} searchQuery={adminSearch} />}
+                {activeAdminTab === "bugReports" && <BugReportsAdminSection currentUserId={currentUserId} onReply={onReplyBugReport} reports={editingData.bugReports ?? []} searchQuery={adminSearch} />}
                 {activeAdminTab === "clientTypes" && <SimpleOptionsAdminSection data={editingData} label="نوع کارفرما" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="clientTypes" tools={tools} values={clientTypeOptions} />}
                 {activeAdminTab === "clients" && <ClientsAdminSection data={editingData} onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} tools={tools} />}
                 {activeAdminTab === "statuses" && <SimpleOptionsAdminSection data={editingData} label="وضعیت کلان" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="statuses" tools={tools} values={statusOptions} />}

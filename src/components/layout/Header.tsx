@@ -94,12 +94,23 @@ export function Header({
   }, []);
 
   useEffect(() => {
+    function syncAdminBugState() {
+      setGlobalAdminBugState({
+        count: Number(sessionStorage.getItem("dashboard-admin-bug-count") ?? 0),
+        visible: sessionStorage.getItem("dashboard-admin-bug-visible") === "1",
+      });
+    }
     function handleAdminBugCount(event: Event) {
       const detail = (event as CustomEvent<{ count?: number; visible?: boolean }>).detail;
       setGlobalAdminBugState({ count: Number(detail?.count ?? 0), visible: Boolean(detail?.visible) });
     }
     window.addEventListener("dashboard:admin-bug-count", handleAdminBugCount);
-    return () => window.removeEventListener("dashboard:admin-bug-count", handleAdminBugCount);
+    syncAdminBugState();
+    const timer = window.setTimeout(syncAdminBugState, 0);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("dashboard:admin-bug-count", handleAdminBugCount);
+    };
   }, []);
 
   useEffect(() => {

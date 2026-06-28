@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { effectiveRoleId, ensureAccessControl, userFullName } from "../components/admin/RolesUsersAdminSection";
 import { ReadOnlyField, SelectField, TextField } from "../components/forms/Fields";
+import { BugReportConversation } from "../components/feedback/BugReportConversation";
 import type { BugReportItem, DashboardData } from "../types/dashboard";
 
 const REQUIRED_ERROR = "این فیلد تکمیل نشده است";
@@ -68,7 +69,7 @@ type ConfirmState = {
   title: string;
 };
 
-export function BugReportsAdminSection({ onReply, reports, searchQuery = "" }: { onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
+export function BugReportsAdminSection({ currentUserId, onReply, reports, searchQuery = "" }: { currentUserId: string; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
   const [replies, setReplies] = useState<Record<string, string>>({});
   const q = searchQuery.trim().toLowerCase();
   const visibleReports = reports.filter((report) => (report.recipientType ?? "admin") === "admin").filter((report) =>
@@ -97,16 +98,12 @@ export function BugReportsAdminSection({ onReply, reports, searchQuery = "" }: {
   function screenshotProjectLabel(screenshot: Partial<NonNullable<BugReportItem["screenshots"]>[number]>) {
     return screenshot.projectNames?.length ? screenshot.projectNames.join("، ") : screenshot.projectName;
   }
-  function screenshotFilters(screenshot: Partial<NonNullable<BugReportItem["screenshots"]>[number]>) {
-    const rows: Array<{ label: string; values: string[] }> = [];
-    const project = screenshotProjectLabel(screenshot);
-    if (project) rows.push({ label: "پروژه‌های فیلترشده", values: [project] });
-    if (screenshot.dateRangeLabel) rows.push({ label: "بازه تاریخی", values: [screenshot.dateRangeLabel] });
-    (screenshot.filtersSummary ?? []).forEach((filter) => {
-      if (project && filter.label.includes("پروژه")) return;
-      rows.push(filter);
-    });
-    return rows;
+  function browserVersion(userAgent = "") {
+    return userAgent.match(/(?:Edg|Chrome|Firefox|Version)\/([\d.]+)/)?.[1];
+  }
+  function deviceDetails(userAgent = "", deviceModel = "") {
+    const mobile = /Mobi|Android|iPhone|iPad/i.test(userAgent) || /موبایل|تبلت/i.test(deviceModel);
+    return { model: mobile ? deviceModel.split(" - ").slice(1).join(" - ") || undefined : undefined, type: mobile ? "موبایل" : "دسکتاپ" };
   }
   return (
     <div className="grid gap-3">
@@ -118,17 +115,8 @@ export function BugReportsAdminSection({ onReply, reports, searchQuery = "" }: {
             : [];
         return (
           <article className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]" data-bug-report-id={report.id} key={report.id}>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h3 className="text-base font-black text-slate-900 dark:text-white">{report.sectionTitle}</h3>
-                <p className="mt-2 text-xs font-bold leading-6 text-slate-500 dark:text-slate-400">{report.message}</p>
-              </div>
+            <div className="flex justify-end">
               <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{report.status ?? "ثبت‌شده"}</span>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-              {report.sectionTitle ? <span>بخش: {report.sectionTitle}</span> : null}
-              {report.projectName ? <span>پروژه: {report.projectName}</span> : null}
-              {report.createdAt ? <span>{new Date(report.createdAt).toLocaleString("fa-IR")}</span> : null}
             </div>
             {screenshots.length ? (
               <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -137,7 +125,6 @@ export function BugReportsAdminSection({ onReply, reports, searchQuery = "" }: {
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 text-xs font-black text-slate-600 dark:border-slate-700 dark:text-slate-300">
                       <span>اسکرین‌شات {screenshot.number}</span>
                       <div className="flex flex-wrap items-center gap-2">
-                        {screenshot.capturedAt ? <span>{new Date(screenshot.capturedAt).toLocaleString("fa-IR")}</span> : null}
                         <button className="rounded-md border border-emerald-300 bg-emerald-600 px-2 py-1 text-[11px] font-black text-white transition hover:bg-emerald-700 hover:text-white dark:border-emerald-300/40 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400 dark:hover:text-emerald-950" onClick={() => openScreenshotState(report, screenshot)} type="button">رفتن به وضعیت</button>
                       </div>
                     </div>
@@ -151,21 +138,15 @@ export function BugReportsAdminSection({ onReply, reports, searchQuery = "" }: {
                       </figcaption>
                     ) : null}
                     <div className="grid gap-2 border-t border-slate-200 px-3 py-3 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                      <div className="rounded-lg bg-white/70 p-2 dark:bg-[#132136]">
-                        <div className="font-black text-slate-900 dark:text-white">فیلترهای زمان ثبت</div>
-                        {screenshotFilters(screenshot).length ? screenshotFilters(screenshot).map((filter) => (
-                          <div className="mt-1" key={`${filter.label}-${filter.values.join("|")}`}>{filter.label}: {filter.values.join("، ")}</div>
-                        )) : <div className="mt-1 text-slate-500 dark:text-slate-400">فیلتری اعمال نشده بود.</div>}
-                      </div>
-                      <div className="rounded-lg bg-white/70 p-2 dark:bg-[#132136]">
-                        <div className="font-black text-slate-900 dark:text-white">پیام کاربر</div>
-                        <div className="mt-1 leading-6">{screenshot.userMessage ?? report.message}</div>
-                      </div>
                       <div className="grid gap-1 rounded-lg bg-white/70 p-2 dark:bg-[#132136]">
-                        <div>ثبت‌کننده: {screenshot.reporterName ?? "نامشخص"}</div>
+                        <div>بخش/صفحه: {screenshot.sectionTitle ?? screenshot.routeLabel ?? report.sectionTitle}</div>
+                        <div>پروژه‌های فیلترشده: {screenshotProjectLabel(screenshot) ?? "بدون فیلتر پروژه"}</div>
+                        <div>گزارش‌دهنده: {screenshot.reporterName ?? report.senderUserName ?? "نامشخص"}</div>
                         <div>مرورگر: {screenshot.browserName ?? "نامشخص"}</div>
-                        <div>دستگاه: {screenshot.deviceModel ?? "نامشخص"}</div>
-                        <div>IP: {screenshot.ipAddress ?? "نامشخص"}</div>
+                        {browserVersion(screenshot.userAgent) ? <div>نسخه مرورگر: {browserVersion(screenshot.userAgent)}</div> : null}
+                        <div>نوع دستگاه: {deviceDetails(screenshot.userAgent, screenshot.deviceModel).type}</div>
+                        {deviceDetails(screenshot.userAgent, screenshot.deviceModel).model ? <div>مدل دستگاه: {deviceDetails(screenshot.userAgent, screenshot.deviceModel).model}</div> : null}
+                        {screenshot.ipAddress && screenshot.ipAddress !== "نامشخص" ? <div>IP: {screenshot.ipAddress}</div> : null}
                       </div>
                     </div>
                   </figure>
@@ -186,16 +167,7 @@ export function BugReportsAdminSection({ onReply, reports, searchQuery = "" }: {
             ) : null}
             <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
               <div className="text-xs font-black text-slate-900 dark:text-white">گفت‌وگو</div>
-              <div className="grid gap-2">
-                {(report.messages?.length ? report.messages : [{ createdAt: report.createdAt, id: `${report.id}-initial`, message: report.message, senderUserName: report.senderUserName ?? "کاربر" }]).map((item) => (
-                  <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-700 dark:bg-[#0b1626] dark:text-slate-200" key={item.id}>
-                    <div className="flex flex-wrap justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400"><span>{item.senderUserName}</span><span>{new Date(item.createdAt).toLocaleString("fa-IR")}</span></div>
-                    <div className="mt-1 whitespace-pre-wrap">{item.message}</div>
-                  </div>
-                ))}
-              </div>
-              <textarea className="min-h-24 rounded-lg border border-slate-200 bg-white p-3 text-sm font-bold text-slate-900 dark:border-slate-700 dark:bg-[#101c2d] dark:text-white" onChange={(event) => setReplies((items) => ({ ...items, [report.id]: event.target.value }))} placeholder="پاسخ خود را بنویسید" value={replies[report.id] ?? ""} />
-              <button className="h-10 w-fit rounded-lg bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-50" disabled={!replies[report.id]?.trim()} onClick={() => { const reply = replies[report.id]?.trim(); if (!reply) return; onReply(report.id, reply); setReplies((items) => ({ ...items, [report.id]: "" })); }} type="button">ارسال پاسخ</button>
+              <BugReportConversation currentUserId={currentUserId} onReply={(reply) => { onReply(report.id, reply); setReplies((items) => ({ ...items, [report.id]: "" })); }} reply={replies[report.id] ?? ""} report={report} setReply={(value) => setReplies((items) => ({ ...items, [report.id]: value }))} />
             </div>
           </article>
         );
