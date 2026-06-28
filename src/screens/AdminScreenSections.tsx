@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { effectiveRoleId, ensureAccessControl, userFullName } from "../components/admin/RolesUsersAdminSection";
 import { ReadOnlyField, SelectField, TextField } from "../components/forms/Fields";
 import { BugReportConversation } from "../components/feedback/BugReportConversation";
@@ -70,7 +70,7 @@ type ConfirmState = {
   title: string;
 };
 
-export function BugReportsAdminSection({ canReopen, currentUserId, onClose, onReopen, onReply, reports, searchQuery = "" }: { canReopen: boolean; currentUserId: string; onClose: (reportId: string) => void; onReopen: (reportId: string) => void; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
+export function BugReportsAdminSection({ canReopen, currentUserId, onClose, onMarkRead, onReopen, onReply, reports, searchQuery = "" }: { canReopen: boolean; currentUserId: string; onClose: (reportId: string) => void; onMarkRead: (reportId: string) => void; onReopen: (reportId: string) => void; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [selectedReportId, setSelectedReportId] = useState("");
   const [closingReportId, setClosingReportId] = useState("");
@@ -118,6 +118,10 @@ export function BugReportsAdminSection({ canReopen, currentUserId, onClose, onRe
       .map((entry) => entry.report);
   }, [deferredSearchQuery, searchIndex]);
   const selectedReport = visibleReports.find((report) => report.id === selectedReportId) ?? visibleReports[0];
+  const reportIsUnread = (report: BugReportItem) => (report.messages ?? []).some((item) => item.seenByUserIds && !item.seenByUserIds.includes(currentUserId));
+  useEffect(() => {
+    if (selectedReport && reportIsUnread(selectedReport)) onMarkRead(selectedReport.id);
+  }, [onMarkRead, selectedReport]);
   if (!visibleReports.length) return <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">گزارشی برای نمایش وجود ندارد.</div>;
   function openScreenshotState(report: BugReportItem, screenshot: NonNullable<BugReportItem["screenshots"]>[number]) {
     window.dispatchEvent(
@@ -148,7 +152,7 @@ export function BugReportsAdminSection({ canReopen, currentUserId, onClose, onRe
   }
   function reportListStatus(report: BugReportItem) {
     if (report.status === "resolved") return { label: "بسته", tone: "bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300" };
-    if ((report.messages ?? []).some((item) => item.seenByUserIds && !item.seenByUserIds.includes(currentUserId))) return { label: "جدید", tone: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" };
+    if (reportIsUnread(report)) return { label: "جدید", tone: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" };
     if ((report.messages?.length ?? 0) > 1 && report.messages?.at(-1)?.senderUserId !== currentUserId) return { label: "پاسخ داده‌شده", tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" };
     return { label: "خوانده‌شده", tone: "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300" };
   }
@@ -159,7 +163,7 @@ export function BugReportsAdminSection({ canReopen, currentUserId, onClose, onRe
           const status = reportListStatus(report);
           const latestMessage = report.messages?.at(-1)?.message ?? report.message;
           const latestAt = report.messages?.at(-1)?.createdAt ?? report.createdAt;
-          return <button className={`rounded-lg border bg-white p-4 text-right shadow-sm transition dark:bg-[#132136] ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} data-bug-report-id={report.id} key={report.id} onClick={() => setSelectedReportId(report.id)} type="button"><div className="flex items-start justify-between gap-2"><div><div className="font-black text-slate-900 dark:text-white">{report.sectionTitle}</div><div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{report.senderUserName ?? "نامشخص"}</div></div><span className={`rounded-full px-2 py-1 text-[11px] font-black ${status.tone}`}>{status.label}</span></div><div className="mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">{new Date(latestAt).toLocaleString("fa-IR")}</div><div className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-slate-600 dark:text-slate-300">{latestMessage}</div></button>;
+          return <button className={`rounded-lg border p-4 text-right shadow-sm transition ${reportIsUnread(report) ? "border-r-4 border-r-cyan-500 bg-cyan-50/80 dark:bg-cyan-500/10" : "bg-white dark:bg-[#132136]"} ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} data-bug-report-id={report.id} key={report.id} onClick={() => setSelectedReportId(report.id)} type="button"><div className="flex items-start justify-between gap-2"><div><div className={`${reportIsUnread(report) ? "font-black" : "font-bold"} text-slate-900 dark:text-white`}>{report.sectionTitle}</div><div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{report.senderUserName ?? "نامشخص"}</div></div><span className={`rounded-full px-2 py-1 text-[11px] font-black ${status.tone}`}>{status.label}</span></div><div className="mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">{new Date(latestAt).toLocaleString("fa-IR")}</div><div className={`mt-2 line-clamp-2 text-xs leading-6 text-slate-600 dark:text-slate-300 ${reportIsUnread(report) ? "font-black" : "font-bold"}`}>{latestMessage}</div></button>;
         })}
       </div>
       <div className="grid content-start gap-3">

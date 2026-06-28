@@ -25,7 +25,7 @@ type Props = {
   isSidebarCollapsed: boolean;
   onBackHome: () => void;
   onDataChange: (data: DashboardData) => void;
-  onMarkAdminBugReportsRead: () => void;
+  onMarkAdminBugReportsRead: (reportId: string) => void;
   onCloseBugReport: (reportId: string) => void;
   onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onReplyBugReport: (reportId: string, message: string) => void;
@@ -244,10 +244,6 @@ export default function AdminScreen({
     return () => window.clearTimeout(timer);
   }, [activeAdminTab, editingData.projects, pendingProjectFocus]);
 
-  useEffect(() => {
-    if (activeAdminTab === "bugReports" && adminBugReportUnreadCount > 0) onMarkAdminBugReportsRead();
-  }, [activeAdminTab, adminBugReportUnreadCount, onMarkAdminBugReportsRead]);
-
   const activeSidebarKey = sidebarKeyForTab(activeAdminTab);
   const isBaseInfoTab = activeSidebarKey === "baseInfo";
   const activeBaseTab = firstBaseTab(activeAdminTab);
@@ -446,7 +442,7 @@ export default function AdminScreen({
             </label>
             <ReportableSection area="admin" hideReportButton onOpenBugReport={onOpenBugReport} sectionId={`admin-${activeAdminTab}`} sectionTitle="پنل ادمین">
               <div className="mt-4">
-                {activeAdminTab === "bugReports" && <BugReportsAdminSection canReopen={isSystemAdmin} currentUserId={currentUserId} onClose={onCloseBugReport} onReopen={onReopenBugReport} onReply={onReplyBugReport} reports={editingData.bugReports ?? []} searchQuery={adminSearch} />}
+                {activeAdminTab === "bugReports" && <BugReportsAdminSection canReopen={isSystemAdmin} currentUserId={currentUserId} onClose={onCloseBugReport} onMarkRead={onMarkAdminBugReportsRead} onReopen={onReopenBugReport} onReply={onReplyBugReport} reports={editingData.bugReports ?? []} searchQuery={adminSearch} />}
                 {activeAdminTab === "clientTypes" && <SimpleOptionsAdminSection data={editingData} label="نوع کارفرما" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="clientTypes" tools={tools} values={clientTypeOptions} />}
                 {activeAdminTab === "clients" && <ClientsAdminSection data={editingData} onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} tools={tools} />}
                 {activeAdminTab === "statuses" && <SimpleOptionsAdminSection data={editingData} label="وضعیت کلان" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="statuses" tools={tools} values={statusOptions} />}

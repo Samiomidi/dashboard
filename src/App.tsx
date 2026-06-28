@@ -1363,12 +1363,9 @@ export default function App() {
     persistData(markBugReportRead(finalData, reportId, currentUser.id), true);
   }
 
-  function handleMarkAdminBugReportsRead() {
+  function handleMarkAdminBugReportsRead(reportId: string) {
     if (!currentUser) return;
-    const nextData = adminBugReportsVisibleToUser(finalData, currentUser.id)
-      .filter((report) => bugReportIsUnread(report, currentUser.id))
-      .reduce((state, report) => markBugReportRead(state, report.id, currentUser.id), finalData);
-    if (nextData !== finalData) persistData(nextData, true);
+    persistData(markBugReportRead(finalData, reportId, currentUser.id), true);
   }
 
   function handleBugReportReply(reportId: string, message: string) {

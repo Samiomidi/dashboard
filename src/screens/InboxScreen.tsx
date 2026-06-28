@@ -299,10 +299,6 @@ export default function InboxScreen({
     return result;
   }, { approved: 0, bugReports: 0, pending: 0, published: 0, rejected: 0 });
   unreadCounts.bugReports = bugReports.filter((report) => bugReportIsUnread(report, currentUser.id)).length;
-  const activeUnreadTaskIds = tasks.filter(taskIsUnread).map((task) => task.id);
-  useEffect(() => {
-    if (activeUnreadTaskIds.length) onMarkRead(activeUnreadTaskIds);
-  }, [activeTab, activeUnreadTaskIds.join("|"), onMarkRead]);
   useEffect(() => {
     if (activeTab === "bugReports" && selectedBugReport && bugReportIsUnread(selectedBugReport, currentUser.id)) {
       onMarkBugReportRead(selectedBugReport.id);
@@ -310,6 +306,9 @@ export default function InboxScreen({
   }, [activeTab, currentUser.id, onMarkBugReportRead, selectedBugReport]);
   const selectedTask =
     tasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
+  useEffect(() => {
+    if (selectedTask && taskIsUnread(selectedTask)) onMarkRead([selectedTask.id]);
+  }, [activeTab, onMarkRead, selectedTask]);
   const changeTrackingState = data.changeTracking ?? { events: [], projections: {}, snapshots: [], transactions: [] };
   const approvalChangeDetails = selectedTask
     ? getApprovalChangeDetails(
@@ -452,13 +451,13 @@ export default function InboxScreen({
                 || trackedDetails?.transaction?.reason;
               return (
                 <button
-                  className={`rounded-lg border bg-white p-4 text-right shadow-sm transition dark:bg-[#132136] ${selectedTask?.id === task.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`}
+                  className={`rounded-lg border p-4 text-right shadow-sm transition ${taskIsUnread(task) ? "border-r-4 border-r-cyan-500 bg-cyan-50/80 dark:bg-cyan-500/10" : "bg-white dark:bg-[#132136]"} ${selectedTask?.id === task.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`}
                   key={task.id}
                   onClick={() => setSelectedTaskId(task.id)}
                   type="button"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-black text-slate-900 dark:text-white">
+                    <span className={`${taskIsUnread(task) ? "font-black" : "font-bold"} text-slate-900 dark:text-white`}>
                       پروژه: {task.projectName}
                     </span>
                     <span
@@ -467,7 +466,7 @@ export default function InboxScreen({
                       {APPROVAL_STATUS_LABELS[task.status]}
                     </span>
                   </div>
-                  <div className="mt-3 grid gap-1 text-xs font-bold leading-6 text-slate-500 dark:text-slate-400">
+                  <div className={`mt-3 grid gap-1 text-xs leading-6 text-slate-500 dark:text-slate-400 ${taskIsUnread(task) ? "font-black" : "font-bold"}`}>
                     <span>ارسال‌کننده: {task.submitterUserName}</span>
                     <span>تاریخ ارسال: {formatDate(task.createdAt)}</span>
                     <span>
@@ -690,7 +689,7 @@ function BugReportConversations({ currentUserId, onReply, onResolve, onSelect, r
     <div className="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
       <div className="grid content-start gap-3 lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto lg:overscroll-contain">
         {!reports.length ? <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136]">گزارش باگی برای نمایش وجود ندارد.</div> : null}
-        {reports.map((report) => <button className={`rounded-lg border bg-white p-4 text-right shadow-sm dark:bg-[#132136] ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} data-bug-report-id={report.id} key={report.id} onClick={() => onSelect(report.id)} type="button"><div className="flex justify-between gap-2"><span className="font-black text-slate-900 dark:text-white">{report.sectionTitle}</span><BugReportStatusBadge currentUserId={currentUserId} report={report} /></div><div className="mt-2 text-xs font-bold text-slate-500">{report.senderUserId === currentUserId ? report.recipientUserName : report.senderUserName}</div><div className="mt-1 line-clamp-2 text-xs text-slate-500">{report.messages?.at(-1)?.message ?? report.message}</div></button>)}
+        {reports.map((report) => <button className={`rounded-lg border p-4 text-right shadow-sm ${bugReportIsUnread(report, currentUserId) ? "border-r-4 border-r-cyan-500 bg-cyan-50/80 dark:bg-cyan-500/10" : "bg-white dark:bg-[#132136]"} ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} data-bug-report-id={report.id} key={report.id} onClick={() => onSelect(report.id)} type="button"><div className="flex justify-between gap-2"><span className={`${bugReportIsUnread(report, currentUserId) ? "font-black" : "font-bold"} text-slate-900 dark:text-white`}>{report.sectionTitle}</span><BugReportStatusBadge currentUserId={currentUserId} report={report} /></div><div className="mt-2 text-xs font-bold text-slate-500">{report.senderUserId === currentUserId ? report.recipientUserName : report.senderUserName}</div><div className={`mt-1 line-clamp-2 text-xs text-slate-500 ${bugReportIsUnread(report, currentUserId) ? "font-black" : "font-normal"}`}>{report.messages?.at(-1)?.message ?? report.message}</div></button>)}
       </div>
       {selectedReport ? <div className="grid content-start gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]"><div className="flex items-center justify-between gap-3"><div><h2 className="font-black text-slate-900 dark:text-white">{selectedReport.sectionTitle}</h2><div className="mt-1 text-xs text-slate-500">{formatDate(selectedReport.createdAt)}</div></div>{selectedReport.senderUserId === currentUserId && selectedReport.status !== "resolved" ? <button className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-black text-rose-700 dark:text-rose-300" onClick={() => setClosingReportId(selectedReport.id)} type="button">بستن گزارش</button> : null}</div><div className="grid gap-2">{(selectedReport.messages?.length ? selectedReport.messages : [{ createdAt: selectedReport.createdAt, id: `${selectedReport.id}-initial`, message: selectedReport.message, senderUserId: selectedReport.senderUserId ?? "", senderUserName: selectedReport.senderUserName ?? "کاربر" }]).map((item) => <div className={`max-w-[85%] rounded-xl p-3 text-sm font-bold ${item.senderUserId === currentUserId ? "mr-auto bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-100" : "ml-auto bg-slate-100 text-slate-800 dark:bg-[#0b1626] dark:text-slate-200"}`} key={item.id}><div className="mb-1 text-[11px] opacity-70">{item.senderUserName} · {formatDate(item.createdAt)}</div><div className="whitespace-pre-wrap">{item.message}</div></div>)}</div>{selectedReport.screenshots?.length ? <div className="grid gap-2 sm:grid-cols-2">{selectedReport.screenshots.map((shot) => <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700" data-bug-screenshot-id={shot.id} key={shot.id}><a href={shot.dataUrl} target="_blank" rel="noreferrer"><img className="max-h-52 w-full object-contain" src={shot.dataUrl} /></a><button className="w-full border-t border-slate-200 px-3 py-2 text-xs font-black text-emerald-700 dark:border-slate-700 dark:text-emerald-300" onClick={() => openScreenshotState(selectedReport, shot)} type="button">رفتن به وضعیت</button></div>)}</div> : null}{selectedReport.attachments.length ? <div className="flex flex-wrap gap-2">{selectedReport.attachments.map((file) => <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-black dark:border-slate-700" download={file.name} href={file.dataUrl} key={file.id}>{file.name}</a>)}</div> : null}<div className="grid gap-2"><textarea className="min-h-24 rounded-lg border border-slate-200 bg-white p-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-[#0b1626] dark:text-white" disabled={selectedReport.status === "resolved"} onChange={(event) => setReply(event.target.value)} placeholder="پاسخ خود را بنویسید" value={reply} /><button className="h-10 w-fit rounded-lg bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-50" disabled={selectedReport.status === "resolved" || !reply.trim()} onClick={() => onReply(selectedReport.id, reply.trim())} type="button">ارسال پاسخ</button></div></div> : null}
     </div>
