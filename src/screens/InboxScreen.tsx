@@ -429,8 +429,8 @@ export default function InboxScreen({
             setReply={setBugReply}
           />
         ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
-          <div className="grid content-start gap-3">
+        <div className="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+          <div className="grid content-start gap-3 lg:max-h-[calc(100dvh-17rem)] lg:overflow-y-auto lg:overscroll-contain">
             {!tasks.length ? (
               <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">
                 {activeTab === "pending" ? "درخواستی در انتظار اقدام شما نیست." : "موردی برای نمایش وجود ندارد."}
@@ -687,8 +687,8 @@ function BugReportConversations({ currentUserId, onReply, onResolve, onSelect, r
   }
   return (
     <>
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
-      <div className="grid content-start gap-3">
+    <div className="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+      <div className="grid content-start gap-3 lg:max-h-[calc(100dvh-17rem)] lg:overflow-y-auto lg:overscroll-contain">
         {!reports.length ? <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136]">گزارش باگی برای نمایش وجود ندارد.</div> : null}
         {reports.map((report) => <button className={`rounded-lg border bg-white p-4 text-right shadow-sm dark:bg-[#132136] ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} data-bug-report-id={report.id} key={report.id} onClick={() => onSelect(report.id)} type="button"><div className="flex justify-between gap-2"><span className="font-black text-slate-900 dark:text-white">{report.sectionTitle}</span><BugReportStatusBadge currentUserId={currentUserId} report={report} /></div><div className="mt-2 text-xs font-bold text-slate-500">{report.senderUserId === currentUserId ? report.recipientUserName : report.senderUserName}</div><div className="mt-1 line-clamp-2 text-xs text-slate-500">{report.messages?.at(-1)?.message ?? report.message}</div></button>)}
       </div>
