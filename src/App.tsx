@@ -1329,6 +1329,12 @@ export default function App() {
   function handleLogin(user: AccessUser) {
     const userProjectIds = editableProjectIdsForUser(dashboardData, user);
     const isAdminUser = currentUserCanOpenAdmin(dashboardData, user);
+    const canOpenDashboard =
+      userHasPermission(dashboardData, user, "viewDashboard") ||
+      userHasPermission(dashboardData, user, "viewPublished");
+    const canOpenReporting =
+      userHasPermission(dashboardData, user, "createDraft") ||
+      userHasPermission(dashboardData, user, "submitData");
     const allowedProjects = isAdminUser
       ? dashboardData.projects
       : dashboardData.projects.filter((project) =>
@@ -1337,6 +1343,7 @@ export default function App() {
     const loginDraftOwnerId = user.id || user.username;
     const storedDraft = readStoredReportingDraft(loginDraftOwnerId);
     const usableDraft =
+      canOpenReporting &&
       storedDraft &&
       allowedProjects.some((project) => project.id === storedDraft.project.id)
         ? storedDraft
@@ -1344,7 +1351,9 @@ export default function App() {
     if (!usableDraft) clearStoredReportingDraft(loginDraftOwnerId);
     const nextPath = usableDraft
       ? getReportingPathForTab(usableDraft.projectTab)
-      : "/home";
+      : canOpenDashboard && !canOpenReporting && !isAdminUser
+        ? "/dashboard"
+        : "/home";
     sessionStorage.setItem("dashboard-authenticated", "1");
     sessionStorage.setItem(
       "dashboard-current-user",
