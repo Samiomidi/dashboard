@@ -71,12 +71,14 @@ type ConfirmState = {
 
 export function BugReportsAdminSection({ currentUserId, onReply, reports, searchQuery = "" }: { currentUserId: string; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
   const [replies, setReplies] = useState<Record<string, string>>({});
+  const [selectedReportId, setSelectedReportId] = useState("");
   const q = searchQuery.trim().toLowerCase();
   const visibleReports = reports.filter((report) => (report.recipientType ?? "admin") === "admin").filter((report) =>
     !q ||
     [report.message, report.sectionTitle, report.projectName, report.status, report.area]
       .some((value) => String(value ?? "").toLowerCase().includes(q)),
-  );
+  ).sort((left, right) => new Date(right.messages?.at(-1)?.createdAt ?? right.createdAt).getTime() - new Date(left.messages?.at(-1)?.createdAt ?? left.createdAt).getTime());
+  const selectedReport = visibleReports.find((report) => report.id === selectedReportId) ?? visibleReports[0];
   if (!visibleReports.length) return <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">گزارشی برای نمایش وجود ندارد.</div>;
   function openScreenshotState(report: BugReportItem, screenshot: NonNullable<BugReportItem["screenshots"]>[number]) {
     window.dispatchEvent(
@@ -105,9 +107,24 @@ export function BugReportsAdminSection({ currentUserId, onReply, reports, search
     const mobile = /Mobi|Android|iPhone|iPad/i.test(userAgent) || /موبایل|تبلت/i.test(deviceModel);
     return { model: mobile ? deviceModel.split(" - ").slice(1).join(" - ") || undefined : undefined, type: mobile ? "موبایل" : "دسکتاپ" };
   }
+  function reportListStatus(report: BugReportItem) {
+    if (report.status === "resolved") return { label: "بسته", tone: "bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300" };
+    if ((report.messages ?? []).some((item) => item.seenByUserIds && !item.seenByUserIds.includes(currentUserId))) return { label: "جدید", tone: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" };
+    if ((report.messages ?? []).some((item) => item.senderUserId === currentUserId)) return { label: "پاسخ داده‌شده", tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" };
+    return { label: "خوانده‌شده", tone: "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300" };
+  }
   return (
-    <div className="grid gap-3">
-      {visibleReports.map((report) => {
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+      <div className="grid content-start gap-3">
+        {visibleReports.map((report) => {
+          const status = reportListStatus(report);
+          const latestMessage = report.messages?.at(-1)?.message ?? report.message;
+          const latestAt = report.messages?.at(-1)?.createdAt ?? report.createdAt;
+          return <button className={`rounded-lg border bg-white p-4 text-right shadow-sm transition dark:bg-[#132136] ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} data-bug-report-id={report.id} key={report.id} onClick={() => setSelectedReportId(report.id)} type="button"><div className="flex items-start justify-between gap-2"><div><div className="font-black text-slate-900 dark:text-white">{report.sectionTitle}</div><div className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{report.senderUserName ?? "نامشخص"}</div></div><span className={`rounded-full px-2 py-1 text-[11px] font-black ${status.tone}`}>{status.label}</span></div><div className="mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">{new Date(latestAt).toLocaleString("fa-IR")}</div><div className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-slate-600 dark:text-slate-300">{latestMessage}</div></button>;
+        })}
+      </div>
+      <div className="grid content-start gap-3">
+      {[selectedReport].filter((report): report is BugReportItem => Boolean(report)).map((report) => {
         const screenshots = report.screenshots?.length
           ? report.screenshots
           : report.screenshotDataUrl
@@ -119,7 +136,7 @@ export function BugReportsAdminSection({ currentUserId, onReply, reports, search
               <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{report.status ?? "ثبت‌شده"}</span>
             </div>
             {screenshots.length ? (
-              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {screenshots.map((screenshot) => (
                   <figure className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626]" data-bug-screenshot-id={screenshot.id} key={screenshot.id}>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 text-xs font-black text-slate-600 dark:border-slate-700 dark:text-slate-300">
@@ -172,6 +189,7 @@ export function BugReportsAdminSection({ currentUserId, onReply, reports, search
           </article>
         );
       })}
+      </div>
     </div>
   );
 }
