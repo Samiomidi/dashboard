@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { effectiveRoleId, ensureAccessControl, userFullName } from "../components/admin/RolesUsersAdminSection";
 import { ReadOnlyField, SelectField, TextField } from "../components/forms/Fields";
 import { BugReportConversation } from "../components/feedback/BugReportConversation";
@@ -72,7 +72,7 @@ type ConfirmState = {
 export function BugReportsAdminSection({ currentUserId, onReply, reports, searchQuery = "" }: { currentUserId: string; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [selectedReportId, setSelectedReportId] = useState("");
-  const q = searchQuery.trim().toLocaleLowerCase();
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const searchableText = (report: BugReportItem) => {
     const screenshotMetadata = (report.screenshots ?? []).flatMap((screenshot) => [
       screenshot.sectionTitle,
@@ -105,9 +105,16 @@ export function BugReportsAdminSection({ currentUserId, onReply, reports, search
       ...screenshotMetadata,
     ].filter(Boolean).join(" ").toLocaleLowerCase();
   };
-  const visibleReports = reports.filter((report) => (report.recipientType ?? "admin") === "admin").filter((report) =>
-    !q || searchableText(report).includes(q),
-  ).sort((left, right) => new Date(right.messages?.at(-1)?.createdAt ?? right.createdAt).getTime() - new Date(left.messages?.at(-1)?.createdAt ?? left.createdAt).getTime());
+  const searchIndex = useMemo(() => reports
+    .filter((report) => (report.recipientType ?? "admin") === "admin")
+    .map((report) => ({ report, text: searchableText(report) }))
+    .sort((left, right) => new Date(right.report.messages?.at(-1)?.createdAt ?? right.report.createdAt).getTime() - new Date(left.report.messages?.at(-1)?.createdAt ?? left.report.createdAt).getTime()), [reports]);
+  const visibleReports = useMemo(() => {
+    const q = deferredSearchQuery.trim().toLocaleLowerCase();
+    return searchIndex
+      .filter((entry) => !q || entry.text.includes(q))
+      .map((entry) => entry.report);
+  }, [deferredSearchQuery, searchIndex]);
   const selectedReport = visibleReports.find((report) => report.id === selectedReportId) ?? visibleReports[0];
   if (!visibleReports.length) return <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">گزارشی برای نمایش وجود ندارد.</div>;
   function openScreenshotState(report: BugReportItem, screenshot: NonNullable<BugReportItem["screenshots"]>[number]) {
