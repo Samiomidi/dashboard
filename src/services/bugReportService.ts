@@ -283,6 +283,8 @@ export function appendBugReport(
   message: string,
   attachments: BugReportAttachment[],
   screenshots?: BugReportScreenshot[],
+  sender?: { id: string; name: string },
+  recipient?: { type: "admin" | "user"; userId?: string; userName?: string },
 ): DashboardData {
   const projectNames = (draft.projectNames ?? []).filter(Boolean);
   const projectName =
@@ -306,6 +308,14 @@ export function appendBugReport(
     filtersSummary: draft.filtersSummary,
     id: `bug-${Date.now()}`,
     message,
+    messages: sender ? [{
+      createdAt: new Date().toISOString(),
+      id: `bug-message-${Date.now()}`,
+      message,
+      seenByUserIds: [sender.id],
+      senderUserId: sender.id,
+      senderUserName: sender.name,
+    }] : undefined,
     projectId: draft.projectId,
     projectName,
     projectNames,
@@ -313,6 +323,11 @@ export function appendBugReport(
     screenshots: normalizedScreenshots,
     sectionId: draft.sectionId,
     sectionTitle: draft.sectionTitle,
+    recipientType: recipient?.type ?? "admin",
+    recipientUserId: recipient?.userId,
+    recipientUserName: recipient?.userName,
+    senderUserId: sender?.id,
+    senderUserName: sender?.name,
     status: "new",
   };
 
@@ -343,4 +358,70 @@ export function appendBugReport(
     previousValue: undefined,
     source: "ui",
   }).data;
+}
+
+function userIsAdmin(data: DashboardData, userId: string) {
+  const access = data.accessControl;
+  const user = access?.users.find((item) => item.id === userId);
+  const role = access?.roles.find((item) => item.id === user?.roleId);
+  return Boolean(role?.permissions.includes("adminAll"));
+}
+
+export function bugReportsVisibleToUser(data: DashboardData, userId: string) {
+  return (data.bugReports ?? []).filter((report) => {
+    if (report.senderUserId === userId || report.recipientUserId === userId) return true;
+    return (report.recipientType ?? "admin") === "admin" && userIsAdmin(data, userId);
+  });
+}
+
+export function bugReportIsUnread(report: BugReportItem, userId: string) {
+  return (report.messages ?? []).some((item) =>
+    Boolean(item.seenByUserIds) && !item.seenByUserIds?.includes(userId),
+  );
+}
+
+export function markBugReportRead(data: DashboardData, reportId: string, userId: string): DashboardData {
+  return {
+    ...data,
+    bugReports: (data.bugReports ?? []).map((report) => report.id === reportId ? {
+      ...report,
+      messages: report.messages?.map((item) => ({
+        ...item,
+        seenByUserIds: [...new Set([...(item.seenByUserIds ?? []), userId])],
+      })),
+    } : report),
+  };
+}
+
+export function appendBugReportReply(
+  data: DashboardData,
+  reportId: string,
+  sender: { id: string; name: string },
+  message: string,
+): DashboardData {
+  if (!bugReportsVisibleToUser(data, sender.id).some((report) => report.id === reportId)) return data;
+  const createdAt = new Date().toISOString();
+  return {
+    ...data,
+    bugReports: (data.bugReports ?? []).map((report) => report.id === reportId ? {
+      ...report,
+      messages: [...(report.messages ?? []), {
+        createdAt,
+        id: `bug-message-${Date.now()}`,
+        message,
+        seenByUserIds: [sender.id],
+        senderUserId: sender.id,
+        senderUserName: sender.name,
+      }],
+      status: report.status === "resolved" ? "open" : report.status,
+    } : report),
+  };
+}
+
+export function resolveBugReport(data: DashboardData, reportId: string, userId: string): DashboardData {
+  if (!bugReportsVisibleToUser(data, userId).some((report) => report.id === reportId)) return data;
+  return {
+    ...data,
+    bugReports: (data.bugReports ?? []).map((report) => report.id === reportId ? { ...report, status: "resolved" } : report),
+  };
 }

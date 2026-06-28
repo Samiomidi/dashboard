@@ -9,6 +9,7 @@ import {
   APPROVAL_STATUS_LABELS,
 } from "../services/approvalWorkflowService";
 import { getApprovalChangeDetails } from "../services/changeTracking/projections";
+import { bugReportIsUnread, bugReportsVisibleToUser } from "../services/bugReportService";
 import {
   inboxProjectsVisibleToUser,
   projectValueByFilter,
@@ -21,11 +22,12 @@ import {
 import type {
   AccessUser,
   ApprovalTask,
+  BugReportItem,
   DashboardData,
   DelegationContext,
 } from "../types/dashboard";
 
-type InboxTab = "pending" | "approved" | "rejected" | "published";
+type InboxTab = "pending" | "approved" | "rejected" | "published" | "bugReports";
 
 interface InboxScreenProps {
   currentUser: AccessUser;
@@ -36,8 +38,11 @@ interface InboxScreenProps {
   onApprove: (taskId: string, comment?: string) => void;
   onBackHome: () => void;
   onMarkRead: (taskIds: string[]) => void;
+  onMarkBugReportRead: (reportId: string) => void;
   onPreview: (task: ApprovalTask) => void;
   onReject: (taskId: string, comment: string) => void;
+  onReplyBugReport: (reportId: string, message: string) => void;
+  onResolveBugReport: (reportId: string) => void;
   onSidebarToggle: () => void;
   onToggleTheme: () => void;
 }
@@ -72,8 +77,11 @@ export default function InboxScreen({
   onApprove,
   onBackHome,
   onMarkRead,
+  onMarkBugReportRead,
   onPreview,
   onReject,
+  onReplyBugReport,
+  onResolveBugReport,
   onSidebarToggle,
   onToggleTheme,
 }: InboxScreenProps) {
@@ -84,6 +92,8 @@ export default function InboxScreen({
   const [approveTaskId, setApproveTaskId] = useState("");
   const [approveComment, setApproveComment] = useState("");
   const [message, setMessage] = useState("");
+  const [selectedBugReportId, setSelectedBugReportId] = useState("");
+  const [bugReply, setBugReply] = useState("");
   const accessibleProjects = useMemo(
     () => inboxProjectsVisibleToUser(data, currentUser),
     [data, currentUser],
@@ -213,7 +223,9 @@ export default function InboxScreen({
           { id: "rejected", label: "رد شده" },
           { id: "published", label: "منتشر شده" },
         ];
+  tabs.push({ id: "bugReports", label: "گزارش‌های باگ" });
   const taskMatchesTab = (task: ApprovalTask, tab: InboxTab) => {
+    if (tab === "bugReports") return false;
     const actedByCurrentUser = (action: "approve" | "reject") =>
       task.history.some(
         (item) => item.action === action && item.actorUserId === currentUser.id,
@@ -262,17 +274,26 @@ export default function InboxScreen({
     new Date(right.updatedAt || right.createdAt).getTime() - new Date(left.updatedAt || left.createdAt).getTime(),
   );
   const tasks = scopedTasks.filter((task) => taskMatchesTab(task, activeTab));
+  const bugReports = bugReportsVisibleToUser(data, currentUser.id)
+    .sort((left, right) => new Date(right.messages?.at(-1)?.createdAt ?? right.createdAt).getTime() - new Date(left.messages?.at(-1)?.createdAt ?? left.createdAt).getTime());
+  const selectedBugReport = bugReports.find((report) => report.id === selectedBugReportId) ?? bugReports[0];
   const taskIsUnread = (task: ApprovalTask) => task.history.some((item) =>
     Boolean(item.seenByUserIds) && !item.seenByUserIds?.includes(currentUser.id),
   );
   const unreadCounts = tabs.reduce<Record<InboxTab, number>>((result, tab) => {
     result[tab.id] = scopedTasks.filter((task) => taskMatchesTab(task, tab.id) && taskIsUnread(task)).length;
     return result;
-  }, { approved: 0, pending: 0, published: 0, rejected: 0 });
+  }, { approved: 0, bugReports: 0, pending: 0, published: 0, rejected: 0 });
+  unreadCounts.bugReports = bugReports.filter((report) => bugReportIsUnread(report, currentUser.id)).length;
   const activeUnreadTaskIds = tasks.filter(taskIsUnread).map((task) => task.id);
   useEffect(() => {
     if (activeUnreadTaskIds.length) onMarkRead(activeUnreadTaskIds);
   }, [activeTab, activeUnreadTaskIds.join("|"), onMarkRead]);
+  useEffect(() => {
+    if (activeTab === "bugReports" && selectedBugReport && bugReportIsUnread(selectedBugReport, currentUser.id)) {
+      onMarkBugReportRead(selectedBugReport.id);
+    }
+  }, [activeTab, currentUser.id, onMarkBugReportRead, selectedBugReport]);
   const selectedTask =
     tasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
   const changeTrackingState = data.changeTracking ?? { events: [], projections: {}, snapshots: [], transactions: [] };
@@ -382,6 +403,18 @@ export default function InboxScreen({
             {message}
           </div>
         ) : null}
+        {activeTab === "bugReports" ? (
+          <BugReportConversations
+            currentUserId={currentUser.id}
+            onReply={(reportId, reply) => { onReplyBugReport(reportId, reply); setBugReply(""); }}
+            onResolve={onResolveBugReport}
+            onSelect={setSelectedBugReportId}
+            reply={bugReply}
+            reports={bugReports}
+            selectedReport={selectedBugReport}
+            setReply={setBugReply}
+          />
+        ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
           <div className="grid content-start gap-3">
             {!tasks.length ? (
@@ -575,6 +608,7 @@ export default function InboxScreen({
             </div>
           ) : null}
         </div>
+        )}
       </section>
       <ConfirmModal
         cancelLabel="انصراف"
@@ -609,5 +643,26 @@ export default function InboxScreen({
       />
       </main>
     </>
+  );
+}
+
+function BugReportConversations({ currentUserId, onReply, onResolve, onSelect, reply, reports, selectedReport, setReply }: {
+  currentUserId: string;
+  onReply: (reportId: string, message: string) => void;
+  onResolve: (reportId: string) => void;
+  onSelect: (reportId: string) => void;
+  reply: string;
+  reports: BugReportItem[];
+  selectedReport?: BugReportItem;
+  setReply: (value: string) => void;
+}) {
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+      <div className="grid content-start gap-3">
+        {!reports.length ? <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136]">گزارش باگی برای نمایش وجود ندارد.</div> : null}
+        {reports.map((report) => <button className={`rounded-lg border bg-white p-4 text-right shadow-sm dark:bg-[#132136] ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} key={report.id} onClick={() => onSelect(report.id)} type="button"><div className="flex justify-between gap-2"><span className="font-black text-slate-900 dark:text-white">{report.sectionTitle}</span>{bugReportIsUnread(report, currentUserId) ? <span className="h-2 w-2 rounded-full bg-rose-500" /> : null}</div><div className="mt-2 text-xs font-bold text-slate-500">{report.senderUserId === currentUserId ? report.recipientUserName : report.senderUserName}</div><div className="mt-1 line-clamp-2 text-xs text-slate-500">{report.messages?.at(-1)?.message ?? report.message}</div></button>)}
+      </div>
+      {selectedReport ? <div className="grid content-start gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]"><div className="flex items-center justify-between gap-3"><div><h2 className="font-black text-slate-900 dark:text-white">{selectedReport.sectionTitle}</h2><div className="mt-1 text-xs text-slate-500">{formatDate(selectedReport.createdAt)}</div></div><button className="h-9 rounded-lg border border-emerald-300 px-3 text-xs font-black text-emerald-700 disabled:opacity-50" disabled={selectedReport.status === "resolved"} onClick={() => onResolve(selectedReport.id)} type="button">{selectedReport.status === "resolved" ? "حل‌شده" : "علامت‌گذاری به‌عنوان حل‌شده"}</button></div><div className="grid gap-2">{(selectedReport.messages?.length ? selectedReport.messages : [{ createdAt: selectedReport.createdAt, id: `${selectedReport.id}-initial`, message: selectedReport.message, senderUserId: selectedReport.senderUserId ?? "", senderUserName: selectedReport.senderUserName ?? "کاربر" }]).map((item) => <div className={`max-w-[85%] rounded-xl p-3 text-sm font-bold ${item.senderUserId === currentUserId ? "mr-auto bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-100" : "ml-auto bg-slate-100 text-slate-800 dark:bg-[#0b1626] dark:text-slate-200"}`} key={item.id}><div className="mb-1 text-[11px] opacity-70">{item.senderUserName} · {formatDate(item.createdAt)}</div><div className="whitespace-pre-wrap">{item.message}</div></div>)}</div>{selectedReport.screenshots?.length ? <div className="grid gap-2 sm:grid-cols-2">{selectedReport.screenshots.map((shot) => <a href={shot.dataUrl} key={shot.id} target="_blank" rel="noreferrer"><img className="max-h-52 w-full rounded-lg border border-slate-200 object-contain dark:border-slate-700" src={shot.dataUrl} /></a>)}</div> : null}{selectedReport.attachments.length ? <div className="flex flex-wrap gap-2">{selectedReport.attachments.map((file) => <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-black dark:border-slate-700" download={file.name} href={file.dataUrl} key={file.id}>{file.name}</a>)}</div> : null}<div className="grid gap-2"><textarea className="min-h-24 rounded-lg border border-slate-200 bg-white p-3 text-sm font-bold dark:border-slate-700 dark:bg-[#0b1626] dark:text-white" onChange={(event) => setReply(event.target.value)} placeholder="پاسخ خود را بنویسید" value={reply} /><button className="h-10 w-fit rounded-lg bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-50" disabled={!reply.trim()} onClick={() => onReply(selectedReport.id, reply.trim())} type="button">ارسال پاسخ</button></div></div> : null}
+    </div>
   );
 }

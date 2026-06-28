@@ -43,6 +43,11 @@ import { loadDashboardData } from "./services/dashboardStorage";
 import { reviewAdminImport } from "./services/adminImportReviewService";
 import {
   appendBugReport,
+  appendBugReportReply,
+  bugReportIsUnread,
+  bugReportsVisibleToUser,
+  markBugReportRead,
+  resolveBugReport,
   type BugReportScreenshotContext,
   type PendingBugReportDraft,
 } from "./services/bugReportService";
@@ -779,11 +784,11 @@ export default function App() {
             Boolean(item.seenByUserIds) && !item.seenByUserIds?.includes(currentUser.id),
           );
           return needsAction || hasUnreadUpdate;
-        }).length
+        }).length + bugReportsVisibleToUser(dashboardData, currentUser.id).filter((report) => bugReportIsUnread(report, currentUser.id)).length
       : 0;
     sessionStorage.setItem("dashboard-inbox-pending-count", String(count));
     window.dispatchEvent(new CustomEvent("dashboard:inbox-count", { detail: { count } }));
-  }, [currentUser, dashboardData.approvalTasks]);
+  }, [currentUser, dashboardData.approvalTasks, dashboardData.bugReports]);
   useEffect(() => {
     if (!currentUser) return;
     const freshUser = dashboardData.accessControl?.users.find(
@@ -1293,6 +1298,21 @@ export default function App() {
     persistData(markApprovalTasksRead(finalData, taskIds, currentUser.id), true);
   }
 
+  function handleMarkBugReportRead(reportId: string) {
+    if (!currentUser) return;
+    persistData(markBugReportRead(finalData, reportId, currentUser.id), true);
+  }
+
+  function handleBugReportReply(reportId: string, message: string) {
+    if (!currentUser || !message.trim()) return;
+    persistData(appendBugReportReply(finalData, reportId, { id: currentUser.id, name: userFullName(currentUser) }, message.trim()), true);
+  }
+
+  function handleResolveBugReport(reportId: string) {
+    if (!currentUser) return;
+    persistData(resolveBugReport(finalData, reportId, currentUser.id), true);
+  }
+
   function handleApprovalPreview(task: ApprovalTask) {
     setApprovalPreviewTask(task);
     focusDashboardOnProject(task.proposedProject);
@@ -1312,22 +1332,30 @@ export default function App() {
   async function handleSubmitBugReport(payload: {
     attachments: BugReportAttachment[];
     message: string;
+    recipientId: string;
     screenshots: BugReportScreenshot[];
   }) {
     if (!pendingBugReport) return;
+    if (!currentUser) return;
+    const recipientUser = dashboardData.accessControl?.users.find((user) => user.id === payload.recipientId);
     const nextData = appendBugReport(
       dashboardData,
       pendingBugReport,
       payload.message,
       payload.attachments,
       payload.screenshots,
+      { id: currentUser.id, name: userFullName(currentUser) },
+      payload.recipientId === "admin"
+        ? { type: "admin", userName: "مدیر سامانه" }
+        : { type: "user", userId: recipientUser?.id, userName: recipientUser ? userFullName(recipientUser) : "" },
     );
     persistData(appendAccessAudit(dashboardData, nextData, "bugReportSubmit"));
     setPendingBugReport(null);
   }
 
   function handleLogin(user: AccessUser) {
-    const userProjectIds = editableProjectIdsForUser(dashboardData, user);
+    const dashboardProjectIds = projectIdsForUser(dashboardData, user);
+    const reportingProjectIds = editableProjectIdsForUser(dashboardData, user);
     const isAdminUser = currentUserCanOpenAdmin(dashboardData, user);
     const canOpenDashboard =
       userHasPermission(dashboardData, user, "viewDashboard") ||
@@ -1335,17 +1363,20 @@ export default function App() {
     const canOpenReporting =
       userHasPermission(dashboardData, user, "createDraft") ||
       userHasPermission(dashboardData, user, "submitData");
-    const allowedProjects = isAdminUser
+    const allowedProjects = isAdminOrCeo(dashboardData, user)
       ? dashboardData.projects
       : dashboardData.projects.filter((project) =>
-          userProjectIds.has(project.id),
+          dashboardProjectIds.has(project.id),
         );
+    const reportingProjects = isAdminUser
+      ? dashboardData.projects
+      : dashboardData.projects.filter((project) => reportingProjectIds.has(project.id));
     const loginDraftOwnerId = user.id || user.username;
     const storedDraft = readStoredReportingDraft(loginDraftOwnerId);
     const usableDraft =
       canOpenReporting &&
       storedDraft &&
-      allowedProjects.some((project) => project.id === storedDraft.project.id)
+      reportingProjects.some((project) => project.id === storedDraft.project.id)
         ? storedDraft
         : null;
     if (!usableDraft) clearStoredReportingDraft(loginDraftOwnerId);
@@ -1364,9 +1395,7 @@ export default function App() {
     );
     setCurrentUser(user);
     setDateRange(DEFAULT_DATE_RANGE);
-    setSelectedProjectId(
-      allowedProjects[0]?.id ?? dashboardData.projects[0]?.id ?? "",
-    );
+    setSelectedProjectId("");
     setFilterSelections({
       ...createInitialFilterSelections(dashboardData),
       projects: allowedProjects.map((project) => project.name),
@@ -1389,6 +1418,7 @@ export default function App() {
       operation: OperationCatalog.Auth.Login,
       source: "ui",
     }).data, true);
+    setSelectedProjectId("");
     window.history.replaceState({}, "", nextPath);
     setIsAuthenticated(true);
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -1540,8 +1570,11 @@ export default function App() {
             onApprove={handleApproveTask}
             onBackHome={() => navigate("home")}
             onMarkRead={handleMarkInboxRead}
+            onMarkBugReportRead={handleMarkBugReportRead}
             onPreview={handleApprovalPreview}
             onReject={handleRejectTask}
+            onReplyBugReport={handleBugReportReply}
+            onResolveBugReport={handleResolveBugReport}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onToggleTheme={handleToggleTheme}
           />
@@ -1683,10 +1716,12 @@ export default function App() {
       {isRouteLoading ? <RouteLoader mode={routeLoaderMode} /> : null}
       <BugReportModal
         currentScreenshotContext={currentBugReportScreenshotContext}
+        currentUser={currentUser}
         draft={pendingBugReport}
         isOpen={Boolean(pendingBugReport)}
         onClose={() => setPendingBugReport(null)}
         onSubmit={handleSubmitBugReport}
+        users={dashboardData.accessControl?.users ?? []}
       />
     </div>
   );

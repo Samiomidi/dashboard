@@ -258,6 +258,7 @@ export interface BugReportItem {
   filtersSummary?: BugReportFilterContext[];
   id: string;
   message: string;
+  messages?: BugReportThreadMessage[];
   projectId?: string;
   projectName?: string;
   projectNames?: string[];
@@ -265,7 +266,21 @@ export interface BugReportItem {
   screenshots?: BugReportScreenshot[];
   sectionId: string;
   sectionTitle: string;
-  status: "new";
+  recipientType?: "admin" | "user";
+  recipientUserId?: string;
+  recipientUserName?: string;
+  senderUserId?: string;
+  senderUserName?: string;
+  status: "new" | "open" | "resolved";
+}
+
+export interface BugReportThreadMessage {
+  createdAt: string;
+  id: string;
+  message: string;
+  seenByUserIds?: string[];
+  senderUserId: string;
+  senderUserName: string;
 }
 
 export interface DashboardData {

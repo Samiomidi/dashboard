@@ -96,10 +96,13 @@ export function useDashboardFilters({
   }, [filterSelections, sanitizedSelections, setFilterSelections]);
 
   useEffect(() => {
-    if (focusedProject?.id && focusedProject.id !== selectedProjectId) {
-      setSelectedProjectId(focusedProject.id);
+    if (selectedProjectId && filteredProjects.some((project) => project.id === selectedProjectId)) return;
+    if (filteredProjects.length === 1 && filteredProjects[0].id !== selectedProjectId) {
+      setSelectedProjectId(filteredProjects[0].id);
+    } else if (filteredProjects.length !== 1 && selectedProjectId) {
+      setSelectedProjectId("");
     }
-  }, [focusedProject, selectedProjectId, setSelectedProjectId]);
+  }, [filteredProjects, selectedProjectId, setSelectedProjectId]);
 
   useEffect(() => {
     if (sanitizedSelections.projects.length !== 1) return;

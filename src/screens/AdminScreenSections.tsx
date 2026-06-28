@@ -70,9 +70,9 @@ type ConfirmState = {
 
 export function BugReportsAdminSection({ reports, searchQuery = "" }: { reports: BugReportItem[]; searchQuery?: string }) {
   const q = searchQuery.trim().toLowerCase();
-  const visibleReports = reports.filter((report) =>
+  const visibleReports = reports.filter((report) => (report.recipientType ?? "admin") === "admin").filter((report) =>
     !q ||
-    [report.title, report.description, report.sectionTitle, report.projectName, report.status, report.priority, report.area]
+    [report.message, report.sectionTitle, report.projectName, report.status, report.area]
       .some((value) => String(value ?? "").toLowerCase().includes(q)),
   );
   if (!visibleReports.length) return <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">گزارشی برای نمایش وجود ندارد.</div>;
@@ -119,8 +119,8 @@ export function BugReportsAdminSection({ reports, searchQuery = "" }: { reports:
           <article className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]" data-bug-report-id={report.id} key={report.id}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h3 className="text-base font-black text-slate-900 dark:text-white">{report.title}</h3>
-                <p className="mt-2 text-xs font-bold leading-6 text-slate-500 dark:text-slate-400">{report.description}</p>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">{report.sectionTitle}</h3>
+                <p className="mt-2 text-xs font-bold leading-6 text-slate-500 dark:text-slate-400">{report.message}</p>
               </div>
               <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{report.status ?? "ثبت‌شده"}</span>
             </div>
