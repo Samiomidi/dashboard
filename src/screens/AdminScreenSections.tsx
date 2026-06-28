@@ -3,6 +3,7 @@ import { effectiveRoleId, ensureAccessControl, userFullName } from "../component
 import { ReadOnlyField, SelectField, TextField } from "../components/forms/Fields";
 import { BugReportConversation } from "../components/feedback/BugReportConversation";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
+import { openBugReportImage } from "../services/bugReportService";
 import type { BugReportItem, DashboardData } from "../types/dashboard";
 
 const REQUIRED_ERROR = "این فیلد تکمیل نشده است";
@@ -44,22 +45,6 @@ function ConnectedProjectsPanel({ onProjectClick, projects, title = "پروژه�
       )}
     </div>
   );
-}
-
-function openImageDataUrl(dataUrl: string) {
-  try {
-    const [header, payload = ""] = dataUrl.split(",");
-    const mime = header.match(/data:(.*?);base64/)?.[1] || "image/png";
-    const binary = atob(payload);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-    const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
-    const opened = window.open(blobUrl, "_blank", "noopener,noreferrer");
-    if (opened) window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
-    else window.location.href = dataUrl;
-  } catch {
-    window.open(dataUrl, "_blank", "noopener,noreferrer");
-  }
 }
 
 type ConfirmState = {
@@ -186,7 +171,7 @@ export function BugReportsAdminSection({ canReopen, currentUserId, onClose, onMa
                         <button className="rounded-md border border-emerald-300 bg-emerald-600 px-2 py-1 text-[11px] font-black text-white transition hover:bg-emerald-700 hover:text-white dark:border-emerald-300/40 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400 dark:hover:text-emerald-950" onClick={() => openScreenshotState(report, screenshot)} type="button">رفتن به وضعیت</button>
                       </div>
                     </div>
-                    <button className="block w-full cursor-zoom-in" onClick={() => openImageDataUrl(screenshot.dataUrl)} type="button">
+                    <button className="block w-full cursor-zoom-in" onClick={() => openBugReportImage(screenshot.dataUrl)} type="button">
                       <img alt={`اسکرین‌شات ${screenshot.number}`} className="max-h-72 w-full bg-slate-950 object-contain" src={screenshot.dataUrl} />
                     </button>
                     {(screenshot.routeLabel || screenshot.routePath) ? (

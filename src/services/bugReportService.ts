@@ -178,6 +178,26 @@ function getDraftScreenshotContext(draft: PendingBugReportDraft): BugReportScree
   };
 }
 
+export function openBugReportImage(dataUrl: string) {
+  try {
+    if (!dataUrl.startsWith("data:")) {
+      window.open(dataUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    const [header, payload = ""] = dataUrl.split(",");
+    const mime = header.match(/data:(.*?);base64/)?.[1] || "image/png";
+    const binary = atob(payload);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const opened = window.open(blobUrl, "_blank", "noopener,noreferrer");
+    if (opened) window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    else window.location.href = dataUrl;
+  } catch {
+    window.open(dataUrl, "_blank", "noopener,noreferrer");
+  }
+}
+
 function currentRouteArea(): BugReportItem["area"] | undefined {
   if (typeof window === "undefined") return undefined;
   if (window.location.pathname.startsWith("/reporting")) return "reporting";
