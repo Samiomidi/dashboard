@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { effectiveRoleId, ensureAccessControl, userFullName } from "../components/admin/RolesUsersAdminSection";
 import { ReadOnlyField, SelectField, TextField } from "../components/forms/Fields";
 import type { BugReportItem, DashboardData } from "../types/dashboard";
@@ -68,7 +68,8 @@ type ConfirmState = {
   title: string;
 };
 
-export function BugReportsAdminSection({ reports, searchQuery = "" }: { reports: BugReportItem[]; searchQuery?: string }) {
+export function BugReportsAdminSection({ onReply, reports, searchQuery = "" }: { onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
+  const [replies, setReplies] = useState<Record<string, string>>({});
   const q = searchQuery.trim().toLowerCase();
   const visibleReports = reports.filter((report) => (report.recipientType ?? "admin") === "admin").filter((report) =>
     !q ||
@@ -183,6 +184,19 @@ export function BugReportsAdminSection({ reports, searchQuery = "" }: { reports:
                 </div>
               </div>
             ) : null}
+            <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+              <div className="text-xs font-black text-slate-900 dark:text-white">گفت‌وگو</div>
+              <div className="grid gap-2">
+                {(report.messages?.length ? report.messages : [{ createdAt: report.createdAt, id: `${report.id}-initial`, message: report.message, senderUserName: report.senderUserName ?? "کاربر" }]).map((item) => (
+                  <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-700 dark:bg-[#0b1626] dark:text-slate-200" key={item.id}>
+                    <div className="flex flex-wrap justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400"><span>{item.senderUserName}</span><span>{new Date(item.createdAt).toLocaleString("fa-IR")}</span></div>
+                    <div className="mt-1 whitespace-pre-wrap">{item.message}</div>
+                  </div>
+                ))}
+              </div>
+              <textarea className="min-h-24 rounded-lg border border-slate-200 bg-white p-3 text-sm font-bold text-slate-900 dark:border-slate-700 dark:bg-[#101c2d] dark:text-white" onChange={(event) => setReplies((items) => ({ ...items, [report.id]: event.target.value }))} placeholder="پاسخ خود را بنویسید" value={replies[report.id] ?? ""} />
+              <button className="h-10 w-fit rounded-lg bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-50" disabled={!replies[report.id]?.trim()} onClick={() => { const reply = replies[report.id]?.trim(); if (!reply) return; onReply(report.id, reply); setReplies((items) => ({ ...items, [report.id]: "" })); }} type="button">ارسال پاسخ</button>
+            </div>
           </article>
         );
       })}

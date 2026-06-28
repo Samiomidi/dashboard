@@ -1772,6 +1772,7 @@ export default function App() {
             }}
             onMarkAdminBugReportsRead={handleMarkAdminBugReportsRead}
             onOpenBugReport={setPendingBugReport}
+            onReplyBugReport={handleBugReportReply}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onToggleTheme={handleToggleTheme}
             tools={adminTools}

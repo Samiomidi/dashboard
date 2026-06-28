@@ -369,7 +369,9 @@ function userIsAdmin(data: DashboardData, userId: string) {
 
 export function bugReportsVisibleToUser(data: DashboardData, userId: string) {
   return (data.bugReports ?? []).filter((report) => {
-    if (report.recipientType !== "user") return false;
+    if ((report.recipientType ?? "admin") === "admin") {
+      return report.senderUserId === userId && (report.messages ?? []).some((item) => item.senderUserId !== userId);
+    }
     return report.senderUserId === userId || report.recipientUserId === userId;
   });
 }
@@ -407,7 +409,9 @@ export function appendBugReportReply(
   sender: { id: string; name: string },
   message: string,
 ): DashboardData {
-  if (!bugReportsVisibleToUser(data, sender.id).some((report) => report.id === reportId)) return data;
+  const canReply = bugReportsVisibleToUser(data, sender.id).some((report) => report.id === reportId)
+    || adminBugReportsVisibleToUser(data, sender.id).some((report) => report.id === reportId);
+  if (!canReply) return data;
   const createdAt = new Date().toISOString();
   return {
     ...data,
