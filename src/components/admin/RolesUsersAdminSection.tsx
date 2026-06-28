@@ -5,6 +5,7 @@ import persian from "react-date-object/calendars/persian";
 import { SelectField, TextField, ValidatedPersianDateField } from "../forms/Fields";
 import { activityActionLabel, activityCategoryLabel, activityModuleLabel, activitySeverityLabel, filterChangeTrackingEvents, getAllActivityItems, getCriticalEvents, getProjectTimeline, getUserActivity, type ChangeTrackingListItem } from "../../services/changeTracking/projections";
 import type { AccessAuditItem, AccessRole, AccessUser, DashboardAccessControl, DashboardData, ProjectDataOwner, ProjectRecord } from "../../types/dashboard";
+import { toEnglishDigits } from "../../utils/persianDate";
 
 type PermissionKey =
   | "viewDashboard"
@@ -19,11 +20,14 @@ type PermissionKey =
 function activityDateBoundary(value: string, endOfDay = false) {
   if (!value) return undefined;
   try {
-    const date = new DateObject({ calendar: persian, date: value })
+    const normalizedValue = toEnglishDigits(value).trim();
+    if (!/^\d{4}\/\d{2}\/\d{2}$/.test(normalizedValue)) return undefined;
+    const date = new DateObject({ calendar: persian, date: normalizedValue, format: "YYYY/MM/DD" })
       .convert(gregorian)
       .toDate();
     date.setHours(endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0);
-    return date.toISOString();
+    const timestamp = date.getTime();
+    return Number.isFinite(timestamp) ? timestamp : undefined;
   } catch {
     return undefined;
   }
@@ -786,6 +790,7 @@ export function UsersAdminSection({
   const [activityCategoryFilter, setActivityCategoryFilter] = useState("");
   const [activityDateFrom, setActivityDateFrom] = useState("");
   const [activityDateTo, setActivityDateTo] = useState("");
+  const activityToday = useMemo(() => new Date(), []);
   const [activityDetailId, setActivityDetailId] = useState("");
   const [activityModuleFilter, setActivityModuleFilter] = useState("");
   const [activitySeverityFilter, setActivitySeverityFilter] = useState("");
@@ -874,13 +879,27 @@ export function UsersAdminSection({
   const visibleActivityProjects = projects.filter((project) => matchesQuery([project.id, project.name], searchQuery));
   const selectedUserLoginEvents = (data.userLoginEvents ?? []).filter((item) => item.userId === selectedUser.id);
   const lastLoginEvent = [...selectedUserLoginEvents].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
-  const activityItems = filterChangeTrackingEvents(
+  const activityDateFromTimestamp = activityDateBoundary(activityDateFrom);
+  const activityDateToTimestamp = activityDateBoundary(activityDateTo, true);
+  const activityTodayEnd = new Date(activityToday);
+  activityTodayEnd.setHours(23, 59, 59, 999);
+  const activityDateError =
+    (activityDateFrom && activityDateFromTimestamp === undefined) ||
+    (activityDateTo && activityDateToTimestamp === undefined)
+      ? "تاریخ انتخاب‌شده معتبر نیست."
+      : (activityDateFromTimestamp ?? 0) > activityTodayEnd.getTime() ||
+          (activityDateToTimestamp ?? 0) > activityTodayEnd.getTime()
+        ? "انتخاب تاریخ آینده مجاز نیست."
+        : activityDateFromTimestamp !== undefined &&
+            activityDateToTimestamp !== undefined &&
+            activityDateToTimestamp < activityDateFromTimestamp
+          ? "تا تاریخ نمی‌تواند قبل از از تاریخ باشد."
+          : "";
+  const activityItemsWithoutDate = filterChangeTrackingEvents(
     allActivityItems,
     {
       action: activityActionFilter || undefined,
       category: activityCategoryFilter || undefined,
-      dateFrom: activityDateBoundary(activityDateFrom),
-      dateTo: activityDateBoundary(activityDateTo, true),
       module: activityModuleFilter || undefined,
       projectId: selectedActivityProjectId || undefined,
       query: searchQuery,
@@ -888,6 +907,15 @@ export function UsersAdminSection({
       userId: selectedActivityUserId || undefined,
     },
   );
+  const activityItems = activityDateError
+    ? activityItemsWithoutDate
+    : activityItemsWithoutDate.filter((item) => {
+        const timestamp = new Date(item.timestamp).getTime();
+        if (!Number.isFinite(timestamp)) return false;
+        if (activityDateFromTimestamp !== undefined && timestamp < activityDateFromTimestamp) return false;
+        if (activityDateToTimestamp !== undefined && timestamp > activityDateToTimestamp) return false;
+        return true;
+      });
   const selectedActivityProject = projects.find((project) => project.id === selectedActivityProjectId);
   const activitySummary = {
     activeUsers: new Set(allActivityItems.map((item) => item.actorId).filter(Boolean)).size,
@@ -1161,8 +1189,26 @@ export function UsersAdminSection({
             <SelectField label="دسته" onChange={(value) => setActivityCategoryFilter(rawFilterValue(activityCategories, value, activityCategoryLabel))} options={["همه", ...activityCategories.map(activityCategoryLabel)]} value={activityCategoryFilter ? activityCategoryLabel(activityCategoryFilter) : "همه"} />
             <SelectField label="اهمیت" onChange={(value) => setActivitySeverityFilter(rawFilterValue(["info", "warning", "critical"], value, activitySeverityLabel))} options={["همه", ...["info", "warning", "critical"].map(activitySeverityLabel)]} value={activitySeverityFilter ? activitySeverityLabel(activitySeverityFilter) : "همه"} />
             <div className="grid gap-3 md:grid-cols-2 2xl:col-span-2">
-              <ValidatedPersianDateField label="از تاریخ" onChange={setActivityDateFrom} value={activityDateFrom} />
-              <ValidatedPersianDateField label="تا تاریخ" onChange={setActivityDateTo} value={activityDateTo} />
+              <ValidatedPersianDateField
+                error={activityDateError}
+                label="از تاریخ"
+                maxDate={activityToday}
+                onChange={(value) => {
+                  setActivityDateFrom(value);
+                  const nextStart = activityDateBoundary(value);
+                  const currentEnd = activityDateBoundary(activityDateTo, true);
+                  if (nextStart !== undefined && currentEnd !== undefined && currentEnd < nextStart) setActivityDateTo("");
+                }}
+                value={activityDateFrom}
+              />
+              <ValidatedPersianDateField
+                error={activityDateError}
+                label="تا تاریخ"
+                maxDate={activityToday}
+                minDate={activityDateFromTimestamp === undefined ? undefined : new Date(activityDateFromTimestamp)}
+                onChange={setActivityDateTo}
+                value={activityDateTo}
+              />
             </div>
           </div>
 

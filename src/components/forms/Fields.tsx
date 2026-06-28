@@ -45,6 +45,8 @@ interface ReadOnlyFieldProps {
 interface ValidatedPersianDateFieldProps {
   error?: string;
   label: string;
+  maxDate?: Date;
+  minDate?: Date;
   onChange: (value: string) => void;
   previousValue?: string | number | null;
   value: string | null | undefined;
@@ -339,6 +341,8 @@ export function NumberField({
 export function ValidatedPersianDateField({
   error,
   label,
+  maxDate,
+  minDate,
   onChange,
   previousValue,
   value,
@@ -361,6 +365,8 @@ export function ValidatedPersianDateField({
         containerClassName="w-full"
         format="YYYY/MM/DD"
         locale={persianFa}
+        maxDate={maxDate}
+        minDate={minDate}
         zIndex={120}
         onChange={(date) => {
           const nextValue = date ? date.format("YYYY/MM/DD") : "";
