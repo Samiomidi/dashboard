@@ -378,6 +378,12 @@ export default function InboxScreen({
       <main className="min-h-screen bg-slate-100 pb-28 transition-[margin,background-color,color] duration-300 dark:bg-[#07111f] md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0">
       <Header isDark={isDark} onToggleTheme={onToggleTheme} />
       <FilterBar
+        actions={
+          <>
+            <ReportableSection area="dashboard" buttonPlacement="inline" dashboardFilterState={{ dateRange: unusedDateRange, selections: safeFilterSelections }} filtersSummary={bugReportFilters} onOpenBugReport={onOpenBugReport} projectNames={safeFilterSelections.projects} sectionId="inbox-page" sectionTitle="کارتابل"><span className="sr-only">گزارش مشکل کارتابل</span></ReportableSection>
+            <button className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-300 dark:hover:bg-slate-800" onClick={onBackHome} type="button">بازگشت به خانه</button>
+          </>
+        }
         dateRange={unusedDateRange}
         dropdowns={inboxFilterGroups}
         onDateRangeChange={setUnusedDateRange}
@@ -388,17 +394,7 @@ export default function InboxScreen({
       />
       <section className="mx-auto w-full max-w-7xl p-3 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-black text-slate-900 dark:text-white">کارتابل</h1>
-            <ReportableSection area="dashboard" buttonPlacement="inline" dashboardFilterState={{ dateRange: unusedDateRange, selections: safeFilterSelections }} filtersSummary={bugReportFilters} onOpenBugReport={onOpenBugReport} projectNames={safeFilterSelections.projects} sectionId="inbox-page" sectionTitle="کارتابل"><></></ReportableSection>
-          </div>
-          <button
-            className="h-10 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300"
-            onClick={onBackHome}
-            type="button"
-          >
-            بازگشت به خانه
-          </button>
+          <h1 className="text-xl font-black text-slate-900 dark:text-white">کارتابل</h1>
         </div>
         <div className="mb-4 flex flex-wrap gap-2">
           {tabs.map((tab) => (
