@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { SelectField, TextField } from "../forms/Fields";
-import { filterChangeTrackingEvents, getCriticalEvents, getProjectTimeline, getRecentEvents, getUserActivity, type ChangeTrackingListItem } from "../../services/changeTracking/projections";
+import DateObject from "react-date-object";
+import gregorian from "react-date-object/calendars/gregorian";
+import persian from "react-date-object/calendars/persian";
+import { SelectField, TextField, ValidatedPersianDateField } from "../forms/Fields";
+import { activityActionLabel, activityCategoryLabel, activityModuleLabel, activitySeverityLabel, filterChangeTrackingEvents, getAllActivityItems, getCriticalEvents, getProjectTimeline, getUserActivity, type ChangeTrackingListItem } from "../../services/changeTracking/projections";
 import type { AccessAuditItem, AccessRole, AccessUser, DashboardAccessControl, DashboardData, ProjectDataOwner, ProjectRecord } from "../../types/dashboard";
 
 type PermissionKey =
@@ -12,6 +15,19 @@ type PermissionKey =
   | "viewPublished"
   | "manageUsers"
   | "adminAll";
+
+function activityDateBoundary(value: string, endOfDay = false) {
+  if (!value) return undefined;
+  try {
+    const date = new DateObject({ calendar: persian, date: value })
+      .convert(gregorian)
+      .toDate();
+    date.setHours(endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0);
+    return date.toISOString();
+  } catch {
+    return undefined;
+  }
+}
 
 const permissionLabels: Record<PermissionKey, string> = {
   adminAll: "دسترسی کامل",
@@ -765,6 +781,7 @@ export function UsersAdminSection({
   const [jobTitles, setJobTitles] = useState(accessControl.jobTitles);
   const [newJobTitle, setNewJobTitle] = useState("");
   const [selectedActivityProjectId, setSelectedActivityProjectId] = useState("");
+  const [selectedActivityUserId, setSelectedActivityUserId] = useState("");
   const [activityActionFilter, setActivityActionFilter] = useState("");
   const [activityCategoryFilter, setActivityCategoryFilter] = useState("");
   const [activityDateFrom, setActivityDateFrom] = useState("");
@@ -828,34 +845,31 @@ export function UsersAdminSection({
   const visibleJobTitles = jobTitles.filter((title) => matchesQuery([title], searchQuery));
   const activityState = data.changeTracking;
   const allActivityItems = useMemo(
-    () => activityState ? [...getRecentEvents(activityState, Number.MAX_SAFE_INTEGER), ...activityState.transactions.filter((item) => !activityState.events.some((event) => event.transactionId === item.id)).map((item) => ({
-      actorId: item.actor?.id,
-      actorName: item.actor?.displayName ?? item.actor?.username,
-      comment: item.comment ?? item.reason,
-      correlationId: item.correlationId,
-      entityId: item.entity?.id,
-      entityLabel: item.entity?.label,
-      entityType: item.entity?.type,
-      fieldChanges: [],
-      id: item.id,
-      metadata: item.metadata,
-      module: item.operation.module,
-      operationAction: item.operation.action,
-      operationCategory: item.operation.category,
-      operationKey: item.operation.key,
-      projectId: typeof item.metadata?.projectId === "string" ? item.metadata.projectId : item.entity?.type === "project" ? item.entity.id : undefined,
-      projectName: typeof item.metadata?.projectName === "string" ? item.metadata.projectName : item.entity?.type === "project" ? item.entity.label : undefined,
-      route: item.context.route,
-      screen: item.context.screen,
-      sessionId: item.context.sessionId,
-      severity: item.operation.defaultSeverity,
-      source: item.context.source,
-      timestamp: item.startedAt,
-      transactionId: item.id,
-      workflowApprovalStepName: item.workflow?.approvalStepName,
-      workflowId: item.workflow?.id,
-    }))] : [],
-    [activityState],
+    () => {
+      const tracked = activityState ? getAllActivityItems(activityState) : [];
+      const trackedIds = new Set(tracked.map((item) => item.id));
+      const loginItems: ChangeTrackingListItem[] = (data.userLoginEvents ?? [])
+        .filter((item) => !trackedIds.has(item.id))
+        .map((item) => ({
+          action: "login",
+          actorId: item.userId,
+          actorName: item.userName,
+          category: "security",
+          entityType: "session",
+          fieldChanges: [],
+          id: item.id,
+          metadataEntries: [],
+          module: "auth",
+          operationAction: "login",
+          operationCategory: "security",
+          operationKey: "auth.login",
+          severity: "info",
+          source: "ui",
+          timestamp: item.createdAt,
+        }));
+      return [...tracked, ...loginItems].sort((left, right) => new Date(right.timestamp).getTime() - new Date(left.timestamp).getTime());
+    },
+    [activityState, data.userLoginEvents],
   );
   const visibleActivityProjects = projects.filter((project) => matchesQuery([project.id, project.name], searchQuery));
   const selectedUserLoginEvents = (data.userLoginEvents ?? []).filter((item) => item.userId === selectedUser.id);
@@ -865,13 +879,13 @@ export function UsersAdminSection({
     {
       action: activityActionFilter || undefined,
       category: activityCategoryFilter || undefined,
-      dateFrom: activityDateFrom || undefined,
-      dateTo: activityDateTo || undefined,
+      dateFrom: activityDateBoundary(activityDateFrom),
+      dateTo: activityDateBoundary(activityDateTo, true),
       module: activityModuleFilter || undefined,
       projectId: selectedActivityProjectId || undefined,
       query: searchQuery,
       severity: activitySeverityFilter || undefined,
-      userId: selectedUserId || undefined,
+      userId: selectedActivityUserId || undefined,
     },
   );
   const selectedActivityProject = projects.find((project) => project.id === selectedActivityProjectId);
@@ -883,7 +897,9 @@ export function UsersAdminSection({
   };
   const activityModules = Array.from(new Set(allActivityItems.map((item) => item.module).filter(Boolean)));
   const activityCategories = Array.from(new Set(allActivityItems.map((item) => item.operationCategory).filter(Boolean)));
-  const activityActions = Array.from(new Set(allActivityItems.map((item) => item.operationKey).filter(Boolean)));
+  const activityActions = Array.from(new Set(allActivityItems.map((item) => item.operationAction).filter(Boolean)));
+  const rawFilterValue = (values: string[], label: string, formatter: (value: string) => string) =>
+    values.find((value) => formatter(value) === label) ?? "";
   const activityDetail = activityItems.find((item) => item.id === activityDetailId);
   const delegatedUsers = users.filter((user) => selectedUser.delegateForUserIds.includes(user.id));
   const delegateUsersForSelected = users.filter((user) => user.delegateForUserIds.includes(selectedUser.id));
@@ -1138,15 +1154,15 @@ export function UsersAdminSection({
           </div>
 
           <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136] md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
-            <SelectField label="کاربر" onChange={(value) => setSelectedUserId(visibleUsers.find((user) => userFullName(user) === value)?.id ?? "")} options={["", ...visibleUsers.map((user) => userFullName(user))]} value={selectedUserId ? userFullName(selectedUser) : ""} />
-            <SelectField label="پروژه" onChange={(value) => setSelectedActivityProjectId(projects.find((project) => project.name === value)?.id ?? "")} options={["", ...projects.map((project) => project.name)]} value={selectedActivityProjectId ? (projects.find((project) => project.id === selectedActivityProjectId)?.name ?? "") : ""} />
-            <SelectField label="ماژول / دسته عملیات" onChange={setActivityModuleFilter} options={["", ...activityModules]} value={activityModuleFilter} />
-            <SelectField label="نوع عملیات" onChange={setActivityActionFilter} options={["", ...activityActions]} value={activityActionFilter} />
-            <SelectField label="دسته" onChange={setActivityCategoryFilter} options={["", ...activityCategories]} value={activityCategoryFilter} />
-            <SelectField label="اهمیت" onChange={setActivitySeverityFilter} options={["", "low", "medium", "high", "critical"]} value={activitySeverityFilter} />
+            <SelectField label="کاربر" onChange={(value) => setSelectedActivityUserId(visibleUsers.find((user) => userFullName(user) === value)?.id ?? "")} options={["همه", ...visibleUsers.map((user) => userFullName(user))]} value={selectedActivityUserId ? userFullName(users.find((user) => user.id === selectedActivityUserId) ?? selectedUser) : "همه"} />
+            <SelectField label="پروژه" onChange={(value) => setSelectedActivityProjectId(projects.find((project) => project.name === value)?.id ?? "")} options={["همه", ...projects.map((project) => project.name)]} value={selectedActivityProjectId ? (projects.find((project) => project.id === selectedActivityProjectId)?.name ?? "") : "همه"} />
+            <SelectField label="بخش" onChange={(value) => setActivityModuleFilter(rawFilterValue(activityModules, value, activityModuleLabel))} options={["همه", ...activityModules.map(activityModuleLabel)]} value={activityModuleFilter ? activityModuleLabel(activityModuleFilter) : "همه"} />
+            <SelectField label="عملیات" onChange={(value) => setActivityActionFilter(rawFilterValue(activityActions, value, activityActionLabel))} options={["همه", ...activityActions.map(activityActionLabel)]} value={activityActionFilter ? activityActionLabel(activityActionFilter) : "همه"} />
+            <SelectField label="دسته" onChange={(value) => setActivityCategoryFilter(rawFilterValue(activityCategories, value, activityCategoryLabel))} options={["همه", ...activityCategories.map(activityCategoryLabel)]} value={activityCategoryFilter ? activityCategoryLabel(activityCategoryFilter) : "همه"} />
+            <SelectField label="اهمیت" onChange={(value) => setActivitySeverityFilter(rawFilterValue(["info", "warning", "critical"], value, activitySeverityLabel))} options={["همه", ...["info", "warning", "critical"].map(activitySeverityLabel)]} value={activitySeverityFilter ? activitySeverityLabel(activitySeverityFilter) : "همه"} />
             <div className="grid gap-3 md:grid-cols-2 2xl:col-span-2">
-              <TextField label="از تاریخ" onChange={setActivityDateFrom} type="date" value={activityDateFrom} />
-              <TextField label="تا تاریخ" onChange={setActivityDateTo} type="date" value={activityDateTo} />
+              <ValidatedPersianDateField label="از تاریخ" onChange={setActivityDateFrom} value={activityDateFrom} />
+              <ValidatedPersianDateField label="تا تاریخ" onChange={setActivityDateTo} value={activityDateTo} />
             </div>
           </div>
 
@@ -1171,8 +1187,8 @@ export function UsersAdminSection({
                     <tr className="align-top text-slate-700 dark:text-slate-200" key={item.id}>
                       <td className="px-4 py-3 text-xs font-bold">{formatDateTime(item.timestamp)}</td>
                       <td className="px-4 py-3 text-xs font-bold">{item.actorName || "-"}</td>
-                      <td className="px-4 py-3 text-xs font-bold">{item.category}</td>
-                      <td className="px-4 py-3 text-xs font-bold">{item.action}</td>
+                      <td className="px-4 py-3 text-xs font-bold">{activityCategoryLabel(item.category)}</td>
+                      <td className="px-4 py-3 text-xs font-bold">{activityActionLabel(item.operationKey)}</td>
                       <td className="px-4 py-3 text-xs font-bold">{item.entityLabel}</td>
                       <td className="px-4 py-3 text-xs font-bold">{item.projectName || "-"}</td>
                       <td className="px-4 py-3 text-xs font-bold">{item.description || item.summary || "-"}</td>
@@ -1202,7 +1218,7 @@ export function UsersAdminSection({
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {[
                     ["کاربر", activityDetail.actorName || "-"],
-                    ["عملیات", `${activityDetail.category} / ${activityDetail.action}`],
+                    ["عملیات", `${activityCategoryLabel(activityDetail.category)} / ${activityActionLabel(activityDetail.operationKey)}`],
                     ["موجودیت", activityDetail.entityLabel],
                     ["پروژه", activityDetail.projectName || "-"],
                     ["زمان", formatDateTime(activityDetail.timestamp)],

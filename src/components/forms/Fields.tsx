@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type HTMLInputTypeAttribute, type ReactNode } from "react";
 import DatePicker from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persianFa from "react-date-object/locales/persian_fa";
@@ -17,6 +17,7 @@ interface TextFieldProps {
   name?: string;
   onChange: (value: string) => void;
   previousValue?: string | number | null;
+  type?: HTMLInputTypeAttribute;
   value: string | number | null | undefined;
 }
 
@@ -82,6 +83,7 @@ export function TextField({
   name,
   onChange,
   previousValue,
+  type = "text",
   value,
 }: TextFieldProps) {
   const generatedName = useId();
@@ -118,6 +120,7 @@ export function TextField({
         name={name ?? `text-field-${generatedName}`}
         onChange={(event) => onChange(event.target.value)}
         spellCheck={false}
+        type={type}
         value={value ?? ""}
       />
     </label>
@@ -135,6 +138,7 @@ export function SelectField({
   value,
 }: SelectFieldProps) {
   const searchInputName = useId();
+  const selectInstanceId = useId();
   const searchInputUniqueName = useRef(`select-search-${Math.random().toString(36).slice(2)}`);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -157,12 +161,23 @@ export function SelectField({
   }, []);
 
   useEffect(() => {
+    function closeOtherSelect(event: Event) {
+      if ((event as CustomEvent<string>).detail !== selectInstanceId) setIsOpen(false);
+    }
+    window.addEventListener("select-field:open", closeOtherSelect);
+    return () => window.removeEventListener("select-field:open", closeOtherSelect);
+  }, [selectInstanceId]);
+
+  useEffect(() => {
     if (!isOpen) setQuery("");
   }, [isOpen]);
 
   function toggleOpen() {
     setQuery("");
-    setIsOpen((current) => !current);
+    setIsOpen((current) => {
+      if (!current) window.dispatchEvent(new CustomEvent("select-field:open", { detail: selectInstanceId }));
+      return !current;
+    });
   }
 
   return (

@@ -13,17 +13,25 @@ function actorName(item: { actor?: { displayName?: string; username?: string } }
   return item.actor?.displayName ?? item.actor?.username;
 }
 
+type DisplayFieldChange = FieldChange & {
+  nextDisplayValue: string;
+  previousDisplayValue: string;
+};
+
 export type ChangeTrackingListItem = {
+  action: string;
   actorId?: string;
   actorName?: string;
   comment?: string;
+  category: string;
   correlationId?: string;
   entityId?: string;
   entityLabel?: string;
   entityType?: string;
-  fieldChanges: FieldChange[];
+  fieldChanges: DisplayFieldChange[];
   id: string;
   metadata?: Record<string, unknown>;
+  metadataEntries: Array<[string, unknown]>;
   module: string;
   operationAction: string;
   operationCategory: string;
@@ -39,6 +47,12 @@ export type ChangeTrackingListItem = {
   transactionId?: string;
   workflowApprovalStepName?: string;
   workflowId?: string;
+  approvalTaskId?: string;
+  browser?: string;
+  description?: string;
+  device?: string;
+  summary?: string;
+  workflowInstanceId?: string;
 };
 
 function inferProject(item: TrackedEvent | BusinessTransaction) {
@@ -59,16 +73,23 @@ function inferProject(item: TrackedEvent | BusinessTransaction) {
 function toListItem(item: TrackedEvent | BusinessTransaction): ChangeTrackingListItem {
   const project = inferProject(item);
   return {
+    action: item.operation.action,
     actorId: item.actor?.id,
     actorName: actorName(item),
     comment: item.comment ?? ("reason" in item ? item.reason : undefined),
+    category: item.operation.category,
     correlationId: item.correlationId,
     entityId: item.entity?.id,
     entityLabel: item.entity?.label,
     entityType: item.entity?.type,
-    fieldChanges: "fieldChanges" in item ? item.fieldChanges : [],
+    fieldChanges: "fieldChanges" in item ? item.fieldChanges.map((change) => ({
+      ...change,
+      nextDisplayValue: change.displayNextValue,
+      previousDisplayValue: change.displayPreviousValue,
+    })) : [],
     id: item.id,
     metadata: item.metadata,
+    metadataEntries: Object.entries(item.metadata ?? {}),
     module: item.operation.module,
     operationAction: item.operation.action,
     operationCategory: item.operation.category,
@@ -84,7 +105,78 @@ function toListItem(item: TrackedEvent | BusinessTransaction): ChangeTrackingLis
     transactionId: "transactionId" in item ? item.transactionId : item.id,
     workflowApprovalStepName: item.workflow?.approvalStepName,
     workflowId: item.workflow?.id,
+    approvalTaskId: typeof item.metadata?.approvalTaskId === "string" ? item.metadata.approvalTaskId : item.workflow?.id,
+    browser: item.context.userAgent,
+    description: item.comment ?? ("reason" in item ? item.reason : undefined),
+    device: item.context.deviceModel,
+    summary: typeof item.metadata?.changedFieldsSummary === "string" ? item.metadata.changedFieldsSummary : undefined,
+    workflowInstanceId: item.workflow?.id,
   };
+}
+
+const MODULE_LABELS: Record<string, string> = {
+  auth: "احراز هویت",
+  reporting: "گزارش‌دهی",
+  dashboard: "داشبورد",
+  admin: "پنل ادمین",
+  approval: "تاییدات",
+  changeTracking: "رهگیری تغییرات",
+  system: "سیستم",
+  access: "دسترسی‌ها",
+  project: "پروژه‌ها",
+  filter: "فیلترها",
+  navigation: "ناوبری",
+  excel: "اکسل",
+  bugReport: "گزارش خطا",
+  search: "جستجو",
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  approve: "تایید",
+  apiError: "خطای API",
+  change: "تغییر",
+  create: "ایجاد",
+  discardDraft: "حذف پیش‌نویس",
+  export: "خروجی",
+  forward: "ارجاع",
+  import: "ورودی",
+  login: "ورود",
+  loginFailed: "ورود ناموفق",
+  logout: "خروج",
+  navigate: "تغییر صفحه",
+  publish: "انتشار",
+  reject: "رد",
+  saveDraft: "ذخیره پیش‌نویس",
+  search: "جستجو",
+  submitForApproval: "ارسال نهایی برای تایید",
+  update: "ویرایش",
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  security: "امنیت",
+  workflow: "گردش کار",
+  issue: "گزارش خطا",
+  dataTransfer: "انتقال داده",
+  state: "وضعیت رابط کاربری",
+  project: "پروژه",
+  system: "سیستم",
+};
+
+export function activityModuleLabel(value: string) {
+  return MODULE_LABELS[value] ?? value;
+}
+
+export function activityActionLabel(value: string) {
+  const action = value.includes(".") ? value.slice(value.lastIndexOf(".") + 1) : value;
+  return ACTION_LABELS[action] ?? value;
+}
+
+export function activityCategoryLabel(value: string) {
+  return CATEGORY_LABELS[value] ?? value;
+}
+
+export function activitySeverityLabel(value: string) {
+  return ({ critical: "بحرانی", warning: "هشدار", info: "اطلاعات" } as Record<string, string>)[value] ?? value;
 }
 
 function groupLabel(fieldPath: string) {
@@ -302,6 +394,12 @@ export function getRecentEvents(state: ChangeTrackingState, limit = 20) {
     .map(toListItem);
 }
 
+export function getAllActivityItems(state: ChangeTrackingState) {
+  return [...state.events, ...state.transactions]
+    .map(toListItem)
+    .sort((left, right) => new Date(right.timestamp).getTime() - new Date(left.timestamp).getTime());
+}
+
 export function getCriticalEvents(state: ChangeTrackingState) {
   return state.events
     .filter((item) => item.operation.defaultSeverity === "critical")
@@ -365,7 +463,7 @@ export function filterChangeTrackingEvents(
     if (filters.projectId && item.projectId !== filters.projectId) return false;
     if (filters.module && item.module !== filters.module) return false;
     if (filters.category && item.operationCategory !== filters.category) return false;
-    if (filters.action && item.operationKey !== filters.action) return false;
+    if (filters.action && item.operationKey !== filters.action && item.operationAction !== filters.action) return false;
     if (filters.severity && item.severity !== filters.severity) return false;
     if (filters.dateFrom && new Date(item.timestamp).getTime() < new Date(filters.dateFrom).getTime()) return false;
     if (filters.dateTo && new Date(item.timestamp).getTime() > new Date(filters.dateTo).getTime()) return false;
