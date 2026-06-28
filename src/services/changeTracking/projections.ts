@@ -97,6 +97,128 @@ function groupLabel(fieldPath: string) {
   return "سایر";
 }
 
+export type ApprovalDisplayChange = {
+  fieldLabel: string;
+  fieldPath: string;
+  nextDisplayValue: string;
+  previousDisplayValue: string;
+};
+
+const GENERAL_FIELD_LABELS: Record<string, string> = {
+  name: "نام پروژه",
+  status: "وضعیت پروژه",
+  clientType: "نوع کارفرما",
+  client: "کارفرما",
+  manager: "مدیر پروژه",
+  managerUserId: "مدیر پروژه",
+  costCenterCode: "کد مرکز هزینه",
+  contractFinancialType: "نوع مالی قرارداد",
+  currencyType: "نوع ارز",
+  "dashboard.projectStatus": "وضعیت پروژه",
+  "dashboard.progress.percent": "درصد پیشرفت کل",
+  "dashboard.progress.subtitle": "عنوان پیشرفت",
+};
+
+function approvalGroupLabel(fieldPath: string) {
+  if (/^name$|^status$|^client|^manager|^costCenter|^currency|^contractFinancialType|dashboard\.projectInfo|dashboard\.projectStatus/.test(fieldPath)) return "اطلاعات عمومی پروژه";
+  if (/dashboard\.costRows|financial|received|payment|advance|remaining/i.test(fieldPath)) return "اطلاعات مالی";
+  if (/dashboard\.(budget|definedCosts|actualCosts)/i.test(fieldPath)) return "بودجه‌بندی";
+  if (/dashboard\.contractRows/i.test(fieldPath)) return "مالی";
+  if (/dashboard\.kpis/i.test(fieldPath)) return "KPIها";
+  if (/dashboard\.progress|dashboard\.sCurveChart/i.test(fieldPath)) return "پیشرفت";
+  return groupLabel(fieldPath);
+}
+
+function pathSegments(path: string) {
+  return [...path.matchAll(/([^[.]+)|\[(\d+)\]/g)].map((match) => match[1] ?? Number(match[2]));
+}
+
+function valueAt(source: unknown, path: Array<string | number>) {
+  return path.reduce<unknown>((value, segment) =>
+    value && typeof value === "object" ? (value as Record<string | number, unknown>)[segment] : undefined, source);
+}
+
+function englishDigits(value: string) {
+  const persian = "۰۱۲۳۴۵۶۷۸۹";
+  const arabic = "٠١٢٣٤٥٦٧٨٩";
+  return value.replace(/[۰-۹٠-٩]/g, (digit) => {
+    const index = persian.indexOf(digit);
+    return String(index >= 0 ? index : arabic.indexOf(digit));
+  });
+}
+
+function inferUnit(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    if (/%|٪|درصد/.test(value)) return "%";
+    const unit = value.match(/(ریال|دلار|یورو|پوند|یوان|درهم|نفر\s*ساعت|نفرساعت)/)?.[1];
+    if (unit) return unit.replace(/\s/g, "");
+  }
+  return "";
+}
+
+function formatDisplayValue(value: unknown, unit = "") {
+  if (value === undefined || value === null || value === "") return "-";
+  const raw = englishDigits(String(value)).replace(/٪/g, "%").trim();
+  if (unit === "%") {
+    const number = raw.match(/-?[\d,.]+/)?.[0];
+    return number ? `% ${number}` : raw;
+  }
+  if (unit && !raw.includes(unit)) return `${raw} ${unit}`;
+  return raw;
+}
+
+function projectApprovalChange(change: FieldChange, previousProject?: unknown, nextProject?: unknown) {
+  const segments = pathSegments(change.fieldPath);
+  const previous = valueAt(previousProject, segments) ?? change.previousValue;
+  const next = valueAt(nextProject, segments) ?? change.nextValue;
+  let group = approvalGroupLabel(change.fieldPath);
+  let fieldLabel = GENERAL_FIELD_LABELS[change.fieldPath] ?? "مقدار";
+  let unit = inferUnit(previous, next);
+
+  const chartMatch = change.fieldPath.match(/^dashboard\.sCurveChart\.datasets\[(\d+)\]\.(data|amountData)\[(\d+)\]$/);
+  if (chartMatch) {
+    const datasetIndex = Number(chartMatch[1]);
+    const periodIndex = Number(chartMatch[3]);
+    group = String(valueAt(nextProject ?? previousProject, ["dashboard", "sCurveChart", "datasets", datasetIndex, "label"]) ?? "پیشرفت");
+    fieldLabel = String(valueAt(nextProject ?? previousProject, ["dashboard", "sCurveChart", "labels", periodIndex]) ?? `دوره ${periodIndex + 1}`);
+    if (chartMatch[2] === "data") unit = "%";
+  }
+
+  const statMatch = change.fieldPath.match(/^dashboard\.progress\.stats\[(\d+)\]\.(value|label)$/);
+  if (statMatch) {
+    const index = Number(statMatch[1]);
+    group = String(valueAt(nextProject ?? previousProject, ["dashboard", "progress", "stats", index, "label"]) ?? "پیشرفت");
+    fieldLabel = statMatch[2] === "label" ? "عنوان" : "مقدار";
+  }
+
+  const kpiMatch = change.fieldPath.match(/^dashboard\.kpis\[(\d+)\]\.(percent|value|title)$/);
+  if (kpiMatch) {
+    const index = Number(kpiMatch[1]);
+    fieldLabel = String(valueAt(nextProject ?? previousProject, ["dashboard", "kpis", index, "title"]) ?? `KPI ${index + 1}`);
+    if (kpiMatch[2] === "percent") unit = "%";
+  }
+
+  const pairMatch = change.fieldPath.match(/^dashboard\.(budgetRows|budgetEquivalent|definedCosts|actualCosts|budgetRemaining|costRows|contractRows|projectInfo)(?:\[(\d+)\])?\[(0|1)\]$/);
+  if (pairMatch) {
+    const rowPath: Array<string | number> = ["dashboard", pairMatch[1]];
+    if (pairMatch[2] !== undefined) rowPath.push(Number(pairMatch[2]));
+    const row = valueAt(nextProject ?? previousProject, rowPath);
+    fieldLabel = Array.isArray(row) ? String(row[0] ?? "مقدار") : "مقدار";
+    if (pairMatch[3] === "0") fieldLabel = "عنوان";
+  }
+
+  return {
+    group,
+    change: {
+      fieldLabel,
+      fieldPath: change.fieldPath,
+      previousDisplayValue: formatDisplayValue(previous, unit),
+      nextDisplayValue: formatDisplayValue(next, unit),
+    } satisfies ApprovalDisplayChange,
+  };
+}
+
 export function toAuditLogProjection(state: ChangeTrackingState) {
   return createProjection(
     "auditLog",
@@ -201,13 +323,18 @@ export function getProjectTimeline(state: ChangeTrackingState, projectId: string
     .map(toListItem);
 }
 
-export function getApprovalChangeDetails(state: ChangeTrackingState, approvalTaskId: string) {
+export function getApprovalChangeDetails(
+  state: ChangeTrackingState,
+  approvalTaskId: string,
+  previousProject?: unknown,
+  nextProject?: unknown,
+) {
   const transaction = state.transactions.find((item) => item.workflow?.id === approvalTaskId || item.id === approvalTaskId);
   const event = state.events.find((item) => item.transactionId === transaction?.id || item.workflow?.id === approvalTaskId);
   const fieldChanges = event?.fieldChanges ?? [];
-  const groupedChanges = fieldChanges.reduce<Record<string, FieldChange[]>>((result, change) => {
-    const label = groupLabel(change.fieldPath);
-    result[label] = [...(result[label] ?? []), change];
+  const groupedChanges = fieldChanges.reduce<Record<string, ApprovalDisplayChange[]>>((result, fieldChange) => {
+    const projected = projectApprovalChange(fieldChange, previousProject, nextProject);
+    result[projected.group] = [...(result[projected.group] ?? []), projected.change];
     return result;
   }, {});
   return {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
+import { FilterBar } from "../components/layout/FilterBar";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
 import {
   approvalTasksVisibleToUser,
@@ -8,6 +9,7 @@ import {
   APPROVAL_STATUS_LABELS,
 } from "../services/approvalWorkflowService";
 import { getApprovalChangeDetails } from "../services/changeTracking/projections";
+import type { DateRangeState, FilterOptionGroup, FilterSelections } from "../services/dashboardFilterService";
 import type {
   AccessUser,
   ApprovalTask,
@@ -70,6 +72,27 @@ export default function InboxScreen({
   const [rejectTaskId, setRejectTaskId] = useState("");
   const [rejectComment, setRejectComment] = useState("");
   const [message, setMessage] = useState("");
+  const projectsById = useMemo(
+    () => new Map(data.projects.map((project) => [project.id, project])),
+    [data.projects],
+  );
+  const inboxFilterGroups = useMemo<FilterOptionGroup[]>(() => [
+    { id: "projects", label: "نام پروژه", options: [...new Set(data.projects.map((project) => project.name).filter(Boolean))] },
+    { id: "manager", label: "نام مدیر پروژه", options: [...new Set(data.projects.map((project) => project.manager).filter(Boolean))] },
+    { id: "client", label: "نام کارفرما", options: [...new Set(data.projects.map((project) => project.client).filter(Boolean))] },
+  ], [data.projects]);
+  const [filterSelections, setFilterSelections] = useState<FilterSelections>(() => ({
+    projects: inboxFilterGroups.find((group) => group.id === "projects")?.options ?? [],
+    manager: inboxFilterGroups.find((group) => group.id === "manager")?.options ?? [],
+    client: inboxFilterGroups.find((group) => group.id === "client")?.options ?? [],
+    status: [],
+    clientType: [],
+    costCenter: [],
+  }));
+  const [unusedDateRange, setUnusedDateRange] = useState<DateRangeState>({
+    monthRange: [1, 12],
+    yearRange: [1402, 1408],
+  });
   const usersById = useMemo(
     () =>
       new Map((data.accessControl?.users ?? []).map((user) => [user.id, user])),
@@ -187,13 +210,26 @@ export default function InboxScreen({
     if (activeTab === "rejected")
       return task.status === "rejected" && actedByCurrentUser("reject");
     return task.status === "published" && actedByCurrentUser("approve");
-  });
+  }).filter((task) => {
+    const project = projectsById.get(task.projectId) ?? task.proposedProject ?? task.baseProject;
+    const projectName = task.projectName || project?.name || "";
+    const matches = (id: "projects" | "manager" | "client", value: string) => {
+      const options = inboxFilterGroups.find((group) => group.id === id)?.options ?? [];
+      const selected = filterSelections[id] ?? options;
+      return selected.length === options.length || selected.includes(value);
+    };
+    return matches("projects", projectName) && matches("manager", project?.manager ?? "") && matches("client", project?.client ?? "");
+  }).sort((left, right) =>
+    new Date(right.updatedAt || right.createdAt).getTime() - new Date(left.updatedAt || left.createdAt).getTime(),
+  );
   const selectedTask =
-    visibleTasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
+    tasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
   const approvalChangeDetails = selectedTask
     ? getApprovalChangeDetails(
         data.changeTracking ?? { events: [], projections: {}, snapshots: [], transactions: [] },
         selectedTask.changeTransactionId ?? selectedTask.id,
+        selectedTask.baseProject,
+        selectedTask.proposedProject,
       )
     : null;
 
@@ -236,6 +272,15 @@ export default function InboxScreen({
       />
       <main className="min-h-screen bg-slate-100 pb-28 transition-[margin,background-color,color] duration-300 dark:bg-[#07111f] md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0">
       <Header isDark={isDark} onToggleTheme={onToggleTheme} />
+      <FilterBar
+        dateRange={unusedDateRange}
+        dropdowns={inboxFilterGroups}
+        onDateRangeChange={setUnusedDateRange}
+        onSelectionsChange={setFilterSelections}
+        optionUniverse={inboxFilterGroups}
+        selections={filterSelections}
+        showDateRange={false}
+      />
       <section className="mx-auto w-full max-w-7xl p-3 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h1 className="text-xl font-black text-slate-900 dark:text-white">
@@ -364,7 +409,7 @@ export default function InboxScreen({
                   تغییرات پیشنهادی نسبت به اطلاعات نهایی
                 </h3>
                 <div className="grid gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <div className="grid gap-3 md:grid-cols-3">
                     <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold text-slate-600 dark:bg-[#0b1626] dark:text-slate-300">
                       <div className="text-slate-500 dark:text-slate-400">ارسال‌کننده</div>
                       <div className="mt-1 text-slate-900 dark:text-white">{selectedTask.submitterUserName}</div>
@@ -377,10 +422,6 @@ export default function InboxScreen({
                       <div className="text-slate-500 dark:text-slate-400">پروژه</div>
                       <div className="mt-1 text-slate-900 dark:text-white">{selectedTask.projectName}</div>
                     </div>
-                    <div className="rounded-lg bg-slate-50 p-3 text-xs font-bold text-slate-600 dark:bg-[#0b1626] dark:text-slate-300">
-                      <div className="text-slate-500 dark:text-slate-400">transaction / correlation</div>
-                      <div className="mt-1 break-words text-slate-900 dark:text-white">{selectedTask.changeTransactionId || "-"}{selectedTask.changeCorrelationId ? ` / ${selectedTask.changeCorrelationId}` : ""}</div>
-                    </div>
                   </div>
                   {approvalChangeDetails && Object.entries(approvalChangeDetails.groupedChanges).length ? (
                     Object.entries(approvalChangeDetails.groupedChanges).map(([groupLabel, changes]) => (
@@ -391,18 +432,16 @@ export default function InboxScreen({
                             <thead className="bg-slate-50 text-xs font-black text-slate-500 dark:bg-[#0b1626] dark:text-slate-400">
                               <tr>
                                 <th className="px-4 py-3 text-right">نام فیلد</th>
-                                <th className="px-4 py-3 text-right">مقدار قبلی</th>
+                                <th className="px-4 py-3 text-right">مقدار پیشین</th>
                                 <th className="px-4 py-3 text-right">مقدار پیشنهادی</th>
-                                <th className="px-4 py-3 text-right">نوع تغییر</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
                               {changes.map((change, index) => (
                                 <tr key={`${change.fieldPath}-${index}`}>
-                                  <td className="px-4 py-3 text-xs font-bold text-slate-700 dark:text-slate-200">{change.fieldLabel || change.fieldPath}</td>
-                                  <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300"><span dir="ltr">{change.previousDisplayValue || "-"}</span></td>
-                                  <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300"><span dir="ltr">{change.nextDisplayValue || "-"}</span></td>
-                                  <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300">{change.changeType}</td>
+                                  <td className="px-4 py-3 text-xs font-bold text-slate-700 dark:text-slate-200">{change.fieldLabel}</td>
+                                  <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300"><span dir="ltr">{change.previousDisplayValue}</span></td>
+                                  <td className="px-4 py-3 text-xs font-bold text-slate-600 dark:text-slate-300"><span dir="ltr">{change.nextDisplayValue}</span></td>
                                 </tr>
                               ))}
                             </tbody>

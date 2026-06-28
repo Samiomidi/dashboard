@@ -125,6 +125,7 @@ interface FilterBarProps {
   onDateRangeChange: (dateRange: DateRangeState) => void;
   optionUniverse: FilterOptionGroup[];
   selections: FilterSelections;
+  showDateRange?: boolean;
   dateRange: DateRangeState;
 }
 
@@ -136,6 +137,7 @@ export function FilterBar({
   onDateRangeChange,
   optionUniverse,
   selections,
+  showDateRange = true,
   dateRange,
 }: FilterBarProps) {
   const filterGroups = dropdowns.slice(0, 4);
@@ -214,6 +216,7 @@ export function FilterBar({
             onDateRangeChange({ ...dateRange, yearRange })
           }
           selections={selections}
+          showDateRange={showDateRange}
           yearRange={dateRange.yearRange}
         />
       )}
@@ -233,6 +236,7 @@ export function FilterBar({
           }
           onResetFilter={resetFilter}
           selections={selections}
+          showDateRange={showDateRange}
           yearRange={dateRange.yearRange}
         />
       )}
@@ -250,6 +254,7 @@ function FilterModal({
   onSelectionChange,
   onYearRangeChange,
   selections,
+  showDateRange,
   yearRange,
 }) {
   useMobileSafeModal(onClose);
@@ -294,14 +299,14 @@ function FilterModal({
                 selected={selections[filter.id]}
               />
             ))}
-            <DateRangeFilter
+            {showDateRange ? <DateRangeFilter
               currentPersianDate={currentPersianDate}
               monthOptions={monthOptions}
               monthRange={monthRange}
               onMonthRangeChange={onMonthRangeChange}
               onYearRangeChange={onYearRangeChange}
               yearRange={yearRange}
-            />
+            /> : null}
           </div>
         </div>
 
@@ -328,6 +333,7 @@ function AppliedFiltersModal({
   onResetDate,
   onResetFilter,
   selections,
+  showDateRange,
   yearRange,
 }) {
   const activeFilters = dropdowns
@@ -337,7 +343,7 @@ function AppliedFiltersModal({
       values: summarizeSelection(filter, selections[filter.id]),
     }))
     .filter((filter) => filter.values.length > 0);
-  const isDateFiltered =
+  const isDateFiltered = showDateRange &&
     yearRange[0] !== MIN_YEAR ||
     yearRange[1] !== MAX_YEAR ||
     monthRange[0] !== 1 ||
