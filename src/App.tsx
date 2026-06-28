@@ -1653,6 +1653,7 @@ export default function App() {
             onBackHome={() => navigate("home")}
             onMarkRead={handleMarkInboxRead}
             onMarkBugReportRead={handleMarkBugReportRead}
+            onOpenBugReport={setPendingBugReport}
             onPreview={handleApprovalPreview}
             onReject={handleRejectTask}
             onReplyBugReport={handleBugReportReply}

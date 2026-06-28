@@ -3,6 +3,7 @@ import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
 import { FilterBar } from "../components/layout/FilterBar";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
+import { ReportableSection } from "../components/feedback/ReportableSection";
 import {
   approvalTasksVisibleToUser,
   APPROVAL_ACTION_LABELS,
@@ -10,6 +11,7 @@ import {
 } from "../services/approvalWorkflowService";
 import { getApprovalChangeDetails } from "../services/changeTracking/projections";
 import { bugReportIsUnread, bugReportsVisibleToUser } from "../services/bugReportService";
+import type { PendingBugReportDraft } from "../services/bugReportService";
 import {
   inboxProjectsVisibleToUser,
   projectValueByFilter,
@@ -39,6 +41,7 @@ interface InboxScreenProps {
   onBackHome: () => void;
   onMarkRead: (taskIds: string[]) => void;
   onMarkBugReportRead: (reportId: string) => void;
+  onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onPreview: (task: ApprovalTask) => void;
   onReject: (taskId: string, comment: string) => void;
   onReplyBugReport: (reportId: string, message: string) => void;
@@ -78,6 +81,7 @@ export default function InboxScreen({
   onBackHome,
   onMarkRead,
   onMarkBugReportRead,
+  onOpenBugReport,
   onPreview,
   onReject,
   onReplyBugReport,
@@ -131,6 +135,10 @@ export default function InboxScreen({
     })),
     [accessibleProjects, inboxBaseFilterGroups, safeFilterSelections],
   );
+  const bugReportFilters = useMemo(() => inboxBaseFilterGroups.map((group) => ({
+    label: group.label,
+    values: safeFilterSelections[group.id] ?? [],
+  })), [inboxBaseFilterGroups, safeFilterSelections]);
   const [unusedDateRange, setUnusedDateRange] = useState<DateRangeState>({
     monthRange: [1, 12],
     yearRange: [1402, 1408],
@@ -380,9 +388,10 @@ export default function InboxScreen({
       />
       <section className="mx-auto w-full max-w-7xl p-3 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h1 className="text-xl font-black text-slate-900 dark:text-white">
-            کارتابل
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-black text-slate-900 dark:text-white">کارتابل</h1>
+            <ReportableSection area="dashboard" buttonPlacement="inline" dashboardFilterState={{ dateRange: unusedDateRange, selections: safeFilterSelections }} filtersSummary={bugReportFilters} onOpenBugReport={onOpenBugReport} projectNames={safeFilterSelections.projects} sectionId="inbox-page" sectionTitle="کارتابل"><></></ReportableSection>
+          </div>
           <button
             className="h-10 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300"
             onClick={onBackHome}
