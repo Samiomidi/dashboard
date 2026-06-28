@@ -29,6 +29,7 @@ type Props = {
   onCloseBugReport: (reportId: string) => void;
   onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onReplyBugReport: (reportId: string, message: string) => void;
+  onReopenBugReport: (reportId: string) => void;
   onSidebarToggle: () => void;
   onToggleTheme: () => void;
   tools: AdminTools;
@@ -184,6 +185,7 @@ export default function AdminScreen({
   onCloseBugReport,
   onOpenBugReport,
   onReplyBugReport,
+  onReopenBugReport,
   onSidebarToggle,
   onToggleTheme,
   tools,
@@ -444,7 +446,7 @@ export default function AdminScreen({
             </label>
             <ReportableSection area="admin" hideReportButton onOpenBugReport={onOpenBugReport} sectionId={`admin-${activeAdminTab}`} sectionTitle="پنل ادمین">
               <div className="mt-4">
-                {activeAdminTab === "bugReports" && <BugReportsAdminSection currentUserId={currentUserId} onClose={onCloseBugReport} onReply={onReplyBugReport} reports={editingData.bugReports ?? []} searchQuery={adminSearch} />}
+                {activeAdminTab === "bugReports" && <BugReportsAdminSection canReopen={isSystemAdmin} currentUserId={currentUserId} onClose={onCloseBugReport} onReopen={onReopenBugReport} onReply={onReplyBugReport} reports={editingData.bugReports ?? []} searchQuery={adminSearch} />}
                 {activeAdminTab === "clientTypes" && <SimpleOptionsAdminSection data={editingData} label="نوع کارفرما" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="clientTypes" tools={tools} values={clientTypeOptions} />}
                 {activeAdminTab === "clients" && <ClientsAdminSection data={editingData} onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} tools={tools} />}
                 {activeAdminTab === "statuses" && <SimpleOptionsAdminSection data={editingData} label="وضعیت کلان" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="statuses" tools={tools} values={statusOptions} />}

@@ -49,6 +49,7 @@ import {
   bugReportsVisibleToUser,
   markBugReportRead,
   resolveBugReport,
+  reopenBugReport,
   type BugReportScreenshotContext,
   type PendingBugReportDraft,
 } from "./services/bugReportService";
@@ -1380,6 +1381,11 @@ export default function App() {
     persistData(resolveBugReport(finalData, reportId, { id: currentUser.id, name: userFullName(currentUser) }), true);
   }
 
+  function handleReopenBugReport(reportId: string) {
+    if (!currentUser) return;
+    persistData(reopenBugReport(finalData, reportId, { id: currentUser.id, name: userFullName(currentUser) }), true);
+  }
+
   function handleApprovalPreview(task: ApprovalTask) {
     setApprovalPreviewTask(task);
     focusDashboardOnProject(task.proposedProject);
@@ -1792,6 +1798,7 @@ export default function App() {
             onCloseBugReport={handleResolveBugReport}
             onOpenBugReport={setPendingBugReport}
             onReplyBugReport={handleBugReportReply}
+            onReopenBugReport={handleReopenBugReport}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onToggleTheme={handleToggleTheme}
             tools={adminTools}

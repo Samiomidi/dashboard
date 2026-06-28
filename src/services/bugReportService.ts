@@ -455,3 +455,24 @@ export function resolveBugReport(data: DashboardData, reportId: string, actor: {
     } : item),
   };
 }
+
+export function reopenBugReport(data: DashboardData, reportId: string, actor: { id: string; name: string }): DashboardData {
+  const report = adminBugReportsVisibleToUser(data, actor.id).find((item) => item.id === reportId);
+  if (!report || report.status !== "resolved") return data;
+  const createdAt = new Date().toISOString();
+  return {
+    ...data,
+    bugReports: (data.bugReports ?? []).map((item) => item.id === reportId ? {
+      ...item,
+      messages: [...(item.messages ?? []), {
+        createdAt,
+        id: `bug-message-${Date.now()}`,
+        message: `گزارش توسط ${actor.name} دوباره باز شد.`,
+        seenByUserIds: [actor.id],
+        senderUserId: actor.id,
+        senderUserName: actor.name,
+      }],
+      status: "open",
+    } : item),
+  };
+}

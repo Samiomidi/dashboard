@@ -70,7 +70,7 @@ type ConfirmState = {
   title: string;
 };
 
-export function BugReportsAdminSection({ currentUserId, onClose, onReply, reports, searchQuery = "" }: { currentUserId: string; onClose: (reportId: string) => void; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
+export function BugReportsAdminSection({ canReopen, currentUserId, onClose, onReopen, onReply, reports, searchQuery = "" }: { canReopen: boolean; currentUserId: string; onClose: (reportId: string) => void; onReopen: (reportId: string) => void; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [selectedReportId, setSelectedReportId] = useState("");
   const [closingReportId, setClosingReportId] = useState("");
@@ -171,7 +171,7 @@ export function BugReportsAdminSection({ currentUserId, onClose, onReply, report
             : [];
         return (
           <article className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]" data-bug-report-id={report.id} key={report.id}>
-            {report.status !== "resolved" ? <div className="mb-3 flex justify-end"><button className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-black text-rose-700 dark:text-rose-300" onClick={() => setClosingReportId(report.id)} type="button">بستن گزارش</button></div> : null}
+            <div className="mb-3 flex justify-end">{report.status === "resolved" ? (canReopen ? <button className="h-9 rounded-lg border border-emerald-300 px-3 text-xs font-black text-emerald-700 dark:text-emerald-300" onClick={() => onReopen(report.id)} type="button">بازگشایی گزارش</button> : null) : <button className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-black text-rose-700 dark:text-rose-300" onClick={() => setClosingReportId(report.id)} type="button">بستن گزارش</button>}</div>
             {screenshots.length ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {screenshots.map((screenshot) => (
