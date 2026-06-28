@@ -1,4 +1,4 @@
-import type { DashboardData, ProjectRecord } from "../types/dashboard";
+import type { AccessUser, DashboardData, ProjectRecord } from "../types/dashboard";
 import { uniqueValues } from "../utils/common";
 
 export type FilterId =
@@ -154,6 +154,52 @@ export function buildDashboardDropdowns(data: DashboardData): FilterOptionGroup[
       options: getProjectDerivedOptions(projects, "costCenter"),
     },
   ];
+}
+
+export function inboxProjectsVisibleToUser(data: DashboardData, currentUser: AccessUser) {
+  const users = data.accessControl?.users ?? [];
+  const roles = data.accessControl?.roles ?? [];
+  const permissions = roles.find((role) => role.id === currentUser.roleId)?.permissions ?? [];
+  const hasFullAccess =
+    permissions.includes("adminAll") ||
+    permissions.includes("approveCeo") ||
+    currentUser.roleId === "executiveViewer" ||
+    currentUser.title === "مدیرعامل";
+  if (hasFullAccess) return data.projects;
+
+  const representedIds = new Set([currentUser.id, ...(currentUser.delegateForUserIds ?? [])]);
+  const hasSeniorAccess = permissions.includes("approveSenior");
+  const accessibleUserIds = new Set(representedIds);
+
+  if (hasSeniorAccess) {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      users.forEach((user) => {
+        if (accessibleUserIds.has(user.managerId) && !accessibleUserIds.has(user.id)) {
+          accessibleUserIds.add(user.id);
+          changed = true;
+        }
+      });
+    }
+  }
+
+  const projectIds = new Set(
+    users
+      .filter((user) => accessibleUserIds.has(user.id))
+      .flatMap((user) => user.projectIds ?? []),
+  );
+  data.projects.forEach((project) => {
+    if (accessibleUserIds.has(project.managerUserId ?? "")) projectIds.add(project.id);
+  });
+  (data.accessControl?.dataOwners ?? []).forEach((owner) => {
+    if (
+      accessibleUserIds.has(owner.userId) ||
+      accessibleUserIds.has(owner.approverUserId ?? "")
+    ) projectIds.add(owner.projectId);
+  });
+
+  return data.projects.filter((project) => projectIds.has(project.id));
 }
 
 export function createInitialFilterSelections(data: DashboardData): FilterSelections {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
 import { FilterBar } from "../components/layout/FilterBar";
@@ -9,7 +9,15 @@ import {
   APPROVAL_STATUS_LABELS,
 } from "../services/approvalWorkflowService";
 import { getApprovalChangeDetails } from "../services/changeTracking/projections";
-import type { DateRangeState, FilterOptionGroup, FilterSelections } from "../services/dashboardFilterService";
+import {
+  inboxProjectsVisibleToUser,
+  projectValueByFilter,
+  sanitizeSelections,
+  type DateRangeState,
+  type FilterId,
+  type FilterOptionGroup,
+  type FilterSelections,
+} from "../services/dashboardFilterService";
 import type {
   AccessUser,
   ApprovalTask,
@@ -72,27 +80,52 @@ export default function InboxScreen({
   const [rejectTaskId, setRejectTaskId] = useState("");
   const [rejectComment, setRejectComment] = useState("");
   const [message, setMessage] = useState("");
-  const projectsById = useMemo(
-    () => new Map(data.projects.map((project) => [project.id, project])),
-    [data.projects],
+  const accessibleProjects = useMemo(
+    () => inboxProjectsVisibleToUser(data, currentUser),
+    [data, currentUser],
   );
-  const inboxFilterGroups = useMemo<FilterOptionGroup[]>(() => [
-    { id: "projects", label: "نام پروژه", options: [...new Set(data.projects.map((project) => project.name).filter(Boolean))] },
-    { id: "manager", label: "نام مدیر پروژه", options: [...new Set(data.projects.map((project) => project.manager).filter(Boolean))] },
-    { id: "client", label: "نام کارفرما", options: [...new Set(data.projects.map((project) => project.client).filter(Boolean))] },
-  ], [data.projects]);
+  const accessibleProjectsById = useMemo(
+    () => new Map(accessibleProjects.map((project) => [project.id, project])),
+    [accessibleProjects],
+  );
+  const inboxBaseFilterGroups = useMemo<FilterOptionGroup[]>(() => [
+    { id: "projects", label: "نام پروژه", options: [...new Set(accessibleProjects.map((project) => project.name).filter(Boolean))] },
+    { id: "manager", label: "نام مدیر پروژه", options: [...new Set(accessibleProjects.map((project) => project.manager).filter(Boolean))] },
+    { id: "client", label: "نام کارفرما", options: [...new Set(accessibleProjects.map((project) => project.client).filter(Boolean))] },
+  ], [accessibleProjects]);
   const [filterSelections, setFilterSelections] = useState<FilterSelections>(() => ({
-    projects: inboxFilterGroups.find((group) => group.id === "projects")?.options ?? [],
-    manager: inboxFilterGroups.find((group) => group.id === "manager")?.options ?? [],
-    client: inboxFilterGroups.find((group) => group.id === "client")?.options ?? [],
+    projects: inboxBaseFilterGroups.find((group) => group.id === "projects")?.options ?? [],
+    manager: inboxBaseFilterGroups.find((group) => group.id === "manager")?.options ?? [],
+    client: inboxBaseFilterGroups.find((group) => group.id === "client")?.options ?? [],
     status: [],
     clientType: [],
     costCenter: [],
   }));
+  const safeFilterSelections = useMemo(
+    () => sanitizeSelections(filterSelections, inboxBaseFilterGroups),
+    [filterSelections, inboxBaseFilterGroups],
+  );
+  const inboxFilterGroups = useMemo(
+    () => inboxBaseFilterGroups.map((group) => ({
+      ...group,
+      options: group.options.filter((option) => accessibleProjects.some((project) =>
+        projectValueByFilter(project, group.id) === option &&
+        (Object.entries(safeFilterSelections) as [FilterId, string[]][]).every(([id, values]) =>
+          id === group.id || values.length === 0 || values.includes(projectValueByFilter(project, id)),
+        ),
+      )),
+    })),
+    [accessibleProjects, inboxBaseFilterGroups, safeFilterSelections],
+  );
   const [unusedDateRange, setUnusedDateRange] = useState<DateRangeState>({
     monthRange: [1, 12],
     yearRange: [1402, 1408],
   });
+  useEffect(() => {
+    if (JSON.stringify(filterSelections) !== JSON.stringify(safeFilterSelections)) {
+      setFilterSelections(safeFilterSelections);
+    }
+  }, [filterSelections, safeFilterSelections]);
   const usersById = useMemo(
     () =>
       new Map((data.accessControl?.users ?? []).map((user) => [user.id, user])),
@@ -176,7 +209,7 @@ export default function InboxScreen({
           { id: "rejected", label: "رد شده" },
           { id: "published", label: "منتشر شده" },
         ];
-  const tasks = visibleTasks.filter((task) => {
+  const tasks = visibleTasks.filter((task) => accessibleProjectsById.has(task.projectId)).filter((task) => {
     const actedByCurrentUser = (action: "approve" | "reject") =>
       task.history.some(
         (item) => item.action === action && item.actorUserId === currentUser.id,
@@ -211,11 +244,12 @@ export default function InboxScreen({
       return task.status === "rejected" && actedByCurrentUser("reject");
     return task.status === "published" && actedByCurrentUser("approve");
   }).filter((task) => {
-    const project = projectsById.get(task.projectId) ?? task.proposedProject ?? task.baseProject;
+    const project = accessibleProjectsById.get(task.projectId);
+    if (!project) return false;
     const projectName = task.projectName || project?.name || "";
     const matches = (id: "projects" | "manager" | "client", value: string) => {
-      const options = inboxFilterGroups.find((group) => group.id === id)?.options ?? [];
-      const selected = filterSelections[id] ?? options;
+      const options = inboxBaseFilterGroups.find((group) => group.id === id)?.options ?? [];
+      const selected = safeFilterSelections[id] ?? options;
       return selected.length === options.length || selected.includes(value);
     };
     return matches("projects", projectName) && matches("manager", project?.manager ?? "") && matches("client", project?.client ?? "");
@@ -277,8 +311,8 @@ export default function InboxScreen({
         dropdowns={inboxFilterGroups}
         onDateRangeChange={setUnusedDateRange}
         onSelectionsChange={setFilterSelections}
-        optionUniverse={inboxFilterGroups}
-        selections={filterSelections}
+        optionUniverse={inboxBaseFilterGroups}
+        selections={safeFilterSelections}
         showDateRange={false}
       />
       <section className="mx-auto w-full max-w-7xl p-3 sm:p-5">
