@@ -790,7 +790,7 @@ export default function App() {
             Boolean(item.seenByUserIds) && !item.seenByUserIds?.includes(currentUser.id),
           );
           return needsAction || hasUnreadUpdate;
-        }).length + bugReportsVisibleToUser(dashboardData, currentUser.id).filter((report) => bugReportIsUnread(report, currentUser.id)).length
+        }).length + (isSystemAdminUser ? 0 : bugReportsVisibleToUser(dashboardData, currentUser.id).filter((report) => bugReportIsUnread(report, currentUser.id)).length)
       : 0;
     sessionStorage.setItem("dashboard-inbox-pending-count", String(count));
     window.dispatchEvent(new CustomEvent("dashboard:inbox-count", { detail: { count } }));

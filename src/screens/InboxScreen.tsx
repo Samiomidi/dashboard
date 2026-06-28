@@ -150,6 +150,7 @@ export default function InboxScreen({
     (data.accessControl?.roles ?? []).map((role) => [role.id, role]),
   );
   const currentPermissions = rolesById.get(currentUser.roleId)?.permissions ?? [];
+  const isSystemAdmin = currentPermissions.includes("adminAll");
   const isFinalApprover =
     currentUser.roleId === "executiveViewer" ||
     currentUser.title === "مدیرعامل" ||
@@ -223,7 +224,10 @@ export default function InboxScreen({
           { id: "rejected", label: "رد شده" },
           { id: "published", label: "منتشر شده" },
         ];
-  tabs.push({ id: "bugReports", label: "گزارش‌های باگ" });
+  if (!isSystemAdmin) tabs.push({ id: "bugReports", label: "گزارش‌های باگ" });
+  useEffect(() => {
+    if (isSystemAdmin && activeTab === "bugReports") setActiveTab("pending");
+  }, [activeTab, isSystemAdmin]);
   const taskMatchesTab = (task: ApprovalTask, tab: InboxTab) => {
     if (tab === "bugReports") return false;
     const actedByCurrentUser = (action: "approve" | "reject") =>

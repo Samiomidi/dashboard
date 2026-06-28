@@ -72,11 +72,41 @@ type ConfirmState = {
 export function BugReportsAdminSection({ currentUserId, onReply, reports, searchQuery = "" }: { currentUserId: string; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [selectedReportId, setSelectedReportId] = useState("");
-  const q = searchQuery.trim().toLowerCase();
+  const q = searchQuery.trim().toLocaleLowerCase();
+  const searchableText = (report: BugReportItem) => {
+    const screenshotMetadata = (report.screenshots ?? []).flatMap((screenshot) => [
+      screenshot.sectionTitle,
+      screenshot.routeLabel,
+      screenshot.routePath,
+      screenshot.projectName,
+      ...(screenshot.projectNames ?? []),
+      screenshot.reporterName,
+      screenshot.browserName,
+      browserVersion(screenshot.userAgent),
+      deviceDetails(screenshot.userAgent, screenshot.deviceModel).type,
+      deviceDetails(screenshot.userAgent, screenshot.deviceModel).model,
+      screenshot.deviceModel,
+      screenshot.ipAddress,
+      screenshot.userMessage,
+      ...(screenshot.filtersSummary ?? []).flatMap((filter) => [filter.label, ...filter.values]),
+    ]);
+    return [
+      report.senderUserName,
+      report.sectionTitle,
+      report.projectName,
+      ...(report.projectNames ?? []),
+      report.message,
+      report.area,
+      report.status,
+      report.dateRangeLabel,
+      ...(report.filtersSummary ?? []).flatMap((filter) => [filter.label, ...filter.values]),
+      ...(report.attachments ?? []).map((attachment) => attachment.name),
+      ...(report.messages ?? []).flatMap((message) => [message.senderUserName, message.message]),
+      ...screenshotMetadata,
+    ].filter(Boolean).join(" ").toLocaleLowerCase();
+  };
   const visibleReports = reports.filter((report) => (report.recipientType ?? "admin") === "admin").filter((report) =>
-    !q ||
-    [report.message, report.sectionTitle, report.projectName, report.status, report.area]
-      .some((value) => String(value ?? "").toLowerCase().includes(q)),
+    !q || searchableText(report).includes(q),
   ).sort((left, right) => new Date(right.messages?.at(-1)?.createdAt ?? right.createdAt).getTime() - new Date(left.messages?.at(-1)?.createdAt ?? left.createdAt).getTime());
   const selectedReport = visibleReports.find((report) => report.id === selectedReportId) ?? visibleReports[0];
   if (!visibleReports.length) return <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">گزارشی برای نمایش وجود ندارد.</div>;
@@ -132,11 +162,8 @@ export function BugReportsAdminSection({ currentUserId, onReply, reports, search
             : [];
         return (
           <article className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]" data-bug-report-id={report.id} key={report.id}>
-            <div className="flex justify-end">
-              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{report.status ?? "ثبت‌شده"}</span>
-            </div>
             {screenshots.length ? (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2">
                 {screenshots.map((screenshot) => (
                   <figure className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-[#0b1626]" data-bug-screenshot-id={screenshot.id} key={screenshot.id}>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 text-xs font-black text-slate-600 dark:border-slate-700 dark:text-slate-300">
