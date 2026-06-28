@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { effectiveRoleId, ensureAccessControl, userFullName } from "../components/admin/RolesUsersAdminSection";
 import { ReadOnlyField, SelectField, TextField } from "../components/forms/Fields";
 import { BugReportConversation } from "../components/feedback/BugReportConversation";
+import { ConfirmModal } from "../components/ui/ConfirmModal";
 import type { BugReportItem, DashboardData } from "../types/dashboard";
 
 const REQUIRED_ERROR = "این فیلد تکمیل نشده است";
@@ -69,9 +70,10 @@ type ConfirmState = {
   title: string;
 };
 
-export function BugReportsAdminSection({ currentUserId, onReply, reports, searchQuery = "" }: { currentUserId: string; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
+export function BugReportsAdminSection({ currentUserId, onClose, onReply, reports, searchQuery = "" }: { currentUserId: string; onClose: (reportId: string) => void; onReply: (reportId: string, message: string) => void; reports: BugReportItem[]; searchQuery?: string }) {
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [selectedReportId, setSelectedReportId] = useState("");
+  const [closingReportId, setClosingReportId] = useState("");
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const searchableText = (report: BugReportItem) => {
     const screenshotMetadata = (report.screenshots ?? []).flatMap((screenshot) => [
@@ -147,7 +149,7 @@ export function BugReportsAdminSection({ currentUserId, onReply, reports, search
   function reportListStatus(report: BugReportItem) {
     if (report.status === "resolved") return { label: "بسته", tone: "bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300" };
     if ((report.messages ?? []).some((item) => item.seenByUserIds && !item.seenByUserIds.includes(currentUserId))) return { label: "جدید", tone: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" };
-    if ((report.messages ?? []).some((item) => item.senderUserId === currentUserId)) return { label: "پاسخ داده‌شده", tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" };
+    if ((report.messages?.length ?? 0) > 1 && report.messages?.at(-1)?.senderUserId !== currentUserId) return { label: "پاسخ داده‌شده", tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" };
     return { label: "خوانده‌شده", tone: "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300" };
   }
   return (
@@ -169,6 +171,7 @@ export function BugReportsAdminSection({ currentUserId, onReply, reports, search
             : [];
         return (
           <article className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]" data-bug-report-id={report.id} key={report.id}>
+            {report.status !== "resolved" ? <div className="mb-3 flex justify-end"><button className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-black text-rose-700 dark:text-rose-300" onClick={() => setClosingReportId(report.id)} type="button">بستن گزارش</button></div> : null}
             {screenshots.length ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {screenshots.map((screenshot) => (
@@ -224,6 +227,7 @@ export function BugReportsAdminSection({ currentUserId, onReply, reports, search
         );
       })}
       </div>
+      <ConfirmModal cancelLabel="انصراف" confirmLabel="بستن گزارش" description="بستن این گزارش به این معناست که اقدامات اصلاحی لازم انجام شده است. پس از بسته‌شدن، گفت‌وگو دیگر قابل ادامه نیست و گزارش بایگانی خواهد شد. آیا از بستن گزارش مطمئن هستید؟" isDanger isOpen={Boolean(closingReportId)} onCancel={() => setClosingReportId("")} onConfirm={() => { if (closingReportId) onClose(closingReportId); setClosingReportId(""); }} title="بستن گزارش" />
     </div>
   );
 }

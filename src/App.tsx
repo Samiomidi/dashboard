@@ -1377,7 +1377,7 @@ export default function App() {
 
   function handleResolveBugReport(reportId: string) {
     if (!currentUser) return;
-    persistData(resolveBugReport(finalData, reportId, currentUser.id), true);
+    persistData(resolveBugReport(finalData, reportId, { id: currentUser.id, name: userFullName(currentUser) }), true);
   }
 
   function handleApprovalPreview(task: ApprovalTask) {
@@ -1789,6 +1789,7 @@ export default function App() {
               );
             }}
             onMarkAdminBugReportsRead={handleMarkAdminBugReportsRead}
+            onCloseBugReport={handleResolveBugReport}
             onOpenBugReport={setPendingBugReport}
             onReplyBugReport={handleBugReportReply}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}

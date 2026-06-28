@@ -412,6 +412,7 @@ export function appendBugReportReply(
   const canReply = bugReportsVisibleToUser(data, sender.id).some((report) => report.id === reportId)
     || adminBugReportsVisibleToUser(data, sender.id).some((report) => report.id === reportId);
   if (!canReply) return data;
+  if (data.bugReports?.find((report) => report.id === reportId)?.status === "resolved") return data;
   const createdAt = new Date().toISOString();
   return {
     ...data,
@@ -425,15 +426,32 @@ export function appendBugReportReply(
         senderUserId: sender.id,
         senderUserName: sender.name,
       }],
-      status: report.status === "resolved" ? "open" : report.status,
+      status: report.status,
     } : report),
   };
 }
 
-export function resolveBugReport(data: DashboardData, reportId: string, userId: string): DashboardData {
-  if (!bugReportsVisibleToUser(data, userId).some((report) => report.id === reportId)) return data;
+export function resolveBugReport(data: DashboardData, reportId: string, actor: { id: string; name: string }): DashboardData {
+  const report = data.bugReports?.find((item) => item.id === reportId);
+  if (!report || report.status === "resolved") return data;
+  const isOwner = report.senderUserId === actor.id;
+  const isAdminRecipient = (report.recipientType ?? "admin") === "admin"
+    && adminBugReportsVisibleToUser(data, actor.id).some((item) => item.id === reportId);
+  if (!isOwner && !isAdminRecipient) return data;
+  const createdAt = new Date().toISOString();
   return {
     ...data,
-    bugReports: (data.bugReports ?? []).map((report) => report.id === reportId ? { ...report, status: "resolved" } : report),
+    bugReports: (data.bugReports ?? []).map((item) => item.id === reportId ? {
+      ...item,
+      messages: [...(item.messages ?? []), {
+        createdAt,
+        id: `bug-message-${Date.now()}`,
+        message: `گزارش توسط ${actor.name} بسته و بایگانی شد.`,
+        seenByUserIds: [actor.id],
+        senderUserId: actor.id,
+        senderUserName: actor.name,
+      }],
+      status: "resolved",
+    } : item),
   };
 }
