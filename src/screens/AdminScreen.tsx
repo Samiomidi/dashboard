@@ -20,6 +20,7 @@ type Props = {
   data: DashboardData;
   delegationContext?: DelegationContext;
   isDark: boolean;
+  isSystemAdmin: boolean;
   isSidebarCollapsed: boolean;
   onBackHome: () => void;
   onDataChange: (data: DashboardData) => void;
@@ -171,6 +172,7 @@ export default function AdminScreen({
   data,
   delegationContext,
   isDark,
+  isSystemAdmin,
   isSidebarCollapsed,
   onBackHome,
   onDataChange,
@@ -378,7 +380,7 @@ export default function AdminScreen({
     <>
       <Sidebar activeKey={activeSidebarKey} delegationContext={delegationContext} isCollapsed={isSidebarCollapsed} items={ADMIN_SIDEBAR_ITEMS} onSelect={handleAdminSidebarSelect} onToggle={onSidebarToggle} showBrandIcon={false} showBrandTitle={false} />
       <main className="min-h-screen bg-slate-100 pb-28 transition-[margin,colors] duration-300 md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0 dark:bg-[#07111f]">
-        <Header adminBugReportUnreadCount={adminBugReportUnreadCount} delegationContext={delegationContext} isDark={isDark} onOpenAdminBugReports={() => selectAdminTab("bugReports")} onToggleTheme={onToggleTheme} />
+        <Header adminBugReportUnreadCount={isSystemAdmin ? adminBugReportUnreadCount : 0} delegationContext={delegationContext} isDark={isDark} onOpenAdminBugReports={isSystemAdmin ? () => selectAdminTab("bugReports") : undefined} onToggleTheme={onToggleTheme} />
         <section className="grid w-full gap-4 p-3 sm:p-4 lg:p-6">
           <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-[#0b1626] dark:shadow-black/25">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

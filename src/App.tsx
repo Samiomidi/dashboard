@@ -1739,6 +1739,7 @@ export default function App() {
             data={dashboardData}
             delegationContext={delegationContext}
             isDark={isDark}
+            isSystemAdmin={Boolean(roleForUser(dashboardData, currentUser)?.permissions.includes("adminAll"))}
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
             onDataChange={(nextData) => {
