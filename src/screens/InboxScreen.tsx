@@ -430,7 +430,7 @@ export default function InboxScreen({
           />
         ) : (
         <div className="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
-          <div className="grid content-start gap-3 lg:max-h-[calc(100dvh-17rem)] lg:overflow-y-auto lg:overscroll-contain">
+          <div className="grid content-start gap-3 lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto lg:overscroll-contain">
             {!tasks.length ? (
               <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-400">
                 {activeTab === "pending" ? "درخواستی در انتظار اقدام شما نیست." : "موردی برای نمایش وجود ندارد."}
@@ -688,7 +688,7 @@ function BugReportConversations({ currentUserId, onReply, onResolve, onSelect, r
   return (
     <>
     <div className="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
-      <div className="grid content-start gap-3 lg:max-h-[calc(100dvh-17rem)] lg:overflow-y-auto lg:overscroll-contain">
+      <div className="grid content-start gap-3 lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto lg:overscroll-contain">
         {!reports.length ? <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136]">گزارش باگی برای نمایش وجود ندارد.</div> : null}
         {reports.map((report) => <button className={`rounded-lg border bg-white p-4 text-right shadow-sm dark:bg-[#132136] ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} data-bug-report-id={report.id} key={report.id} onClick={() => onSelect(report.id)} type="button"><div className="flex justify-between gap-2"><span className="font-black text-slate-900 dark:text-white">{report.sectionTitle}</span><BugReportStatusBadge currentUserId={currentUserId} report={report} /></div><div className="mt-2 text-xs font-bold text-slate-500">{report.senderUserId === currentUserId ? report.recipientUserName : report.senderUserName}</div><div className="mt-1 line-clamp-2 text-xs text-slate-500">{report.messages?.at(-1)?.message ?? report.message}</div></button>)}
       </div>
@@ -702,6 +702,6 @@ function BugReportConversations({ currentUserId, onReply, onResolve, onSelect, r
 function BugReportStatusBadge({ currentUserId, report }: { currentUserId: string; report: BugReportItem }) {
   if (report.status === "resolved") return <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-black text-slate-700 dark:bg-slate-500/15 dark:text-slate-300">بسته</span>;
   if (bugReportIsUnread(report, currentUserId)) return <span className="rounded-full bg-rose-100 px-2 py-1 text-[11px] font-black text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">جدید</span>;
-  if ((report.messages?.length ?? 0) > 1 && report.messages?.at(-1)?.senderUserId !== currentUserId) return <span className="rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-black text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">پاسخ داده‌شده</span>;
+  if ((report.messages?.length ?? 0) > 1 && report.messages?.at(-1)?.senderUserId === currentUserId) return <span className="rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-black text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">پاسخ داده‌شده</span>;
   return <span className="rounded-full bg-cyan-100 px-2 py-1 text-[11px] font-black text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300">خوانده‌شده</span>;
 }

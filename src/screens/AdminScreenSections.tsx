@@ -154,7 +154,7 @@ export function BugReportsAdminSection({ canReopen, currentUserId, onClose, onRe
   }
   return (
     <div className="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
-      <div className="grid content-start gap-3 lg:max-h-[calc(100dvh-22rem)] lg:overflow-y-auto lg:overscroll-contain">
+      <div className="grid content-start gap-3 lg:max-h-[calc(100dvh-14rem)] lg:overflow-y-auto lg:overscroll-contain">
         {visibleReports.map((report) => {
           const status = reportListStatus(report);
           const latestMessage = report.messages?.at(-1)?.message ?? report.message;
