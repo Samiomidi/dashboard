@@ -6,8 +6,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { SCurveChart } from "./components/charts/SCurveChart";
-import { BugReportModal } from "./components/feedback/BugReportModal";
+import LoginScreen from "./screens/LoginScreen";
 import { initialDashboardData } from "./data/dashboardData";
 import { useDashboardData } from "./hooks/useDashboardData";
 import { useDashboardFilters } from "./hooks/useDashboardFilters";
@@ -24,15 +23,7 @@ import {
   normalizeAdminData,
   setDraftFilterOptions,
 } from "./services/dashboardDataService";
-import {
-  buildAdminProject,
-  downloadAdminExcel,
-  downloadSectionExcel,
-  downloadTabExcel,
-  importAdminExcel,
-  importSectionExcel,
-  importTabExcel,
-} from "./services/dashboardExcelService";
+import { buildAdminProject } from "./services/excel/excelProjectRows";
 import {
   createInitialFilterSelections,
   getMonthOptions,
@@ -40,7 +31,6 @@ import {
   type FilterSelections,
 } from "./services/dashboardFilterService";
 import { loadDashboardData } from "./services/dashboardStorage";
-import { reviewAdminImport } from "./services/adminImportReviewService";
 import {
   appendBugReport,
   appendBugReportReply,
@@ -74,11 +64,14 @@ import type {
 } from "./types/dashboard";
 
 const HomeScreen = lazy(() => import("./screens/HomeScreen"));
+const SCurveChart = lazy(() => import("./components/charts/SCurveChart").then((module) => ({ default: module.SCurveChart })));
+const BugReportModal = lazy(() => import("./components/feedback/BugReportModal").then((module) => ({ default: module.BugReportModal })));
 const DashboardScreen = lazy(() => import("./screens/DashboardScreen"));
 const ReportingScreen = lazy(() => import("./screens/ReportingScreen"));
 const AdminScreen = lazy(() => import("./screens/AdminScreen"));
-const LoginScreen = lazy(() => import("./screens/LoginScreen"));
 const InboxScreen = lazy(() => import("./screens/InboxScreen"));
+type DashboardExcelModule = typeof import("./services/dashboardExcelService");
+const loadDashboardExcelService = () => import("./services/dashboardExcelService");
 
 const routeLoaderContent: Record<
   AppMode,
@@ -1526,7 +1519,8 @@ export default function App() {
       adminChangeSummary,
       buildAdminProject,
       clone,
-      downloadAdminExcel: async (...args: Parameters<typeof downloadAdminExcel>) => {
+      downloadAdminExcel: async (...args: Parameters<DashboardExcelModule["downloadAdminExcel"]>) => {
+        const { downloadAdminExcel } = await loadDashboardExcelService();
         await downloadAdminExcel(...args);
         persistData(trackChange(dashboardData, {
           actor: currentUser ? {
@@ -1542,7 +1536,8 @@ export default function App() {
           source: "export",
         }).data, true);
       },
-      downloadSectionExcel: async (...args: Parameters<typeof downloadSectionExcel>) => {
+      downloadSectionExcel: async (...args: Parameters<DashboardExcelModule["downloadSectionExcel"]>) => {
+        const { downloadSectionExcel } = await loadDashboardExcelService();
         await downloadSectionExcel(...args);
         persistData(trackChange(dashboardData, {
           actor: currentUser ? {
@@ -1560,7 +1555,8 @@ export default function App() {
       },
       getClientTypeMap,
       getFilterOptions,
-      importAdminExcel: async (...args: Parameters<typeof importAdminExcel>) => {
+      importAdminExcel: async (...args: Parameters<DashboardExcelModule["importAdminExcel"]>) => {
+        const { importAdminExcel } = await loadDashboardExcelService();
         const imported = await importAdminExcel(...args);
         persistData(trackChange(dashboardData, {
           actor: currentUser ? {
@@ -1577,7 +1573,8 @@ export default function App() {
         }).data, true);
         return imported;
       },
-      importSectionExcel: async (...args: Parameters<typeof importSectionExcel>) => {
+      importSectionExcel: async (...args: Parameters<DashboardExcelModule["importSectionExcel"]>) => {
+        const { importSectionExcel } = await loadDashboardExcelService();
         const imported = await importSectionExcel(...args);
         persistData(trackChange(dashboardData, {
           actor: currentUser ? {
@@ -1597,7 +1594,6 @@ export default function App() {
       initialDashboardData,
       matchesSearch,
       normalizeAdminData,
-      reviewAdminImport,
       setDraftFilterOptions,
     }),
     [currentUser, dashboardData, persistData],
@@ -1698,6 +1694,7 @@ export default function App() {
             delegationContext={delegationContext}
             deriveProject={deriveProject}
             downloadTabExcel={async (...args) => {
+              const { downloadTabExcel } = await loadDashboardExcelService();
               await downloadTabExcel(...args);
               persistData(trackProjectChange(dashboardData, {
                 actor: currentUser ? {
@@ -1718,6 +1715,7 @@ export default function App() {
             }}
             getFilterOptions={getFilterOptions}
             importTabExcel={async (...args) => {
+              const { importTabExcel } = await loadDashboardExcelService();
               const imported = await importTabExcel(...args);
               persistData(trackProjectChange(dashboardData, {
                 actor: currentUser ? {
@@ -1804,7 +1802,7 @@ export default function App() {
         )}
       </Suspense>
       {isRouteLoading ? <RouteLoader mode={routeLoaderMode} /> : null}
-      <BugReportModal
+      {pendingBugReport ? <Suspense fallback={null}><BugReportModal
         currentScreenshotContext={currentBugReportScreenshotContext}
         currentUser={currentUser}
         draft={pendingBugReport}
@@ -1812,7 +1810,7 @@ export default function App() {
         onClose={() => setPendingBugReport(null)}
         onSubmit={handleSubmitBugReport}
         users={bugReportRecipientUsers}
-      />
+      /></Suspense> : null}
     </div>
   );
 }
