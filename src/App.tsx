@@ -44,6 +44,7 @@ import { reviewAdminImport } from "./services/adminImportReviewService";
 import {
   appendBugReport,
   appendBugReportReply,
+  adminBugReportsVisibleToUser,
   bugReportIsUnread,
   bugReportsVisibleToUser,
   markBugReportRead,
@@ -133,7 +134,7 @@ const BUG_REPORT_MIN_YEAR = 1402;
 const BUG_REPORT_MAX_YEAR = 1408;
 const INITIAL_DASHBOARD_DATA = loadDashboardData();
 
-type BugReturnTarget = { bugReportId: string; screenshotId?: string };
+type BugReturnTarget = { bugReportId: string; destination: "admin" | "inbox"; ownerUserId: string; screenshotId?: string };
 type ScreenshotOpenDetail = {
   area?: "dashboard" | "reporting" | "admin";
   dashboardFilterState?: BugReportDashboardFilterState;
@@ -142,6 +143,7 @@ type ScreenshotOpenDetail = {
   projectNames?: string[];
   returnBugReportId?: string;
   returnScreenshotId?: string;
+  returnToInbox?: boolean;
   routePath?: string;
   sectionId?: string;
 };
@@ -912,6 +914,25 @@ export default function App() {
     pendingBugReport,
     sanitizedSelections,
   ]);
+  const bugReportRecipientUsers = useMemo(() => {
+    if (!currentUser || !currentBugReportScreenshotContext) return [];
+    const selectedNames = currentBugReportScreenshotContext.projectNames?.length
+      ? currentBugReportScreenshotContext.projectNames
+      : currentBugReportScreenshotContext.dashboardFilterState?.selections.projects ?? [];
+    const selectedIds = dashboardData.projects
+      .filter((project) => selectedNames.includes(project.name) || project.id === currentBugReportScreenshotContext.projectId)
+      .map((project) => project.id);
+    if (!selectedIds.length) return [];
+    return (dashboardData.accessControl?.users ?? []).filter((user) => {
+      if (user.status !== "active" || user.id === currentUser.id) return false;
+      const accessibleIds = projectIdsForUser(dashboardData, user);
+      if (!selectedIds.every((projectId) => accessibleIds.has(projectId))) return false;
+      const permissions = roleForUser(dashboardData, user)?.permissions ?? [];
+      if (permissions.includes("adminAll")) return false;
+      if (selectedIds.length === 1) return true;
+      return permissions.includes("approveSenior") || permissions.includes("approveCeo");
+    });
+  }, [currentBugReportScreenshotContext, currentUser, dashboardData]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -934,24 +955,38 @@ export default function App() {
   }, [draftOwnerId, isAuthenticated, mode, scopedDashboardData.projects]);
 
   useEffect(() => {
+    const ownerId = sessionStorage.getItem("bugReportReturnOwnerId");
+    if (ownerId && ownerId !== currentUser?.id) {
+      setBugReturnTarget(null);
+      sessionStorage.removeItem("bugReportReturnActive");
+      sessionStorage.removeItem("bugReportReturnReportId");
+      sessionStorage.removeItem("bugReportReturnOwnerId");
+      window.dispatchEvent(new CustomEvent("bugreport:return-state", { detail: { active: false } }));
+    }
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    const returnStateActive = Boolean(bugReturnTarget && currentUser && bugReturnTarget.ownerUserId === currentUser.id);
     sessionStorage.setItem(
       "bugReportReturnActive",
-      bugReturnTarget ? "1" : "0",
+      returnStateActive ? "1" : "0",
     );
-    if (bugReturnTarget?.bugReportId) {
+    if (returnStateActive && bugReturnTarget?.bugReportId) {
       sessionStorage.setItem(
         "bugReportReturnReportId",
         bugReturnTarget.bugReportId,
       );
+      sessionStorage.setItem("bugReportReturnOwnerId", currentUser?.id ?? "");
     } else {
       sessionStorage.removeItem("bugReportReturnReportId");
+      sessionStorage.removeItem("bugReportReturnOwnerId");
     }
     window.dispatchEvent(
       new CustomEvent("bugreport:return-state", {
-        detail: { active: Boolean(bugReturnTarget) },
+        detail: { active: returnStateActive },
       }),
     );
-  }, [bugReturnTarget, mode]);
+  }, [bugReturnTarget, currentUser, mode]);
 
   useEffect(() => {
     function logout() {
@@ -977,6 +1012,11 @@ export default function App() {
       }
       sessionStorage.removeItem("dashboard-authenticated");
       sessionStorage.removeItem("dashboard-current-user");
+      sessionStorage.removeItem("bugReportReturnActive");
+      sessionStorage.removeItem("bugReportReturnReportId");
+      sessionStorage.removeItem("bugReportReturnOwnerId");
+      setBugReturnTarget(null);
+      window.dispatchEvent(new CustomEvent("bugreport:return-state", { detail: { active: false } }));
       window.history.replaceState({}, "", "/");
       setCurrentUser(null);
       setFilterSelections(
@@ -1045,6 +1085,8 @@ export default function App() {
       if (detail?.returnBugReportId)
         setBugReturnTarget({
           bugReportId: detail.returnBugReportId,
+          destination: detail.returnToInbox ? "inbox" : "admin",
+          ownerUserId: currentUser?.id ?? "",
           screenshotId: detail.returnScreenshotId,
         });
     }
@@ -1115,8 +1157,14 @@ export default function App() {
     function handleReturnToAdmin() {
       const target = bugReturnTarget;
       setBugReturnTarget(null);
-      navigate("admin");
-      openBugReportTab();
+      if (target?.destination === "inbox") {
+        sessionStorage.setItem("inboxInitialTab", "bugReports");
+        sessionStorage.setItem("inboxSelectedBugReportId", target.bugReportId);
+        navigate("inbox");
+      } else {
+        navigate("admin");
+        openBugReportTab();
+      }
       window.setTimeout(() => {
         const selector = target?.screenshotId
           ? `[data-bug-screenshot-id="${target.screenshotId}"]`
@@ -1176,6 +1224,7 @@ export default function App() {
     };
   }, [
     bugReturnTarget,
+    currentUser?.id,
     scopedDashboardData.projects,
     navigate,
     setSelectedProjectId,
@@ -1303,6 +1352,14 @@ export default function App() {
     persistData(markBugReportRead(finalData, reportId, currentUser.id), true);
   }
 
+  function handleMarkAdminBugReportsRead() {
+    if (!currentUser) return;
+    const nextData = adminBugReportsVisibleToUser(finalData, currentUser.id)
+      .filter((report) => bugReportIsUnread(report, currentUser.id))
+      .reduce((state, report) => markBugReportRead(state, report.id, currentUser.id), finalData);
+    if (nextData !== finalData) persistData(nextData, true);
+  }
+
   function handleBugReportReply(reportId: string, message: string) {
     if (!currentUser || !message.trim()) return;
     persistData(appendBugReportReply(finalData, reportId, { id: currentUser.id, name: userFullName(currentUser) }, message.trim()), true);
@@ -1338,6 +1395,7 @@ export default function App() {
     if (!pendingBugReport) return;
     if (!currentUser) return;
     const recipientUser = dashboardData.accessControl?.users.find((user) => user.id === payload.recipientId);
+    if (payload.recipientId !== "admin" && !bugReportRecipientUsers.some((user) => user.id === payload.recipientId)) return;
     const nextData = appendBugReport(
       dashboardData,
       pendingBugReport,
@@ -1354,6 +1412,10 @@ export default function App() {
   }
 
   function handleLogin(user: AccessUser) {
+    sessionStorage.removeItem("bugReportReturnActive");
+    sessionStorage.removeItem("bugReportReturnReportId");
+    sessionStorage.removeItem("bugReportReturnOwnerId");
+    setBugReturnTarget(null);
     const dashboardProjectIds = projectIdsForUser(dashboardData, user);
     const reportingProjectIds = editableProjectIdsForUser(dashboardData, user);
     const isAdminUser = currentUserCanOpenAdmin(dashboardData, user);
@@ -1673,6 +1735,7 @@ export default function App() {
         )}
         {mode === "admin" && (
           <AdminScreen
+            adminBugReportUnreadCount={currentUser ? adminBugReportsVisibleToUser(dashboardData, currentUser.id).filter((report) => bugReportIsUnread(report, currentUser.id)).length : 0}
             data={dashboardData}
             delegationContext={delegationContext}
             isDark={isDark}
@@ -1706,6 +1769,7 @@ export default function App() {
                 ),
               );
             }}
+            onMarkAdminBugReportsRead={handleMarkAdminBugReportsRead}
             onOpenBugReport={setPendingBugReport}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}
             onToggleTheme={handleToggleTheme}
@@ -1721,7 +1785,7 @@ export default function App() {
         isOpen={Boolean(pendingBugReport)}
         onClose={() => setPendingBugReport(null)}
         onSubmit={handleSubmitBugReport}
-        users={dashboardData.accessControl?.users ?? []}
+        users={bugReportRecipientUsers}
       />
     </div>
   );

@@ -85,14 +85,14 @@ export default function InboxScreen({
   onSidebarToggle,
   onToggleTheme,
 }: InboxScreenProps) {
-  const [activeTab, setActiveTab] = useState<InboxTab>("pending");
+  const [activeTab, setActiveTab] = useState<InboxTab>(() => sessionStorage.getItem("inboxInitialTab") === "bugReports" ? "bugReports" : "pending");
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [rejectTaskId, setRejectTaskId] = useState("");
   const [rejectComment, setRejectComment] = useState("");
   const [approveTaskId, setApproveTaskId] = useState("");
   const [approveComment, setApproveComment] = useState("");
   const [message, setMessage] = useState("");
-  const [selectedBugReportId, setSelectedBugReportId] = useState("");
+  const [selectedBugReportId, setSelectedBugReportId] = useState(() => sessionStorage.getItem("inboxSelectedBugReportId") ?? "");
   const [bugReply, setBugReply] = useState("");
   const accessibleProjects = useMemo(
     () => inboxProjectsVisibleToUser(data, currentUser),
@@ -277,6 +277,16 @@ export default function InboxScreen({
   const bugReports = bugReportsVisibleToUser(data, currentUser.id)
     .sort((left, right) => new Date(right.messages?.at(-1)?.createdAt ?? right.createdAt).getTime() - new Date(left.messages?.at(-1)?.createdAt ?? left.createdAt).getTime());
   const selectedBugReport = bugReports.find((report) => report.id === selectedBugReportId) ?? bugReports[0];
+  useEffect(() => {
+    if (activeTab !== "bugReports") return;
+    sessionStorage.removeItem("inboxInitialTab");
+    sessionStorage.removeItem("inboxSelectedBugReportId");
+    if (!selectedBugReport) return;
+    const timer = window.setTimeout(() => {
+      document.querySelector<HTMLElement>(`[data-bug-report-id="${selectedBugReport.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, selectedBugReport]);
   const taskIsUnread = (task: ApprovalTask) => task.history.some((item) =>
     Boolean(item.seenByUserIds) && !item.seenByUserIds?.includes(currentUser.id),
   );
@@ -656,13 +666,27 @@ function BugReportConversations({ currentUserId, onReply, onResolve, onSelect, r
   selectedReport?: BugReportItem;
   setReply: (value: string) => void;
 }) {
+  function openScreenshotState(report: BugReportItem, screenshot: NonNullable<BugReportItem["screenshots"]>[number]) {
+    window.dispatchEvent(new CustomEvent("bugreport:open-screenshot-state", { detail: {
+      area: screenshot.area ?? report.area,
+      dashboardFilterState: screenshot.dashboardFilterState ?? report.dashboardFilterState,
+      projectId: screenshot.projectId ?? report.projectId,
+      projectName: screenshot.projectName ?? report.projectName,
+      projectNames: screenshot.projectNames ?? report.projectNames,
+      returnBugReportId: report.id,
+      returnScreenshotId: screenshot.id,
+      returnToInbox: true,
+      routePath: screenshot.routePath,
+      sectionId: screenshot.sectionId ?? report.sectionId,
+    } }));
+  }
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
       <div className="grid content-start gap-3">
         {!reports.length ? <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-[#132136]">گزارش باگی برای نمایش وجود ندارد.</div> : null}
-        {reports.map((report) => <button className={`rounded-lg border bg-white p-4 text-right shadow-sm dark:bg-[#132136] ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} key={report.id} onClick={() => onSelect(report.id)} type="button"><div className="flex justify-between gap-2"><span className="font-black text-slate-900 dark:text-white">{report.sectionTitle}</span>{bugReportIsUnread(report, currentUserId) ? <span className="h-2 w-2 rounded-full bg-rose-500" /> : null}</div><div className="mt-2 text-xs font-bold text-slate-500">{report.senderUserId === currentUserId ? report.recipientUserName : report.senderUserName}</div><div className="mt-1 line-clamp-2 text-xs text-slate-500">{report.messages?.at(-1)?.message ?? report.message}</div></button>)}
+        {reports.map((report) => <button className={`rounded-lg border bg-white p-4 text-right shadow-sm dark:bg-[#132136] ${selectedReport?.id === report.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`} data-bug-report-id={report.id} key={report.id} onClick={() => onSelect(report.id)} type="button"><div className="flex justify-between gap-2"><span className="font-black text-slate-900 dark:text-white">{report.sectionTitle}</span>{bugReportIsUnread(report, currentUserId) ? <span className="h-2 w-2 rounded-full bg-rose-500" /> : null}</div><div className="mt-2 text-xs font-bold text-slate-500">{report.senderUserId === currentUserId ? report.recipientUserName : report.senderUserName}</div><div className="mt-1 line-clamp-2 text-xs text-slate-500">{report.messages?.at(-1)?.message ?? report.message}</div></button>)}
       </div>
-      {selectedReport ? <div className="grid content-start gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]"><div className="flex items-center justify-between gap-3"><div><h2 className="font-black text-slate-900 dark:text-white">{selectedReport.sectionTitle}</h2><div className="mt-1 text-xs text-slate-500">{formatDate(selectedReport.createdAt)}</div></div><button className="h-9 rounded-lg border border-emerald-300 px-3 text-xs font-black text-emerald-700 disabled:opacity-50" disabled={selectedReport.status === "resolved"} onClick={() => onResolve(selectedReport.id)} type="button">{selectedReport.status === "resolved" ? "حل‌شده" : "علامت‌گذاری به‌عنوان حل‌شده"}</button></div><div className="grid gap-2">{(selectedReport.messages?.length ? selectedReport.messages : [{ createdAt: selectedReport.createdAt, id: `${selectedReport.id}-initial`, message: selectedReport.message, senderUserId: selectedReport.senderUserId ?? "", senderUserName: selectedReport.senderUserName ?? "کاربر" }]).map((item) => <div className={`max-w-[85%] rounded-xl p-3 text-sm font-bold ${item.senderUserId === currentUserId ? "mr-auto bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-100" : "ml-auto bg-slate-100 text-slate-800 dark:bg-[#0b1626] dark:text-slate-200"}`} key={item.id}><div className="mb-1 text-[11px] opacity-70">{item.senderUserName} · {formatDate(item.createdAt)}</div><div className="whitespace-pre-wrap">{item.message}</div></div>)}</div>{selectedReport.screenshots?.length ? <div className="grid gap-2 sm:grid-cols-2">{selectedReport.screenshots.map((shot) => <a href={shot.dataUrl} key={shot.id} target="_blank" rel="noreferrer"><img className="max-h-52 w-full rounded-lg border border-slate-200 object-contain dark:border-slate-700" src={shot.dataUrl} /></a>)}</div> : null}{selectedReport.attachments.length ? <div className="flex flex-wrap gap-2">{selectedReport.attachments.map((file) => <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-black dark:border-slate-700" download={file.name} href={file.dataUrl} key={file.id}>{file.name}</a>)}</div> : null}<div className="grid gap-2"><textarea className="min-h-24 rounded-lg border border-slate-200 bg-white p-3 text-sm font-bold dark:border-slate-700 dark:bg-[#0b1626] dark:text-white" onChange={(event) => setReply(event.target.value)} placeholder="پاسخ خود را بنویسید" value={reply} /><button className="h-10 w-fit rounded-lg bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-50" disabled={!reply.trim()} onClick={() => onReply(selectedReport.id, reply.trim())} type="button">ارسال پاسخ</button></div></div> : null}
+      {selectedReport ? <div className="grid content-start gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#132136]"><div className="flex items-center justify-between gap-3"><div><h2 className="font-black text-slate-900 dark:text-white">{selectedReport.sectionTitle}</h2><div className="mt-1 text-xs text-slate-500">{formatDate(selectedReport.createdAt)}</div></div><button className="h-9 rounded-lg border border-emerald-300 px-3 text-xs font-black text-emerald-700 disabled:opacity-50" disabled={selectedReport.status === "resolved"} onClick={() => onResolve(selectedReport.id)} type="button">{selectedReport.status === "resolved" ? "حل‌شده" : "علامت‌گذاری به‌عنوان حل‌شده"}</button></div><div className="grid gap-2">{(selectedReport.messages?.length ? selectedReport.messages : [{ createdAt: selectedReport.createdAt, id: `${selectedReport.id}-initial`, message: selectedReport.message, senderUserId: selectedReport.senderUserId ?? "", senderUserName: selectedReport.senderUserName ?? "کاربر" }]).map((item) => <div className={`max-w-[85%] rounded-xl p-3 text-sm font-bold ${item.senderUserId === currentUserId ? "mr-auto bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-100" : "ml-auto bg-slate-100 text-slate-800 dark:bg-[#0b1626] dark:text-slate-200"}`} key={item.id}><div className="mb-1 text-[11px] opacity-70">{item.senderUserName} · {formatDate(item.createdAt)}</div><div className="whitespace-pre-wrap">{item.message}</div></div>)}</div>{selectedReport.screenshots?.length ? <div className="grid gap-2 sm:grid-cols-2">{selectedReport.screenshots.map((shot) => <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700" data-bug-screenshot-id={shot.id} key={shot.id}><a href={shot.dataUrl} target="_blank" rel="noreferrer"><img className="max-h-52 w-full object-contain" src={shot.dataUrl} /></a><button className="w-full border-t border-slate-200 px-3 py-2 text-xs font-black text-emerald-700 dark:border-slate-700 dark:text-emerald-300" onClick={() => openScreenshotState(selectedReport, shot)} type="button">رفتن به وضعیت</button></div>)}</div> : null}{selectedReport.attachments.length ? <div className="flex flex-wrap gap-2">{selectedReport.attachments.map((file) => <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-black dark:border-slate-700" download={file.name} href={file.dataUrl} key={file.id}>{file.name}</a>)}</div> : null}<div className="grid gap-2"><textarea className="min-h-24 rounded-lg border border-slate-200 bg-white p-3 text-sm font-bold dark:border-slate-700 dark:bg-[#0b1626] dark:text-white" onChange={(event) => setReply(event.target.value)} placeholder="پاسخ خود را بنویسید" value={reply} /><button className="h-10 w-fit rounded-lg bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-50" disabled={!reply.trim()} onClick={() => onReply(selectedReport.id, reply.trim())} type="button">ارسال پاسخ</button></div></div> : null}
     </div>
   );
 }

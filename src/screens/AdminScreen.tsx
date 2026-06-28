@@ -16,12 +16,14 @@ type AdminSidebarKey = "baseInfo" | "bugReports" | "roles" | "users" | "generalS
 type UsersTab = "access" | "activity" | "titles" | "users";
 
 type Props = {
+  adminBugReportUnreadCount: number;
   data: DashboardData;
   delegationContext?: DelegationContext;
   isDark: boolean;
   isSidebarCollapsed: boolean;
   onBackHome: () => void;
   onDataChange: (data: DashboardData) => void;
+  onMarkAdminBugReportsRead: () => void;
   onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onSidebarToggle: () => void;
   onToggleTheme: () => void;
@@ -165,12 +167,14 @@ function AccessAuditPanel({ data }: { data: DashboardData }) {
 }
 
 export default function AdminScreen({
+  adminBugReportUnreadCount,
   data,
   delegationContext,
   isDark,
   isSidebarCollapsed,
   onBackHome,
   onDataChange,
+  onMarkAdminBugReportsRead,
   onOpenBugReport,
   onSidebarToggle,
   onToggleTheme,
@@ -229,6 +233,10 @@ export default function AdminScreen({
     }, 180);
     return () => window.clearTimeout(timer);
   }, [activeAdminTab, editingData.projects, pendingProjectFocus]);
+
+  useEffect(() => {
+    if (activeAdminTab === "bugReports" && adminBugReportUnreadCount > 0) onMarkAdminBugReportsRead();
+  }, [activeAdminTab, adminBugReportUnreadCount, onMarkAdminBugReportsRead]);
 
   const activeSidebarKey = sidebarKeyForTab(activeAdminTab);
   const isBaseInfoTab = activeSidebarKey === "baseInfo";
@@ -370,7 +378,7 @@ export default function AdminScreen({
     <>
       <Sidebar activeKey={activeSidebarKey} delegationContext={delegationContext} isCollapsed={isSidebarCollapsed} items={ADMIN_SIDEBAR_ITEMS} onSelect={handleAdminSidebarSelect} onToggle={onSidebarToggle} showBrandIcon={false} showBrandTitle={false} />
       <main className="min-h-screen bg-slate-100 pb-28 transition-[margin,colors] duration-300 md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0 dark:bg-[#07111f]">
-        <Header delegationContext={delegationContext} isDark={isDark} onToggleTheme={onToggleTheme} />
+        <Header adminBugReportUnreadCount={adminBugReportUnreadCount} delegationContext={delegationContext} isDark={isDark} onOpenAdminBugReports={() => selectAdminTab("bugReports")} onToggleTheme={onToggleTheme} />
         <section className="grid w-full gap-4 p-3 sm:p-4 lg:p-6">
           <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-[#0b1626] dark:shadow-black/25">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

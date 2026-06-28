@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   BellIcon,
+  BugIcon,
   FolderIcon,
   GridIcon,
   LayoutIcon,
@@ -10,14 +11,27 @@ import {
 import type { DelegationContext } from "../../types/dashboard";
 
 interface HeaderProps {
+  adminBugReportUnreadCount?: number;
   delegationContext?: DelegationContext;
   isDark: boolean;
   onToggleTheme?: () => void;
+  onOpenAdminBugReports?: () => void;
   projectSummary?: {
     name: string;
     manager: string;
     status: string;
   };
+}
+
+function hasOwnedBugReportReturnState() {
+  if (sessionStorage.getItem("bugReportReturnActive") !== "1") return false;
+  const ownerId = sessionStorage.getItem("bugReportReturnOwnerId");
+  try {
+    const currentUser = JSON.parse(sessionStorage.getItem("dashboard-current-user") ?? "null") as { id?: string } | null;
+    return Boolean(ownerId && currentUser?.id === ownerId);
+  } catch {
+    return false;
+  }
 }
 
 function focusReturnedBugReport(attempt = 0) {
@@ -42,13 +56,15 @@ function focusReturnedBugReport(attempt = 0) {
 }
 
 export function Header({
+  adminBugReportUnreadCount = 0,
   delegationContext,
   isDark,
   onToggleTheme,
+  onOpenAdminBugReports,
   projectSummary,
 }: HeaderProps) {
   const [canReturnToBugReport, setCanReturnToBugReport] = useState(
-    () => sessionStorage.getItem("bugReportReturnActive") === "1",
+    hasOwnedBugReportReturnState,
   );
   const [inboxCount, setInboxCount] = useState(() =>
     Number(sessionStorage.getItem("dashboard-inbox-pending-count") ?? 0),
@@ -103,6 +119,12 @@ export function Header({
         ) : null}
       </div>
       <div className="flex items-center gap-2 text-slate-700 sm:gap-4 dark:text-slate-200">
+        {onOpenAdminBugReports ? (
+          <button className="relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" onClick={onOpenAdminBugReports} title="گزارش‌های باگ" type="button">
+            <BugIcon className="h-5 w-5" />
+            {adminBugReportUnreadCount > 0 ? <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{adminBugReportUnreadCount.toLocaleString("fa-IR")}</span> : null}
+          </button>
+        ) : null}
         {delegationContext?.sources.length ? (
           <div className="group relative">
             <button

@@ -369,9 +369,14 @@ function userIsAdmin(data: DashboardData, userId: string) {
 
 export function bugReportsVisibleToUser(data: DashboardData, userId: string) {
   return (data.bugReports ?? []).filter((report) => {
-    if (report.senderUserId === userId || report.recipientUserId === userId) return true;
-    return (report.recipientType ?? "admin") === "admin" && userIsAdmin(data, userId);
+    if (report.recipientType !== "user") return false;
+    return report.senderUserId === userId || report.recipientUserId === userId;
   });
+}
+
+export function adminBugReportsVisibleToUser(data: DashboardData, userId: string) {
+  if (!userIsAdmin(data, userId)) return [];
+  return (data.bugReports ?? []).filter((report) => (report.recipientType ?? "admin") === "admin");
 }
 
 export function bugReportIsUnread(report: BugReportItem, userId: string) {
@@ -381,6 +386,9 @@ export function bugReportIsUnread(report: BugReportItem, userId: string) {
 }
 
 export function markBugReportRead(data: DashboardData, reportId: string, userId: string): DashboardData {
+  const canRead = bugReportsVisibleToUser(data, userId).some((report) => report.id === reportId)
+    || adminBugReportsVisibleToUser(data, userId).some((report) => report.id === reportId);
+  if (!canRead) return data;
   return {
     ...data,
     bugReports: (data.bugReports ?? []).map((report) => report.id === reportId ? {
