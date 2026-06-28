@@ -103,7 +103,6 @@ svg {
 
 .dashboard-header { padding-top: calc(0.75rem + var(--safe-area-top)); }
 .home-shell { min-height: 100dvh; }
-.home-landing-section { min-height: calc(100dvh - 4.25rem - var(--safe-area-top)); }
 .home-admin-shortcut { top: calc(5rem + var(--safe-area-top)) !important; }
 
 .login-shell { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; position: relative; overflow: hidden; padding: max(32px, calc(24px + var(--safe-area-top))) max(32px, calc(24px + var(--safe-area-right))) max(32px, calc(24px + var(--safe-area-bottom))) max(32px, calc(24px + var(--safe-area-left))); color: #10233e; background: radial-gradient(circle at 15% 15%, #dff5ef 0, transparent 28%), linear-gradient(135deg,#f8fbff 0%,#edf4f7 100%); }
@@ -257,7 +256,6 @@ textarea::placeholder,
   .home-landing-section {
     align-items: center !important;
     justify-content: center !important;
-    min-height: calc(100dvh - 4.5rem - var(--safe-area-top));
     padding: 1rem 1rem calc(1rem + var(--safe-area-bottom)) !important;
   }
 

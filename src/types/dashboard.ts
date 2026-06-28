@@ -181,6 +181,7 @@ export interface ApprovalTaskHistoryItem {
   actorUserName: string;
   comment?: string;
   createdAt: string;
+  seenByUserIds?: string[];
 }
 
 export interface ApprovalTask {

@@ -14,7 +14,7 @@ import { useDashboardFilters } from "./hooks/useDashboardFilters";
 import { type AppMode, useDashboardRouting } from "./hooks/useDashboardRouting";
 import { adminChangeSummary } from "./services/dashboardChangeSummary";
 import { installAdminUnsavedGuard } from "./services/adminUnsavedGuard";
-import { approvalTasksVisibleToUser, approveApprovalTask, publishProjectDirectlyAsAdmin, rejectApprovalTask, submitProjectForApproval } from "./services/approvalWorkflowService";
+import { approvalTasksVisibleToUser, approveApprovalTask, markApprovalTasksRead, publishProjectDirectlyAsAdmin, rejectApprovalTask, submitProjectForApproval } from "./services/approvalWorkflowService";
 import { OperationCatalog } from "./services/changeTracking/operationCatalog";
 import { trackChange, trackProjectChange } from "./services/changeTracking/tracker";
 import {
@@ -773,7 +773,13 @@ export default function App() {
   });
   useEffect(() => {
     const count = currentUser
-      ? (dashboardData.approvalTasks ?? []).filter((task) => task.status === "pending" && task.currentApproverUserId === currentUser.id).length
+      ? approvalTasksVisibleToUser(dashboardData, currentUser).filter((task) => {
+          const needsAction = task.status === "pending" && task.currentApproverUserId === currentUser.id;
+          const hasUnreadUpdate = task.history.some((item) =>
+            Boolean(item.seenByUserIds) && !item.seenByUserIds?.includes(currentUser.id),
+          );
+          return needsAction || hasUnreadUpdate;
+        }).length
       : 0;
     sessionStorage.setItem("dashboard-inbox-pending-count", String(count));
     window.dispatchEvent(new CustomEvent("dashboard:inbox-count", { detail: { count } }));
@@ -1282,6 +1288,11 @@ export default function App() {
     persistData(rejectApprovalTask(finalData, taskId, currentUser, comment), true);
   }
 
+  function handleMarkInboxRead(taskIds: string[]) {
+    if (!currentUser || !taskIds.length) return;
+    persistData(markApprovalTasksRead(finalData, taskIds, currentUser.id), true);
+  }
+
   function handleApprovalPreview(task: ApprovalTask) {
     setApprovalPreviewTask(task);
     focusDashboardOnProject(task.proposedProject);
@@ -1519,6 +1530,7 @@ export default function App() {
             isSidebarCollapsed={isSidebarCollapsed}
             onApprove={handleApproveTask}
             onBackHome={() => navigate("home")}
+            onMarkRead={handleMarkInboxRead}
             onPreview={handleApprovalPreview}
             onReject={handleRejectTask}
             onSidebarToggle={() => setIsSidebarCollapsed((value) => !value)}

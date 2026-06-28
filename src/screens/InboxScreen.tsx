@@ -35,6 +35,7 @@ interface InboxScreenProps {
   isSidebarCollapsed: boolean;
   onApprove: (taskId: string, comment?: string) => void;
   onBackHome: () => void;
+  onMarkRead: (taskIds: string[]) => void;
   onPreview: (task: ApprovalTask) => void;
   onReject: (taskId: string, comment: string) => void;
   onSidebarToggle: () => void;
@@ -70,6 +71,7 @@ export default function InboxScreen({
   isSidebarCollapsed,
   onApprove,
   onBackHome,
+  onMarkRead,
   onPreview,
   onReject,
   onSidebarToggle,
@@ -211,41 +213,42 @@ export default function InboxScreen({
           { id: "rejected", label: "رد شده" },
           { id: "published", label: "منتشر شده" },
         ];
-  const tasks = visibleTasks.filter((task) => accessibleProjectsById.has(task.projectId)).filter((task) => {
+  const taskMatchesTab = (task: ApprovalTask, tab: InboxTab) => {
     const actedByCurrentUser = (action: "approve" | "reject") =>
       task.history.some(
         (item) => item.action === action && item.actorUserId === currentUser.id,
       );
     if (!isSeniorApprover && !isFinalApprover) {
-      if (activeTab === "pending")
+      if (tab === "pending")
         return (
           task.submitterUserId === currentUser.id &&
           task.status === "pending" &&
           approverLevel(task) === "senior"
         );
-      if (activeTab === "approved")
+      if (tab === "approved")
         return (
           task.submitterUserId === currentUser.id &&
           task.status === "pending" &&
           approverLevel(task) === "final"
         );
-      if (activeTab === "rejected")
+      if (tab === "rejected")
         return task.submitterUserId === currentUser.id && task.status === "rejected";
       return task.submitterUserId === currentUser.id && task.status === "published";
     }
-    if (activeTab === "pending")
+    if (tab === "pending")
       return (
         task.status === "pending" &&
         task.currentApproverUserId === currentUser.id
       );
-    if (activeTab === "approved")
+    if (tab === "approved")
       return isFinalApprover
         ? task.status === "published" && actedByCurrentUser("approve")
         : task.status !== "published" && actedByCurrentUser("approve");
-    if (activeTab === "rejected")
+    if (tab === "rejected")
       return task.status === "rejected" && actedByCurrentUser("reject");
     return task.status === "published" && actedByCurrentUser("approve");
-  }).filter((task) => {
+  };
+  const scopedTasks = visibleTasks.filter((task) => accessibleProjectsById.has(task.projectId)).filter((task) => {
     const project = accessibleProjectsById.get(task.projectId);
     if (!project) return false;
     const projectName = task.projectName || project?.name || "";
@@ -258,6 +261,18 @@ export default function InboxScreen({
   }).sort((left, right) =>
     new Date(right.updatedAt || right.createdAt).getTime() - new Date(left.updatedAt || left.createdAt).getTime(),
   );
+  const tasks = scopedTasks.filter((task) => taskMatchesTab(task, activeTab));
+  const taskIsUnread = (task: ApprovalTask) => task.history.some((item) =>
+    Boolean(item.seenByUserIds) && !item.seenByUserIds?.includes(currentUser.id),
+  );
+  const unreadCounts = tabs.reduce<Record<InboxTab, number>>((result, tab) => {
+    result[tab.id] = scopedTasks.filter((task) => taskMatchesTab(task, tab.id) && taskIsUnread(task)).length;
+    return result;
+  }, { approved: 0, pending: 0, published: 0, rejected: 0 });
+  const activeUnreadTaskIds = tasks.filter(taskIsUnread).map((task) => task.id);
+  useEffect(() => {
+    if (activeUnreadTaskIds.length) onMarkRead(activeUnreadTaskIds);
+  }, [activeTab, activeUnreadTaskIds.join("|"), onMarkRead]);
   const selectedTask =
     tasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
   const changeTrackingState = data.changeTracking ?? { events: [], projections: {}, snapshots: [], transactions: [] };
@@ -354,6 +369,11 @@ export default function InboxScreen({
               type="button"
             >
               {tab.label}
+              {unreadCounts[tab.id] > 0 ? (
+                <span className="mr-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white" title={tab.id === "pending" ? "نیازمند اقدام" : "درخواست جدید"}>
+                  {unreadCounts[tab.id].toLocaleString("fa-IR")}
+                </span>
+              ) : null}
             </button>
           ))}
         </div>

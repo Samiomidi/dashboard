@@ -202,7 +202,7 @@ export function submitProjectForApproval(data: DashboardData, proposedProject: P
     createdAt: now,
     currentApproverIndex: 0,
     currentApproverUserId: approverChainUserIds[0],
-    history: [{ action: "submit", actorUserId: submitter.id, actorUserName: userName(submitter), comment: comment?.trim() || undefined, createdAt: now }],
+    history: [{ action: "submit", actorUserId: submitter.id, actorUserName: userName(submitter), comment: comment?.trim() || undefined, createdAt: now, seenByUserIds: [submitter.id] }],
     id: `approval-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     projectId: proposedProject.id,
     projectName: proposedProject.name,
@@ -295,7 +295,7 @@ export function approveApprovalTask(data: DashboardData, taskId: string, approve
   if (!task || task.status !== "pending" || task.currentApproverUserId !== approver.id) throw new Error("این درخواست در کارتابل تایید شما نیست.");
   if (!isSeniorApprover(data, approver)) throw new Error("این درخواست در کارتابل تایید شما نیست.");
   const now = new Date().toISOString();
-  const history = [...task.history, { action: "approve" as const, actorUserId: approver.id, actorUserName: userName(approver), comment, createdAt: now }];
+  const history = [...task.history, { action: "approve" as const, actorUserId: approver.id, actorUserName: userName(approver), comment, createdAt: now, seenByUserIds: [approver.id] }];
   const shouldPublish = isSeniorApprover(data, approver);
   if (shouldPublish) {
     const currentProject = data.projects.find((project) => project.id === task.projectId);
@@ -304,7 +304,7 @@ export function approveApprovalTask(data: DashboardData, taskId: string, approve
     }
   }
   const updatedTask: ApprovalTask = shouldPublish
-    ? { ...task, currentApproverUserId: "", history: [...history, { action: "publish", actorUserId: approver.id, actorUserName: userName(approver), createdAt: now }], status: "published", updatedAt: now }
+    ? { ...task, currentApproverUserId: "", history: [...history, { action: "publish", actorUserId: approver.id, actorUserName: userName(approver), createdAt: now, seenByUserIds: [approver.id] }], status: "published", updatedAt: now }
     : { ...task, currentApproverIndex: task.currentApproverIndex + 1, currentApproverUserId: task.approverChainUserIds[task.currentApproverIndex + 1], history, status: "pending", updatedAt: now };
   const approvedData = {
     ...data,
@@ -380,7 +380,7 @@ export function rejectApprovalTask(data: DashboardData, taskId: string, approver
   const task = (data.approvalTasks ?? []).find((item) => item.id === taskId);
   if (!task || task.status !== "pending" || task.currentApproverUserId !== approver.id) throw new Error("این درخواست در کارتابل تایید شما نیست.");
   const now = new Date().toISOString();
-  const updatedTask: ApprovalTask = { ...task, currentApproverUserId: task.submitterUserId, history: [...task.history, { action: "reject", actorUserId: approver.id, actorUserName: userName(approver), comment, createdAt: now }], status: "rejected", updatedAt: now };
+  const updatedTask: ApprovalTask = { ...task, currentApproverUserId: task.submitterUserId, history: [...task.history, { action: "reject", actorUserId: approver.id, actorUserName: userName(approver), comment, createdAt: now, seenByUserIds: [approver.id] }], status: "rejected", updatedAt: now };
   const rejectedData = trackApprovalChange(
     { ...data, approvalTasks: (data.approvalTasks ?? []).map((item) => item.id === taskId ? updatedTask : item) },
     {
@@ -406,4 +406,20 @@ export function rejectApprovalTask(data: DashboardData, taskId: string, approver
     },
   ).data;
   return appendWorkflowAudit(rejectedData, "رد درخواست", approver, updatedTask);
+}
+
+export function markApprovalTasksRead(data: DashboardData, taskIds: string[], userId: string) {
+  const ids = new Set(taskIds);
+  if (!ids.size || !userId) return data;
+  return {
+    ...data,
+    approvalTasks: (data.approvalTasks ?? []).map((task) => ids.has(task.id)
+      ? {
+          ...task,
+          history: task.history.map((item) => item.seenByUserIds?.includes(userId)
+            ? item
+            : { ...item, seenByUserIds: [...(item.seenByUserIds ?? []), userId] }),
+        }
+      : task),
+  };
 }
