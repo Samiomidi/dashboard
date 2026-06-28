@@ -778,6 +778,10 @@ export default function App() {
         }
       : undefined,
   });
+  const isSystemAdminUser = Boolean(currentUser && roleForUser(dashboardData, currentUser)?.permissions.includes("adminAll"));
+  const adminBugReportUnreadCount = isSystemAdminUser && currentUser
+    ? adminBugReportsVisibleToUser(dashboardData, currentUser.id).filter((report) => bugReportIsUnread(report, currentUser.id)).length
+    : 0;
   useEffect(() => {
     const count = currentUser
       ? approvalTasksVisibleToUser(dashboardData, currentUser).filter((task) => {
@@ -790,7 +794,10 @@ export default function App() {
       : 0;
     sessionStorage.setItem("dashboard-inbox-pending-count", String(count));
     window.dispatchEvent(new CustomEvent("dashboard:inbox-count", { detail: { count } }));
-  }, [currentUser, dashboardData.approvalTasks, dashboardData.bugReports]);
+    sessionStorage.setItem("dashboard-admin-bug-count", String(adminBugReportUnreadCount));
+    sessionStorage.setItem("dashboard-admin-bug-visible", isSystemAdminUser ? "1" : "0");
+    window.dispatchEvent(new CustomEvent("dashboard:admin-bug-count", { detail: { count: adminBugReportUnreadCount, visible: isSystemAdminUser } }));
+  }, [adminBugReportUnreadCount, currentUser, dashboardData.approvalTasks, dashboardData.bugReports, isSystemAdminUser]);
   useEffect(() => {
     if (!currentUser) return;
     const freshUser = dashboardData.accessControl?.users.find(
@@ -1012,6 +1019,9 @@ export default function App() {
       }
       sessionStorage.removeItem("dashboard-authenticated");
       sessionStorage.removeItem("dashboard-current-user");
+      sessionStorage.removeItem("dashboard-admin-bug-count");
+      sessionStorage.removeItem("dashboard-admin-bug-visible");
+      window.dispatchEvent(new CustomEvent("dashboard:admin-bug-count", { detail: { count: 0, visible: false } }));
       sessionStorage.removeItem("bugReportReturnActive");
       sessionStorage.removeItem("bugReportReturnReportId");
       sessionStorage.removeItem("bugReportReturnOwnerId");
@@ -1416,6 +1426,13 @@ export default function App() {
     sessionStorage.removeItem("bugReportReturnReportId");
     sessionStorage.removeItem("bugReportReturnOwnerId");
     setBugReturnTarget(null);
+    const loginIsSystemAdmin = Boolean(roleForUser(dashboardData, user)?.permissions.includes("adminAll"));
+    const loginAdminBugCount = loginIsSystemAdmin
+      ? adminBugReportsVisibleToUser(dashboardData, user.id).filter((report) => bugReportIsUnread(report, user.id)).length
+      : 0;
+    sessionStorage.setItem("dashboard-admin-bug-visible", loginIsSystemAdmin ? "1" : "0");
+    sessionStorage.setItem("dashboard-admin-bug-count", String(loginAdminBugCount));
+    window.dispatchEvent(new CustomEvent("dashboard:admin-bug-count", { detail: { count: loginAdminBugCount, visible: loginIsSystemAdmin } }));
     const dashboardProjectIds = projectIdsForUser(dashboardData, user);
     const reportingProjectIds = editableProjectIdsForUser(dashboardData, user);
     const isAdminUser = currentUserCanOpenAdmin(dashboardData, user);
@@ -1735,11 +1752,11 @@ export default function App() {
         )}
         {mode === "admin" && (
           <AdminScreen
-            adminBugReportUnreadCount={currentUser ? adminBugReportsVisibleToUser(dashboardData, currentUser.id).filter((report) => bugReportIsUnread(report, currentUser.id)).length : 0}
+            adminBugReportUnreadCount={adminBugReportUnreadCount}
             data={dashboardData}
             delegationContext={delegationContext}
             isDark={isDark}
-            isSystemAdmin={Boolean(roleForUser(dashboardData, currentUser)?.permissions.includes("adminAll"))}
+            isSystemAdmin={isSystemAdminUser}
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
             onDataChange={(nextData) => {

@@ -69,6 +69,10 @@ export function Header({
   const [inboxCount, setInboxCount] = useState(() =>
     Number(sessionStorage.getItem("dashboard-inbox-pending-count") ?? 0),
   );
+  const [globalAdminBugState, setGlobalAdminBugState] = useState(() => ({
+    count: Number(sessionStorage.getItem("dashboard-admin-bug-count") ?? 0),
+    visible: sessionStorage.getItem("dashboard-admin-bug-visible") === "1",
+  }));
   const pathname = window.location.pathname;
   const pageTitle = pathname.startsWith("/admin")
     ? "پنل ادمین"
@@ -87,6 +91,15 @@ export function Header({
     window.addEventListener("bugreport:return-state", handleReturnState);
     return () =>
       window.removeEventListener("bugreport:return-state", handleReturnState);
+  }, []);
+
+  useEffect(() => {
+    function handleAdminBugCount(event: Event) {
+      const detail = (event as CustomEvent<{ count?: number; visible?: boolean }>).detail;
+      setGlobalAdminBugState({ count: Number(detail?.count ?? 0), visible: Boolean(detail?.visible) });
+    }
+    window.addEventListener("dashboard:admin-bug-count", handleAdminBugCount);
+    return () => window.removeEventListener("dashboard:admin-bug-count", handleAdminBugCount);
   }, []);
 
   useEffect(() => {
@@ -119,10 +132,10 @@ export function Header({
         ) : null}
       </div>
       <div className="flex items-center gap-2 text-slate-700 sm:gap-4 dark:text-slate-200">
-        {onOpenAdminBugReports ? (
-          <button className="relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" onClick={onOpenAdminBugReports} title="گزارش‌های باگ" type="button">
+        {(onOpenAdminBugReports || globalAdminBugState.visible) ? (
+          <button className="relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" onClick={onOpenAdminBugReports ?? (() => { window.history.pushState({}, "", "/admin/bug-reports"); window.dispatchEvent(new PopStateEvent("popstate")); })} title="گزارش‌های باگ" type="button">
             <BugIcon className="h-5 w-5" />
-            {adminBugReportUnreadCount > 0 ? <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{adminBugReportUnreadCount.toLocaleString("fa-IR")}</span> : null}
+            {(onOpenAdminBugReports ? adminBugReportUnreadCount : globalAdminBugState.count) > 0 ? <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{(onOpenAdminBugReports ? adminBugReportUnreadCount : globalAdminBugState.count).toLocaleString("fa-IR")}</span> : null}
           </button>
         ) : null}
         {delegationContext?.sources.length ? (
