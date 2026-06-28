@@ -37,7 +37,9 @@ export default function HomeScreen({
             لطفاً مسیر موردنظر را انتخاب کنید.
           </p>
 
-          <div className={`mt-6 grid gap-3 ${canOpenAdmin ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2"}`}>
+          <div
+            className={`mt-6 grid gap-3 ${canOpenDashboard ? "sm:grid-cols-1 lg:grid-cols-1" : "sm:grid-cols-1"} ${canOpenReporting ? "sm:grid-cols-1 lg:grid-cols-2" : "sm:grid-cols-1"} ${canOpenAdmin ? "sm:grid-cols-1 lg:grid-cols-3" : "sm:grid-cols-1"}`}
+          >
             {canOpenReporting ? (
               <HomeButton
                 onClick={onOpenReporting}
@@ -51,7 +53,8 @@ export default function HomeScreen({
                 subtitle="مشاهده داشبوردهای مدیریتی"
                 title="ورود به داشبورد مدیریتی"
               />
-            ) : null}            {canOpenAdmin ? (
+            ) : null}{" "}
+            {canOpenAdmin ? (
               <HomeButton
                 onClick={onOpenAdmin}
                 subtitle="مدیریت کاربران، دسترسی‌ها و اطلاعات پایه"
