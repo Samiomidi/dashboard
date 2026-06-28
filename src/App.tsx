@@ -14,7 +14,7 @@ import { useDashboardFilters } from "./hooks/useDashboardFilters";
 import { type AppMode, useDashboardRouting } from "./hooks/useDashboardRouting";
 import { adminChangeSummary } from "./services/dashboardChangeSummary";
 import { installAdminUnsavedGuard } from "./services/adminUnsavedGuard";
-import { approvalTasksVisibleToUser, approveApprovalTask, rejectApprovalTask, submitProjectForApproval } from "./services/approvalWorkflowService";
+import { approvalTasksVisibleToUser, approveApprovalTask, publishProjectDirectlyAsAdmin, rejectApprovalTask, submitProjectForApproval } from "./services/approvalWorkflowService";
 import { OperationCatalog } from "./services/changeTracking/operationCatalog";
 import { trackChange, trackProjectChange } from "./services/changeTracking/tracker";
 import {
@@ -1255,7 +1255,7 @@ export default function App() {
     return saveProject(nextProject, OperationCatalog.Project.SaveDraft);
   }
 
-  function handleFinalSubmit(nextProject, comment?: string) {
+  function handleFinalSubmit(nextProject, comment?: string, mode: "approval" | "direct" = "approval") {
     if (
       !currentUserCanOpenAdmin(dashboardData, currentUser) &&
       !editableProjectIds.has(nextProject.id)
@@ -1264,13 +1264,17 @@ export default function App() {
     }
     if (!currentUser) throw new Error("کاربر جاری برای ارسال درخواست تایید مشخص نیست.");
     const calculated = deriveProject(nextProject);
+    if (mode === "direct") {
+      persistData(publishProjectDirectlyAsAdmin(finalData, calculated, currentUser, comment));
+      return;
+    }
     const submission = submitProjectForApproval(finalData, calculated, currentUser, comment);
     persistData(submission.data);
   }
 
-  function handleApproveTask(taskId: string) {
+  function handleApproveTask(taskId: string, comment?: string) {
     if (!currentUser) throw new Error("کاربر جاری مشخص نیست.");
-    persistData(approveApprovalTask(finalData, taskId, currentUser), true);
+    persistData(approveApprovalTask(finalData, taskId, currentUser, comment), true);
   }
 
   function handleRejectTask(taskId: string, comment: string) {
@@ -1596,6 +1600,7 @@ export default function App() {
               }).data, true);
               return imported;
             }}
+            isAdmin={Boolean(currentUser && roleForUser(dashboardData, currentUser)?.permissions.includes("adminAll"))}
             isDark={isDark}
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}

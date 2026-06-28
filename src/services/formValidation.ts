@@ -1,5 +1,5 @@
 import { parseNumber } from "../utils/common";
-import { isValidPersianDateInput } from "../utils/persianDate";
+import { isValidPersianDateInput, toEnglishDigits } from "../utils/persianDate";
 import type { PairRow, ProjectRecord } from "../types/dashboard";
 import { isRialOnlyProject } from "./dashboardDataService";
 
@@ -9,9 +9,11 @@ export interface ReportingValidationResult {
     pairErrors: Record<string, string>;
   };
   general: {
-    finishDate?: string;
+    actualEndDate?: string;
+    actualStartDate?: string;
+    contractEndDate?: string;
+    contractStartDate?: string;
     name?: string;
-    startDate?: string;
     status?: string;
   };
   progress: {
@@ -73,6 +75,13 @@ function validateDate(value: string, fieldLabel: string) {
   return result.error || `فرمت ${fieldLabel} اشتباه است. از الگوی 1404/03/26 استفاده کن.`;
 }
 
+function validateDateRange(start: string, end: string, endLabel: string) {
+  if (!isValidPersianDateInput(start).isValid || !isValidPersianDateInput(end).isValid) return "";
+  return toEnglishDigits(end) < toEnglishDigits(start)
+    ? `${endLabel} نمی‌تواند قبل از تاریخ شروع باشد.`
+    : "";
+}
+
 function validatePairRows(
   rows: PairRow[],
   options?: { percentLabels?: Set<string>; requireValue?: boolean },
@@ -117,10 +126,16 @@ function validateIndexedPairRows(
 }
 
 export function validateReportingProject(project: ProjectRecord): ReportingValidationResult {
+  const contractStartDate = project.dashboard.projectInfo[4]?.[1] ?? "";
+  const contractEndDate = project.dashboard.projectInfo[3]?.[1] ?? "";
+  const actualStartDate = project.dashboard.projectInfo[5]?.[1] ?? "";
+  const actualEndDate = project.dashboard.projectInfo[6]?.[1] ?? "";
   const general = {
-    finishDate: validateDate(project.dashboard.projectInfo[3]?.[1] ?? "", "تاریخ پایان برنامه‌ای"),
+    actualEndDate: validateDate(actualEndDate, "تاریخ پایان واقعی") || validateDateRange(actualStartDate, actualEndDate, "تاریخ پایان واقعی"),
+    actualStartDate: validateDate(actualStartDate, "تاریخ شروع واقعی"),
+    contractEndDate: validateDate(contractEndDate, "تاریخ پایان قراردادی") || validateDateRange(contractStartDate, contractEndDate, "تاریخ پایان قراردادی"),
+    contractStartDate: validateDate(contractStartDate, "تاریخ شروع قراردادی"),
     name: validateRequiredText(project.name, "نام پروژه"),
-    startDate: validateDate(project.dashboard.projectInfo[4]?.[1] ?? "", "تاریخ شروع"),
     status: validateRequiredText(project.status, "وضعیت پروژه"),
   };
 

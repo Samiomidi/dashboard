@@ -297,6 +297,14 @@ function projectApprovalChange(change: FieldChange, previousProject?: unknown, n
     if (pairMatch[2] !== undefined) rowPath.push(Number(pairMatch[2]));
     const row = valueAt(nextProject ?? previousProject, rowPath);
     fieldLabel = Array.isArray(row) ? String(row[0] ?? "مقدار") : "مقدار";
+    if (pairMatch[1] === "projectInfo" && pairMatch[2] !== undefined && pairMatch[3] === "1") {
+      fieldLabel = ({
+        3: "تاریخ پایان قراردادی",
+        4: "تاریخ شروع قراردادی",
+        5: "تاریخ شروع واقعی",
+        6: "تاریخ پایان واقعی",
+      } as Record<number, string>)[Number(pairMatch[2])] ?? fieldLabel;
+    }
     if (pairMatch[3] === "0") fieldLabel = "عنوان";
   }
 

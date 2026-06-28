@@ -135,7 +135,7 @@ export function ConfirmModal({
               </button>
             ) : null}
             {onSecondary && secondaryLabel ? (
-              <button className="h-11 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-black text-amber-800 transition hover:bg-amber-100 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-200" onClick={onSecondary} type="button">
+              <button className="h-11 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-black text-amber-800 transition hover:bg-amber-100 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-400 dark:hover:text-amber-950" onClick={onSecondary} type="button">
                 {secondaryLabel}
               </button>
             ) : null}

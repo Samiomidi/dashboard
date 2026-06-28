@@ -41,10 +41,11 @@ interface ReportingScreenProps {
     project: ProjectRecord,
   ) => Promise<ProjectRecord>;
   isDark: boolean;
+  isAdmin: boolean;
   isSidebarCollapsed: boolean;
   onBackHome: () => void;
   onDiscardDraft: (projectId: string) => ProjectRecord | undefined;
-  onFinalSubmit: (project: ProjectRecord, comment?: string) => void;
+  onFinalSubmit: (project: ProjectRecord, comment?: string, mode?: "approval" | "direct") => void;
   onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onSaveProject: (project: ProjectRecord) => ProjectRecord;
   onSidebarToggle: () => void;
@@ -80,6 +81,7 @@ export default function ReportingScreen({
   getFilterOptions,
   importTabExcel,
   isDark,
+  isAdmin,
   isSidebarCollapsed,
   onBackHome,
   onDiscardDraft,
@@ -392,14 +394,17 @@ export default function ReportingScreen({
     }
   }
 
-  function submitFinalProject() {
+  function submitFinalProject(mode: "approval" | "direct" = "approval") {
     try {
-      onFinalSubmit(calculatedDraft, submitterComment);
+      onFinalSubmit(calculatedDraft, submitterComment, mode);
       clearStoredReportingDraft(draftOwnerId, draft.id);
-      const finalizedProject = finalizedData.projects.find((project) => project.id === draft.id);
+      const finalizedProject = mode === "direct"
+        ? calculatedDraft
+        : finalizedData.projects.find((project) => project.id === draft.id);
       if (finalizedProject) setDraft(clone(finalizedProject));
+      if (mode === "direct") setIsGeneralEditing(false);
       setSubmitterComment("");
-      setMessage("درخواست تایید با موفقیت ارسال شد.");
+      setMessage(mode === "direct" ? "تغییرات مستقیماً توسط ادمین منتشر شد." : "درخواست تایید با موفقیت ارسال شد.");
     } catch (error) {
       openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
     }
@@ -674,9 +679,11 @@ export default function ReportingScreen({
                         if (!ensureValidBeforeSubmit()) return;
                         setSubmitterComment("");
                         openConfirm({
-                          confirmLabel: "ارسال برای تایید",
-                          description: "اطلاعات پیشنهادی برای بررسی به تاییدکننده بعدی ارسال می‌شود.",
-                          onConfirm: submitFinalProject,
+                          confirmLabel: isAdmin ? "ارسال جهت تایید" : "ارسال برای تایید",
+                          description: isAdmin ? "تغییرات را مستقیماً منتشر کنید یا برای تایید به تاییدکننده پروژه بفرستید." : "اطلاعات پیشنهادی برای بررسی به تاییدکننده بعدی ارسال می‌شود.",
+                          onConfirm: () => submitFinalProject("approval"),
+                          onSecondary: isAdmin ? () => submitFinalProject("direct") : undefined,
+                          secondaryLabel: isAdmin ? "بدون طی روال تایید منتشر کن" : undefined,
                           showSubmitComment: true,
                           title: "ارسال برای تایید",
                         });

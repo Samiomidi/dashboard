@@ -171,13 +171,29 @@ export function buildApproverChain(data: DashboardData, submitter: AccessUser) {
   throw new Error("مسیر تایید برای این کاربر کامل نیست.");
 }
 
+function buildProjectApproverChain(data: DashboardData, project: ProjectRecord) {
+  const users = data.accessControl?.users ?? [];
+  const owner = (data.accessControl?.dataOwners ?? []).find((item) => item.projectId === project.id);
+  const explicitApprover = users.find((user) => user.id === owner?.approverUserId && user.status === "active");
+  if (explicitApprover && isSeniorApprover(data, explicitApprover)) return [explicitApprover.id];
+
+  const projectUser = users.find((user) =>
+    user.status === "active" &&
+    (user.id === project.managerUserId || user.id === owner?.userId || user.projectIds.includes(project.id)),
+  );
+  if (!projectUser) throw new Error("مسیر تایید برای این پروژه تعریف نشده است.");
+  return buildApproverChain(data, projectUser);
+}
+
 export function submitProjectForApproval(data: DashboardData, proposedProject: ProjectRecord, submitter: AccessUser, comment?: string) {
   const baseProject = data.projects.find((project) => project.id === proposedProject.id);
   if (!baseProject) throw new Error("پروژه نهایی برای ایجاد درخواست تایید پیدا نشد.");
   if ((data.approvalTasks ?? []).some((task) => task.projectId === proposedProject.id && (task.status === "pending" || task.status === "approved"))) {
     throw new Error("برای این پروژه یک درخواست تایید فعال وجود دارد.");
   }
-  const approverChainUserIds = buildApproverChain(data, submitter);
+  const approverChainUserIds = rolePermissions(data, submitter).includes("adminAll")
+    ? buildProjectApproverChain(data, proposedProject)
+    : buildApproverChain(data, submitter);
   if (!approverChainUserIds.length) throw new Error("مسیر تایید برای این کاربر کامل نیست.");
   const now = new Date().toISOString();
   const task: ApprovalTask = {
@@ -228,6 +244,50 @@ export function submitProjectForApproval(data: DashboardData, proposedProject: P
     approvalTasks: (tracked.data.approvalTasks ?? []).map((item) => item.id === task.id ? task : item),
   };
   return { data: appendWorkflowAudit(nextData, "ارسال برای تایید", submitter, task), task };
+}
+
+export function publishProjectDirectlyAsAdmin(
+  data: DashboardData,
+  proposedProject: ProjectRecord,
+  admin: AccessUser,
+  comment?: string,
+) {
+  if (!rolePermissions(data, admin).includes("adminAll")) throw new Error("این عملیات فقط برای ادمین مجاز است.");
+  const baseProject = data.projects.find((project) => project.id === proposedProject.id);
+  if (!baseProject) throw new Error("پروژه نهایی برای انتشار پیدا نشد.");
+  const publishedData = {
+    ...data,
+    projects: data.projects.map((project) => project.id === proposedProject.id ? proposedProject : project),
+  };
+  const tracked = trackProjectChange(publishedData, {
+    actor: trackingActor(admin),
+    comment: "انتشار مستقیم توسط ادمین",
+    metadata: { directAdminPublish: true, submitterComment: comment?.trim() || undefined },
+    nextValue: proposedProject,
+    operation: OperationCatalog.Project.Publish,
+    previousValue: baseProject,
+    projectId: proposedProject.id,
+    projectName: proposedProject.name,
+    reason: "انتشار مستقیم توسط ادمین",
+    source: "workflow",
+  }).data;
+  return {
+    ...tracked,
+    accessAudit: [
+      ...(tracked.accessAudit ?? []),
+      {
+        action: "انتشار مستقیم توسط ادمین",
+        actorUserId: admin.id,
+        actorUserName: userName(admin),
+        createdAt: new Date().toISOString(),
+        delegatedFromUserIds: [],
+        delegatedFromUserNames: [],
+        id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        projectId: proposedProject.id,
+        projectName: proposedProject.name,
+      },
+    ].slice(-200),
+  };
 }
 
 export function approveApprovalTask(data: DashboardData, taskId: string, approver: AccessUser, comment?: string) {

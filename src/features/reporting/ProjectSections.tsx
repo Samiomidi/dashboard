@@ -16,7 +16,7 @@ import { BudgetingProjectForm, FinancialProjectForm as FinancialRealizationProje
 import type { CalculatorState } from "./FinancialProjectForm";
 import type { ProjectRecord } from "../../types/dashboard";
 import { parseNumber } from "../../utils/common";
-import { isValidPersianDateInput } from "../../utils/persianDate";
+import { isValidPersianDateInput, toEnglishDigits } from "../../utils/persianDate";
 
 type PatchDraft = (updater: (project: ProjectRecord) => void) => void;
 
@@ -42,9 +42,10 @@ const LABELS = {
   contractType:
     "\u0646\u0648\u0639 \u0645\u0627\u0644\u06cc \u0642\u0631\u0627\u0631\u062f\u0627\u062f",
   currencyType: "\u0646\u0648\u0639 \u0627\u0631\u0632",
-  start: "\u062a\u0627\u0631\u06cc\u062e \u0634\u0631\u0648\u0639",
-  finish:
-    "\u062a\u0627\u0631\u06cc\u062e \u067e\u0627\u06cc\u0627\u0646 \u0628\u0631\u0646\u0627\u0645\u0647\u200c\u0627\u06cc",
+  contractStart: "تاریخ شروع قراردادی",
+  contractEnd: "تاریخ پایان قراردادی",
+  actualStart: "تاریخ شروع واقعی",
+  actualEnd: "تاریخ پایان واقعی",
   cancel: "\u0644\u063a\u0648",
   save: "\u0630\u062e\u06cc\u0631\u0647 \u0627\u0637\u0644\u0627\u0639\u0627\u062a",
   edit: "\u0648\u06cc\u0631\u0627\u06cc\u0634 \u0627\u0637\u0644\u0627\u0639\u0627\u062a",
@@ -309,12 +310,24 @@ export function ProjectGeneralForm({
   patchDraft,
   statusOptions,
 }: GeneralFormProps) {
-  const startDateValidation = isValidPersianDateInput(
-    draft.dashboard.projectInfo[4][1],
+  const contractStartDate = draft.dashboard.projectInfo[4]?.[1] ?? "";
+  const contractEndDate = draft.dashboard.projectInfo[3]?.[1] ?? "";
+  const actualStartDate = draft.dashboard.projectInfo[5]?.[1] ?? "";
+  const actualEndDate = draft.dashboard.projectInfo[6]?.[1] ?? "";
+  const contractStartValidation = isValidPersianDateInput(
+    contractStartDate,
   );
-  const finishDateValidation = isValidPersianDateInput(
-    draft.dashboard.projectInfo[3][1],
+  const contractEndValidation = isValidPersianDateInput(
+    contractEndDate,
   );
+  const actualStartValidation = isValidPersianDateInput(actualStartDate);
+  const actualEndValidation = isValidPersianDateInput(actualEndDate);
+  const contractRangeError = contractStartValidation.isValid && contractEndValidation.isValid && toEnglishDigits(contractEndDate) < toEnglishDigits(contractStartDate)
+    ? "تاریخ پایان قراردادی نمی‌تواند قبل از تاریخ شروع قراردادی باشد."
+    : "";
+  const actualRangeError = actualStartValidation.isValid && actualEndValidation.isValid && toEnglishDigits(actualEndDate) < toEnglishDigits(actualStartDate)
+    ? "تاریخ پایان واقعی نمی‌تواند قبل از تاریخ شروع واقعی باشد."
+    : "";
 
   function updateClient(value: string) {
     patchDraft((next) => {
@@ -391,45 +404,29 @@ export function ProjectGeneralForm({
           contractFinancialType === LABELS.rialCurrency) && (
           <ReadOnlyField label={LABELS.currencyType} previousValue={finalizedProject.currencyType} value={currencyType} />
         )}
-        <EditableField
-          label={LABELS.start}
-          previousValue={finalizedProject.dashboard.projectInfo[4][1]}
-          value={draft.dashboard.projectInfo[4][1]}
-        >
-          <ValidatedPersianDateField
-            error={
-              isEditing ? errors.startDate || startDateValidation.error : ""
-            }
-            label={LABELS.start}
-            onChange={(value) =>
-              patchDraft((next) => {
-                next.dashboard.projectInfo[4][1] = value;
-              })
-            }
-            previousValue={finalizedProject.dashboard.projectInfo[4][1]}
-            value={draft.dashboard.projectInfo[4][1]}
-          />
-        </EditableField>
-        <EditableField
-          label={LABELS.finish}
-          previousValue={finalizedProject.dashboard.projectInfo[3][1]}
-          value={draft.dashboard.projectInfo[3][1]}
-        >
-          <ValidatedPersianDateField
-            error={
-              isEditing ? errors.finishDate || finishDateValidation.error : ""
-            }
-            label={LABELS.finish}
-            onChange={(value) =>
-              patchDraft((next) => {
-                next.dashboard.projectInfo[3][1] = value;
-              })
-            }
-            previousValue={finalizedProject.dashboard.projectInfo[3][1]}
-            value={draft.dashboard.projectInfo[3][1]}
-          />
-        </EditableField>
       </FormGrid>
+      <section className="grid gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+        <h3 className="text-sm font-black text-slate-900 dark:text-white">تاریخ‌های قراردادی</h3>
+        <FormGrid>
+          <EditableField label={LABELS.contractStart} previousValue={finalizedProject.dashboard.projectInfo[4]?.[1] ?? ""} value={contractStartDate}>
+            <ValidatedPersianDateField error={isEditing ? errors.contractStartDate || contractStartValidation.error : ""} label={LABELS.contractStart} onChange={(value) => patchDraft((next) => { next.dashboard.projectInfo[4] = [LABELS.contractStart, value]; })} previousValue={finalizedProject.dashboard.projectInfo[4]?.[1] ?? ""} value={contractStartDate} />
+          </EditableField>
+          <EditableField label={LABELS.contractEnd} previousValue={finalizedProject.dashboard.projectInfo[3]?.[1] ?? ""} value={contractEndDate}>
+            <ValidatedPersianDateField error={isEditing ? errors.contractEndDate || contractEndValidation.error || contractRangeError : ""} label={LABELS.contractEnd} onChange={(value) => patchDraft((next) => { next.dashboard.projectInfo[3] = [LABELS.contractEnd, value]; })} previousValue={finalizedProject.dashboard.projectInfo[3]?.[1] ?? ""} value={contractEndDate} />
+          </EditableField>
+        </FormGrid>
+      </section>
+      <section className="grid gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+        <h3 className="text-sm font-black text-slate-900 dark:text-white">تاریخ‌های واقعی</h3>
+        <FormGrid>
+          <EditableField label={LABELS.actualStart} previousValue={finalizedProject.dashboard.projectInfo[5]?.[1] ?? ""} value={actualStartDate}>
+            <ValidatedPersianDateField error={isEditing ? errors.actualStartDate || actualStartValidation.error : ""} label={LABELS.actualStart} onChange={(value) => patchDraft((next) => { next.dashboard.projectInfo[5] = [LABELS.actualStart, value]; })} previousValue={finalizedProject.dashboard.projectInfo[5]?.[1] ?? ""} value={actualStartDate} />
+          </EditableField>
+          <EditableField label={LABELS.actualEnd} previousValue={finalizedProject.dashboard.projectInfo[6]?.[1] ?? ""} value={actualEndDate}>
+            <ValidatedPersianDateField error={isEditing ? errors.actualEndDate || actualEndValidation.error || actualRangeError : ""} label={LABELS.actualEnd} onChange={(value) => patchDraft((next) => { next.dashboard.projectInfo[6] = [LABELS.actualEnd, value]; })} previousValue={finalizedProject.dashboard.projectInfo[6]?.[1] ?? ""} value={actualEndDate} />
+          </EditableField>
+        </FormGrid>
+      </section>
       <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end dark:border-slate-800">
         {isEditing ? (
           <>
@@ -445,8 +442,14 @@ export function ProjectGeneralForm({
               disabled={
                 Boolean(errors.name) ||
                 Boolean(errors.status) ||
-                !startDateValidation.isValid ||
-                !finishDateValidation.isValid
+                !contractStartValidation.isValid ||
+                !contractEndValidation.isValid ||
+                !actualStartValidation.isValid ||
+                !actualEndValidation.isValid ||
+                Boolean(contractRangeError) ||
+                Boolean(actualRangeError) ||
+                Boolean(errors.contractEndDate) ||
+                Boolean(errors.actualEndDate)
               }
               onClick={onSave}
               type="button"

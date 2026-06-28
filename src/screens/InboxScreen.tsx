@@ -33,7 +33,7 @@ interface InboxScreenProps {
   delegationContext?: DelegationContext;
   isDark: boolean;
   isSidebarCollapsed: boolean;
-  onApprove: (taskId: string) => void;
+  onApprove: (taskId: string, comment?: string) => void;
   onBackHome: () => void;
   onPreview: (task: ApprovalTask) => void;
   onReject: (taskId: string, comment: string) => void;
@@ -79,6 +79,8 @@ export default function InboxScreen({
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [rejectTaskId, setRejectTaskId] = useState("");
   const [rejectComment, setRejectComment] = useState("");
+  const [approveTaskId, setApproveTaskId] = useState("");
+  const [approveComment, setApproveComment] = useState("");
   const [message, setMessage] = useState("");
   const accessibleProjects = useMemo(
     () => inboxProjectsVisibleToUser(data, currentUser),
@@ -266,10 +268,15 @@ export default function InboxScreen({
         selectedTask.proposedProject,
       )
     : null;
+  const rejectHistoryItem = [...(selectedTask?.history ?? [])].reverse().find((item) => item.action === "reject");
+  const approvalHistoryItems = selectedTask?.history.filter((item) => item.action === "approve") ?? [];
 
-  function approve(task: ApprovalTask) {
+  function approve() {
+    if (!approveTaskId) return;
     try {
-      onApprove(task.id);
+      onApprove(approveTaskId, approveComment.trim() || undefined);
+      setApproveTaskId("");
+      setApproveComment("");
       setMessage("تغییرات نهایی منتشر شد.");
     } catch (error) {
       setMessage(
@@ -423,7 +430,10 @@ export default function InboxScreen({
                     </button>
                     <button
                       className="h-10 rounded-lg bg-emerald-600 px-4 text-xs font-black text-white"
-                      onClick={() => approve(selectedTask)}
+                      onClick={() => {
+                        setApproveTaskId(selectedTask.id);
+                        setApproveComment("");
+                      }}
                       type="button"
                     >
                       تایید
@@ -435,6 +445,18 @@ export default function InboxScreen({
                 <div className="text-slate-900 dark:text-white">توضیحات ثبت‌کننده</div>
                 <div className="mt-1">{selectedTask.history.find((item) => item.action === "submit")?.comment || "بدون توضیحات"}</div>
               </div>
+              {rejectHistoryItem ? (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-bold leading-6 text-rose-700 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-200">
+                  <div className="text-rose-900 dark:text-rose-100">علت رد</div>
+                  <div className="mt-1">{rejectHistoryItem.comment || "بدون توضیحات"}</div>
+                </div>
+              ) : null}
+              {approvalHistoryItems.map((item, index) => (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold leading-6 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-200" key={`${item.createdAt}-${index}`}>
+                  <div className="text-emerald-900 dark:text-emerald-100">توضیحات تاییدکننده</div>
+                  <div className="mt-1">{item.comment || "بدون توضیحات"}</div>
+                </div>
+              ))}
               <button className="h-10 w-fit rounded-lg border border-amber-300 bg-amber-50 px-4 text-xs font-black text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-200" onClick={() => onPreview(selectedTask)} type="button">
                 نمایش داشبورد موقت
               </button>
@@ -506,11 +528,9 @@ export default function InboxScreen({
                         </span>
                         <span>{formatDate(item.createdAt)}</span>
                       </div>
-                      {item.comment ? (
-                        <p className="mt-1 text-slate-500 dark:text-slate-400">
-                          {item.comment}
-                        </p>
-                      ) : null}
+                      <p className="mt-1 text-slate-500 dark:text-slate-400">
+                        {item.comment || "بدون توضیحات"}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -519,6 +539,21 @@ export default function InboxScreen({
           ) : null}
         </div>
       </section>
+      <ConfirmModal
+        cancelLabel="انصراف"
+        confirmLabel="تایید درخواست"
+        description="در صورت نیاز، توضیحات تایید را وارد کنید."
+        isOpen={Boolean(approveTaskId)}
+        onCancel={() => {
+          setApproveTaskId("");
+          setApproveComment("");
+        }}
+        onConfirm={approve}
+        onTextareaChange={setApproveComment}
+        textareaLabel="توضیحات تاییدکننده"
+        textareaValue={approveComment}
+        title="تایید درخواست"
+      />
       <ConfirmModal
         cancelLabel="انصراف"
         confirmLabel="رد درخواست"
