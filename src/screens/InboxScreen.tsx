@@ -260,14 +260,21 @@ export default function InboxScreen({
   );
   const selectedTask =
     tasks.find((task) => task.id === selectedTaskId) ?? tasks[0];
+  const changeTrackingState = data.changeTracking ?? { events: [], projections: {}, snapshots: [], transactions: [] };
   const approvalChangeDetails = selectedTask
     ? getApprovalChangeDetails(
-        data.changeTracking ?? { events: [], projections: {}, snapshots: [], transactions: [] },
+        changeTrackingState,
         selectedTask.changeTransactionId ?? selectedTask.id,
         selectedTask.baseProject,
         selectedTask.proposedProject,
       )
     : null;
+  const trackedSubmitterComment = approvalChangeDetails?.event?.comment
+    ?? approvalChangeDetails?.transaction?.comment
+    ?? approvalChangeDetails?.transaction?.reason;
+  const selectedSubmitterComment = selectedTask?.history.find((item) => item.action === "submit")?.comment
+    || trackedSubmitterComment
+    || "بدون توضیحات";
   const rejectHistoryItem = [...(selectedTask?.history ?? [])].reverse().find((item) => item.action === "reject");
   const approvalHistoryItems = selectedTask?.history.filter((item) => item.action === "approve") ?? [];
 
@@ -363,9 +370,19 @@ export default function InboxScreen({
               </div>
             ) : null}
             {tasks.map((task) => {
-              const submitComment = task.history.find(
+              const historyComment = task.history.find(
                 (item) => item.action === "submit",
               )?.comment;
+              const trackedDetails = historyComment ? null : getApprovalChangeDetails(
+                changeTrackingState,
+                task.changeTransactionId ?? task.id,
+                task.baseProject,
+                task.proposedProject,
+              );
+              const submitComment = historyComment
+                || trackedDetails?.event?.comment
+                || trackedDetails?.transaction?.comment
+                || trackedDetails?.transaction?.reason;
               return (
                 <button
                   className={`rounded-lg border bg-white p-4 text-right shadow-sm transition dark:bg-[#132136] ${selectedTask?.id === task.id ? "border-emerald-400 ring-2 ring-emerald-500/15" : "border-slate-200 dark:border-slate-700"}`}
@@ -443,7 +460,7 @@ export default function InboxScreen({
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600 dark:border-slate-700 dark:bg-[#0b1626] dark:text-slate-300">
                 <div className="text-slate-900 dark:text-white">توضیحات ثبت‌کننده</div>
-                <div className="mt-1">{selectedTask.history.find((item) => item.action === "submit")?.comment || "بدون توضیحات"}</div>
+                <div className="mt-1 whitespace-pre-wrap">{selectedSubmitterComment}</div>
               </div>
               {rejectHistoryItem ? (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-bold leading-6 text-rose-700 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-200">
