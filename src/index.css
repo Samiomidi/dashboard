@@ -147,6 +147,51 @@ svg {
 @media(max-width:800px){.login-shell.login-open{padding:calc(16px + var(--safe-area-top)) 16px calc(16px + var(--safe-area-bottom))}.login-open .login-card{grid-template-columns:1fr;min-height:auto;max-height:calc(100dvh - 32px - var(--safe-area-top) - var(--safe-area-bottom));max-width:520px;overflow-y:auto}.login-open .login-brand-panel{display:none}.login-form-panel{padding:34px 24px}.login-mobile-logo{display:grid;margin:0 auto 22px}.login-shell footer{display:none}.login-form-wrap h2{font-size:26px}.login-intro .login-card{grid-template-columns:1fr 0fr;min-height:100dvh;height:100dvh}.login-intro .login-brand-panel{display:block}.login-intro .login-turbine{width:min(560px,110vw);top:25%;opacity:.24}.login-intro .login-brand-content{right:50%;top:50%;width:calc(100% - 36px);max-width:390px;height:auto;gap:16px;text-align:center;align-items:center;justify-content:center;transform:translate(50%,-50%);padding-top:calc(26px + var(--safe-area-top));padding-bottom:calc(110px + var(--safe-area-bottom))}.login-intro .login-brand-content>div:not(.login-logo){width:100%}.login-intro .login-logo{position:fixed;top:calc(14px + var(--safe-area-top));right:calc(16px + var(--safe-area-right));z-index:8;margin:0;width:56px;height:56px}.login-intro .login-logo img{width:46px;height:52px}.login-intro .login-brand-panel h1{font-size:clamp(27px,8vw,36px);line-height:1.55}.login-intro .login-brand-panel p{margin:12px auto 0;max-width:340px;font-size:13px;line-height:1.8}.login-intro .login-eyebrow{margin-bottom:10px}.login-intro-button{top:auto;bottom:calc(44px + var(--safe-area-bottom));width:min(300px,calc(100vw - 48px));height:58px;border-radius:18px}}
 @media(max-width:420px){.login-form-panel{padding:28px 18px}.login-input-wrap,.login-submit{height:52px}.login-label-row{margin-top:16px}.login-security{margin-top:20px}.login-intro .login-brand-content{width:calc(100% - 28px);padding-bottom:calc(106px + var(--safe-area-bottom))}.login-intro .login-brand-panel h1{font-size:clamp(26px,8.3vw,32px)}.login-intro .login-brand-panel p{font-size:12.5px}.login-eyebrow,.login-kicker{font-size:12px}}
 
+@keyframes appModalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes appModalPanelIn {
+  from { opacity: 0; filter: blur(10px); transform: scale(.88); }
+  to { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+
+@keyframes appModalBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes appModalPanelOut {
+  from { opacity: 1; filter: blur(0); transform: scale(1); }
+  to { opacity: 0; filter: blur(9px); transform: scale(.9); }
+}
+
+[aria-modal="true"][role="dialog"] {
+  animation: appModalBackdropIn 220ms ease-out both;
+}
+
+[aria-modal="true"][role="dialog"] > :not(button) {
+  animation: appModalPanelIn 340ms cubic-bezier(.22, 1, .36, 1) both;
+  transform-origin: center;
+}
+
+[aria-modal="true"][role="dialog"].app-modal-closing {
+  animation: appModalBackdropOut 180ms ease-in both;
+  pointer-events: none;
+}
+
+[aria-modal="true"][role="dialog"].app-modal-closing > :not(button) {
+  animation: appModalPanelOut 180ms cubic-bezier(.4, 0, 1, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [aria-modal="true"][role="dialog"],
+  [aria-modal="true"][role="dialog"] > :not(button) {
+    animation-duration: .01ms;
+  }
+}
+
 select {
   appearance: none;
   -webkit-appearance: none;

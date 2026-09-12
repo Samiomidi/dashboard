@@ -319,7 +319,7 @@ export function ProjectsAdminSection({ activeProjectHighlight, data, onChange, o
   const managerNameByProjectId = new Map<string, string>();
   managerUsers.forEach((user) => user.projectIds.forEach((projectId) => managerNameByProjectId.set(projectId, userFullName(user))));
   const costCenters = data.filters.costCenterCodes;
-  const visibleProjects = data.projects.filter((project: any) => tools.matchesSearch([project.id, project.name, project.status, project.client, clientTypeMap[project.client] ?? project.clientType, project.managerUserId, managerNameByProjectId.get(project.id) ?? managerNameById.get(project.managerUserId) ?? project.manager, project.costCenterCode, project.contractFinancialType, project.currencyType], searchQuery));
+  const visibleProjects = data.projects.filter((project: any) => tools.matchesSearch([project.id, project.name, project.status, project.client, clientTypeMap[project.client] ?? project.clientType, project.managerUserId, managerNameByProjectId.get(project.id) ?? managerNameById.get(project.managerUserId) ?? project.manager, project.costCenterCode, project.projectType, project.contractFinancialType, project.currencyType], searchQuery));
 
   function projectError(project: any, field: string) {
     if (field === "clientType") return project.client && !clientTypeMap[project.client] ? REQUIRED_ERROR : undefined;
@@ -347,7 +347,7 @@ export function ProjectsAdminSection({ activeProjectHighlight, data, onChange, o
   function addProject() {
     const template = data.projects[0] ?? tools.initialDashboardData.projects[0];
     const next = tools.clone(data);
-    const project = tools.buildAdminProject({ id: "", name: "", status: "", client: "", clientType: "", manager: "", managerUserId: "", costCenterCode: "", contractFinancialType: "ریالی", currencyType: "" }, template);
+    const project = tools.buildAdminProject({ id: "", name: "", status: "", client: "", clientType: "", manager: "", managerUserId: "", costCenterCode: "", projectType: "", contractFinancialType: "ریالی", currencyType: "" }, template);
     next.projects = [...next.projects, project];
     onChange(next);
   }
@@ -374,6 +374,7 @@ export function ProjectsAdminSection({ activeProjectHighlight, data, onChange, o
               <div className="grid gap-1"><ReadOnlyField label="نوع کارفرما" value={clientTypeMap[project.client] ?? project.clientType ?? ""} />{projectError(project, "clientType") ? <span className="text-xs font-bold text-rose-500">{REQUIRED_ERROR}</span> : null}</div>
               <ReadOnlyField label="مدیر پروژه" value={managerValue || "هنوز متصل نشده"} />
               <SelectField autoComplete="new-password" error={projectError(project, "costCenterCode")} label="کد مرکز هزینه" name={`${fieldPrefix}-cost-center`} onChange={(value) => updateProject(project.id, { costCenterCode: value })} options={costCenters} value={project.costCenterCode} />
+              <SelectField autoComplete="new-password" label="نوع پروژه" name={`${fieldPrefix}-project-type`} onChange={(value) => updateProject(project.id, { projectType: value })} options={["E", "EP", "EPC", "EPCF", "P", "PC", "C", "MC", "E+MC", "EC"]} value={project.projectType ?? ""} />
               <SelectField autoComplete="new-password" error={projectError(project, "contractFinancialType")} label="نوع مالی قرارداد" name={`${fieldPrefix}-contract-financial-type`} onChange={(value) => updateProject(project.id, { contractFinancialType: value })} options={CONTRACT_FINANCIAL_TYPES} value={project.contractFinancialType ?? "ریالی"} />
               {(project.contractFinancialType === "ارزی" || project.contractFinancialType === "ریالی، ارزی") && <SelectField autoComplete="new-password" error={projectError(project, "currencyType")} label="نوع ارز" name={`${fieldPrefix}-currency-type`} onChange={(value) => updateProject(project.id, { currencyType: value })} options={CURRENCY_OPTIONS} value={project.currencyType ?? ""} />}
               <button className="h-10 self-end rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-black text-rose-700" onClick={() => onConfirmAction({ confirmLabel: "حذف پروژه", description: `پروژه «${project.name || "بدون نام"}» حذف شود؟`, isDanger: true, onConfirm: () => removeProject(project.id), title: "حذف پروژه" } satisfies ConfirmState)} type="button">حذف پروژه</button>

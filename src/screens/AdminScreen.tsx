@@ -5,12 +5,13 @@ import { BugIcon, DatabaseIcon, SettingsIcon, ShieldIcon, UserIcon, UsersIcon } 
 import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
+import { NumberField } from "../components/forms/Fields";
 import type { PendingBugReportDraft } from "../services/bugReportService";
-import type { DashboardData, DelegationContext } from "../types/dashboard";
+import { PROJECT_BUDGET_YEARS, type DashboardData, type DelegationContext } from "../types/dashboard";
 import { BugReportsAdminSection, ClientsAdminSection, ProjectManagersReadOnlySection, ProjectsAdminSection, SimpleOptionsAdminSection } from "./AdminScreenSections.tsx";
 
 type AdminTools = any;
-type BaseTab = "clientTypes" | "clients" | "statuses" | "managers" | "costCenters" | "projects";
+type BaseTab = "clientTypes" | "clients" | "statuses" | "managers" | "costCenters" | "projects" | "hourlyRates";
 type AdminTab = BaseTab | "bugReports" | "roles" | "users" | "generalSettings" | "security";
 type AdminSidebarKey = "baseInfo" | "bugReports" | "roles" | "users" | "generalSettings" | "security";
 type UsersTab = "access" | "activity" | "titles" | "users";
@@ -60,6 +61,7 @@ const BASE_TABS: Array<{ id: BaseTab; label: string }> = [
   { id: "managers", label: "مدیران پروژه" },
   { id: "costCenters", label: "مراکز هزینه" },
   { id: "projects", label: "پروژه‌ها و تخصیص‌ها" },
+  { id: "hourlyRates", label: "نرخ نفرساعت" },
 ];
 
 const ADMIN_TAB_ROUTES: Record<AdminTab, string> = {
@@ -68,6 +70,7 @@ const ADMIN_TAB_ROUTES: Record<AdminTab, string> = {
   clients: "/admin/base-info/clients",
   costCenters: "/admin/base-info/cost-centers",
   generalSettings: "/admin/settings",
+  hourlyRates: "/admin/base-info/hourly-rates",
   managers: "/admin/base-info/managers",
   projects: "/admin/base-info/projects",
   roles: "/admin/roles",
@@ -140,6 +143,7 @@ function adminSectionDescription(tab: AdminTab, usersTab: UsersTab) {
   if (tab === "generalSettings") return "تنظیمات عمومی سامانه و گزینه‌های سراسری پنل.";
   if (tab === "security") return "ردپای تغییرات، جانشینی‌ها و رویدادهای امنیتی ثبت‌شده.";
   if (tab === "projects") return "مدیریت پروژه‌ها، اطلاعات پایه پروژه و تخصیص مدیر پروژه.";
+  if (tab === "hourlyRates") return "تعریف نرخ هر نفرساعت مهندسی برای سال‌های بودجه پروژه.";
   return `${adminTabLabel(tab)}، گزینه‌های وابسته و ارتباط آن با پروژه‌ها.`;
 }
 
@@ -422,8 +426,8 @@ export default function AdminScreen({
             {canSaveActiveTab ? (
               <>
                 <div className="flex flex-wrap gap-2">
-                  {isBaseInfoTab ? <button className="h-10 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-black text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-300" onClick={() => tools.downloadSectionExcel(editingData, activeBaseTab)} type="button">خروجی اکسل همین بخش</button> : null}
-                  {isBaseInfoTab ? <button className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-black text-slate-600 dark:border-slate-700 dark:text-slate-300" onClick={() => sectionFileInputRef.current?.click()} type="button">ورود اکسل همین بخش</button> : null}
+                  {isBaseInfoTab && activeBaseTab !== "hourlyRates" ? <button className="h-10 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-black text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-300" onClick={() => tools.downloadSectionExcel(editingData, activeBaseTab)} type="button">خروجی اکسل همین بخش</button> : null}
+                  {isBaseInfoTab && activeBaseTab !== "hourlyRates" ? <button className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-black text-slate-600 dark:border-slate-700 dark:text-slate-300" onClick={() => sectionFileInputRef.current?.click()} type="button">ورود اکسل همین بخش</button> : null}
                   <button className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-black text-white disabled:opacity-50 dark:bg-emerald-500 dark:text-emerald-950" disabled={!hasUnsavedTabChanges} onClick={saveCurrentTab} type="button">ذخیره این تب</button>
                   <input accept=".xlsx,.xls" className="hidden" onChange={handleSectionImport} ref={sectionFileInputRef} type="file" />
                 </div>
@@ -449,6 +453,7 @@ export default function AdminScreen({
                 {activeAdminTab === "managers" && <ProjectManagersReadOnlySection data={editingData} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} tools={tools} />}
                 {activeAdminTab === "costCenters" && <SimpleOptionsAdminSection data={editingData} label="کد مرکز هزینه" onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} section="costCenters" tools={tools} values={editingData.filters.costCenterCodes} />}
                 {activeAdminTab === "projects" && <ProjectsAdminSection activeProjectHighlight={activeProjectHighlight} data={editingData} onChange={setEditingData} onConfirmAction={openConfirm} onProjectClick={handleConnectedProjectClick} searchQuery={adminSearch} tools={tools} />}
+                {activeAdminTab === "hourlyRates" && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{PROJECT_BUDGET_YEARS.filter((year) => year.includes(adminSearch.trim())).map((year) => <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700" key={year}><NumberField label={`نرخ هر نفرساعت ${year}`} onChange={(value) => setEditingData((current) => ({ ...current, engineeringHourlyRates: { ...(current.engineeringHourlyRates ?? {}), [year]: value } }))} unit="ریال" value={editingData.engineeringHourlyRates?.[year] ?? ""} /></div>)}</div>}
                 {activeAdminTab === "roles" && <RolesAdminSection data={editingData} onChange={setEditingData} searchQuery={adminSearch} />}
                 {activeAdminTab === "users" && <UsersAdminSection activeTab={activeUsersTab} data={editingData} onActiveTabChange={selectUsersTab} onChange={setEditingData} onCommit={commitUsersData} onLocalDirtyChange={setUsersFormHasUnsavedChanges} searchQuery={adminSearch} />}
                 {activeAdminTab === "generalSettings" && <PlaceholderPanel title="تنظیمات عمومی" />}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { closeModalAnimated } from "../../utils/modalAnimation";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -103,7 +104,7 @@ export function PWAInstallPrompt() {
   }
 
   return (
-    <div className="fixed inset-0 z-[1200] flex items-end justify-center bg-slate-950/55 px-3 pb-4 pt-6 backdrop-blur-sm sm:items-center sm:p-6">
+    <div aria-modal="true" className="fixed inset-0 z-[1200] flex items-end justify-center bg-slate-950/55 px-3 pb-4 pt-6 backdrop-blur-sm sm:items-center sm:p-6" role="dialog">
       <div className="w-full max-w-md overflow-hidden rounded-3xl border border-white/20 bg-white shadow-2xl shadow-slate-950/30 dark:border-slate-700 dark:bg-[#101c2d]">
         <div className="bg-gradient-to-l from-emerald-600 to-teal-500 px-5 py-5 text-white">
           <div className="flex items-center gap-3">
@@ -150,7 +151,7 @@ export function PWAInstallPrompt() {
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800"
-              onClick={handleDismiss}
+              onClick={(event) => closeModalAnimated(event.currentTarget, handleDismiss)}
               type="button"
             >
               بعداً نصب می‌کنم

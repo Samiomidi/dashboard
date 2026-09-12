@@ -3,6 +3,52 @@ import type { ChangeTrackingState } from "../services/changeTracking/schema";
 
 export type PairRow = [string, string];
 
+export const PROJECT_BUDGET_YEARS = ["قبل از سال 1402", "1402", "1403", "1404", "1405", "1406", "1407", "1408", "1409", "1410"] as const;
+
+export interface AnnualBudgetRow {
+  id: string;
+  year: string;
+  annualAmount: string;
+  monthlyAmounts: string[];
+  monthlyDetails?: MonthlyBudgetDetail[][];
+}
+
+export interface MonthlyBudgetDetail {
+  id: string;
+  title: string;
+  amount: string;
+}
+
+export interface EngineeringBudgetRow {
+  id: string;
+  year: string;
+  personHours: string;
+  hourlyRate: string;
+}
+
+export interface ConstructionContractorBudget {
+  id: string;
+  name: string;
+  years: AnnualBudgetRow[];
+}
+
+export interface OtherBudgetCost {
+  id: string;
+  title: string;
+  amount: string;
+  year: string;
+  month: string;
+}
+
+export interface ProjectBudgetBreakdown {
+  years?: string[];
+  engineering: EngineeringBudgetRow[];
+  managementConsulting: EngineeringBudgetRow[];
+  procurement: AnnualBudgetRow[];
+  constructionContractors: ConstructionContractorBudget[];
+  otherCosts: OtherBudgetCost[];
+}
+
 export interface ChartDataset {
   label: string;
   data: Array<number | null>;
@@ -47,6 +93,11 @@ export interface ProjectDashboard {
   definedCosts: PairRow[];
   actualCosts: PairRow[];
   budgetRemaining: PairRow;
+  budgetBreakdowns?: {
+    rial?: ProjectBudgetBreakdown;
+    foreign?: ProjectBudgetBreakdown;
+  };
+  budgetActualCosts?: Record<string, string>;
   costRows: PairRow[];
   contractRows: PairRow[];
   projectInfo: PairRow[];
@@ -67,6 +118,7 @@ export interface ProjectRecord {
   manager: string;
   managerUserId?: string;
   costCenterCode: string;
+  projectType?: "E" | "EP" | "EPC" | "EPCF" | "P" | "PC" | "C" | "MC" | "E+MC" | "EC";
   contractFinancialType?: string;
   currencyType?: string;
   dashboard: ProjectDashboard;
@@ -290,6 +342,7 @@ export interface DashboardData {
   bugReports?: BugReportItem[];
   changeTracking?: ChangeTrackingState;
   filters: DashboardFilters;
+  engineeringHourlyRates?: Record<string, string>;
   projects: ProjectRecord[];
   sidebarItems: SidebarItemData[];
   userLoginEvents?: UserLoginEvent[];

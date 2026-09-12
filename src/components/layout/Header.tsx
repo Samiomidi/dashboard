@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BellIcon,
   BugIcon,
@@ -9,6 +9,7 @@ import {
   SunIcon,
 } from "../icons";
 import type { DelegationContext } from "../../types/dashboard";
+import { dueProjectCalendarReminders, readProjectCalendarReminders, writeProjectCalendarReminders } from "../../services/projectCalendarService";
 
 interface HeaderProps {
   adminBugReportUnreadCount?: number;
@@ -31,6 +32,14 @@ function hasOwnedBugReportReturnState() {
     return Boolean(ownerId && currentUser?.id === ownerId);
   } catch {
     return false;
+  }
+}
+
+function currentSessionUserId() {
+  try {
+    return (JSON.parse(sessionStorage.getItem("dashboard-current-user") ?? "null") as { id?: string } | null)?.id ?? "";
+  } catch {
+    return "";
   }
 }
 
@@ -69,6 +78,16 @@ export function Header({
   const [inboxCount, setInboxCount] = useState(() =>
     Number(sessionStorage.getItem("dashboard-inbox-pending-count") ?? 0),
   );
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const notificationRef = useRef<HTMLDivElement>(null);
+  const [calendarNotifications, setCalendarNotifications] = useState(() => {
+    try {
+      const user = JSON.parse(sessionStorage.getItem("dashboard-current-user") ?? "null") as { id?: string } | null;
+      return dueProjectCalendarReminders(user?.id);
+    } catch {
+      return dueProjectCalendarReminders();
+    }
+  });
   const [globalAdminBugState, setGlobalAdminBugState] = useState(() => ({
     count: Number(sessionStorage.getItem("dashboard-admin-bug-count") ?? 0),
     visible: sessionStorage.getItem("dashboard-admin-bug-visible") === "1",
@@ -81,6 +100,36 @@ export function Header({
       : pathname.startsWith("/reporting")
         ? "پنل گزارش‌دهی"
         : "داشبورد مدیریتی";
+
+  useEffect(() => {
+    if (!isNotificationOpen) return;
+
+    function handleOutsideClick(event: PointerEvent) {
+      if (!notificationRef.current?.contains(event.target as Node)) {
+        setIsNotificationOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    return () => document.removeEventListener("pointerdown", handleOutsideClick);
+  }, [isNotificationOpen]);
+
+  useEffect(() => {
+    function syncCalendarNotifications() {
+      try {
+        const user = JSON.parse(sessionStorage.getItem("dashboard-current-user") ?? "null") as { id?: string } | null;
+        setCalendarNotifications(dueProjectCalendarReminders(user?.id));
+      } catch {
+        setCalendarNotifications(dueProjectCalendarReminders());
+      }
+    }
+    window.addEventListener("dashboard:calendar-reminders", syncCalendarNotifications);
+    const timer = window.setInterval(syncCalendarNotifications, 60_000);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("dashboard:calendar-reminders", syncCalendarNotifications);
+    };
+  }, []);
 
   useEffect(() => {
     function handleReturnState(event: Event) {
@@ -125,7 +174,7 @@ export function Header({
   }, []);
 
   return (
-    <header className="dashboard-header sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur transition-colors sm:px-4 md:px-6 dark:border-slate-800 dark:bg-[#0b1626]/90">
+    <header className={`dashboard-header sticky top-0 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur transition-colors sm:px-4 md:px-6 dark:border-slate-800 dark:bg-[#0b1626]/90 ${isNotificationOpen ? "z-[10000]" : "z-30"}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <GridIcon className="h-5 w-5 text-slate-700 dark:text-emerald-300" />
         <h1 className="truncate text-base font-extrabold text-slate-800 sm:text-xl dark:text-slate-100">
@@ -187,9 +236,10 @@ export function Header({
             بازگشت به گزارش باگ
           </button>
         ) : null}
-        <IconButton label="اعلان‌ها">
-          <BellIcon className="h-5 w-5" />
-        </IconButton>
+        <div className="relative" ref={notificationRef}>
+          <button className="relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => setIsNotificationOpen((current) => !current)} title="اعلان‌ها" type="button"><BellIcon className="h-5 w-5" />{calendarNotifications.length ? <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{calendarNotifications.length.toLocaleString("fa-IR")}</span> : null}</button>
+          {isNotificationOpen ? <div className="absolute left-0 top-[calc(100%+0.5rem)] z-[10010] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#101c2d]"><div className="border-b border-slate-200 px-3 py-2 text-sm font-black text-slate-800 dark:border-slate-700 dark:text-white">اعلان‌های تقویم پروژه</div><div className="max-h-80 overflow-y-auto">{calendarNotifications.length ? calendarNotifications.map((item) => <div className="border-b border-slate-100 p-3 last:border-b-0 dark:border-slate-800" key={item.id}><div className="text-xs font-black text-slate-800 dark:text-slate-100">{item.title}</div><div className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">{item.projectName}</div>{item.note ? <div className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{item.note}</div> : null}<button className="mt-2 text-xs font-black text-emerald-600 dark:text-emerald-300" onClick={() => { const all = readProjectCalendarReminders().map((reminder) => reminder.id === item.id ? { ...reminder, completedByUserIds: Array.from(new Set([...(reminder.completedByUserIds ?? []), currentSessionUserId()].filter(Boolean))) } : reminder); writeProjectCalendarReminders(all); }} type="button">انجام شد</button></div>) : <div className="p-5 text-center text-xs font-bold text-slate-500 dark:text-slate-400">اعلان سررسیدشده‌ای ندارید.</div>}</div></div> : null}
+        </div>
         <button
           className="relative flex h-9 items-center gap-2 rounded-lg px-2 text-xs font-black text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
           onClick={() => {

@@ -101,6 +101,7 @@ const routeLoaderContent: Record<
 
 const tabNames = {
   budgeting: "بودجه‌بندی",
+  calendar: "تقویم پروژه",
   financial: "اطلاعات مالی پروژه",
   general: "اطلاعات کلی پروژه",
   progress: "اطلاعات پیشرفتی پروژه",
@@ -116,6 +117,7 @@ const adminTabRoutes: Record<string, string> = {
 };
 const reportingTabRoutes = {
   budgeting: "/reporting/budgeting",
+  calendar: "/reporting/calendar",
   financial: "/reporting/financial",
   general: "/reporting/general",
   progress: "/reporting/progress",
@@ -274,7 +276,9 @@ function openBugReportTab() {
 
 function openReportingTab(sectionId?: string, routePath?: string) {
   const tab =
-    routePath?.includes("/reporting/budgeting") ||
+    routePath?.includes("/reporting/calendar") || sectionId?.includes("calendar")
+      ? "calendar"
+      : routePath?.includes("/reporting/budgeting") ||
     sectionId?.includes("budgeting")
       ? "budgeting"
       : routePath?.includes("/reporting/financial") ||
@@ -1039,6 +1043,7 @@ export default function App() {
         ([, path]) => path === pathname,
       );
       if (adminEntry) return adminEntry[0];
+      if (pathname === reportingTabRoutes.calendar) return tabNames.calendar;
       if (pathname === reportingTabRoutes.budgeting) return tabNames.budgeting;
       if (pathname === reportingTabRoutes.financial) return tabNames.financial;
       if (pathname === reportingTabRoutes.progress) return tabNames.progress;
@@ -1763,7 +1768,7 @@ export default function App() {
             isSidebarCollapsed={isSidebarCollapsed}
             onBackHome={() => navigate("home")}
             onDataChange={(nextData) => {
-              const normalizedNextData = {
+              const normalizedNextData: DashboardData = {
                 ...nextData,
                 preferences: {
                   ...(nextData.preferences ?? {}),
@@ -1773,7 +1778,7 @@ export default function App() {
               persistData(
                 appendAccessAudit(
                   dashboardData,
-                  trackChange(dashboardData, {
+                  trackChange(normalizedNextData, {
                     actor: currentUser ? {
                       displayName: userFullName(currentUser),
                       id: currentUser.id,

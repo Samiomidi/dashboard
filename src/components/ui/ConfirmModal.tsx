@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { InfoIcon, XIcon } from "../icons";
+import { closeModalAnimated } from "../../utils/modalAnimation";
 
 interface ConfirmModalProps {
   cancelLabel?: string;
@@ -58,13 +59,7 @@ export function ConfirmModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[400] flex items-end justify-center overflow-y-auto bg-slate-950/60 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-6">
-      <button
-        aria-label="بستن پنجره تایید"
-        className="fixed inset-0 cursor-default"
-        onClick={onCancel}
-        type="button"
-      />
+    <div aria-modal="true" className="app-alert-modal fixed inset-0 z-[400] flex items-end justify-center overflow-y-auto bg-slate-950/60 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-6" role="dialog">
 
       <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/25 dark:border-slate-700 dark:bg-[#0b1626] dark:shadow-black/50">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
@@ -87,7 +82,7 @@ export function ConfirmModal({
           <button
             aria-label="بستن"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            onClick={onCancel}
+            onClick={(event) => closeModalAnimated(event.currentTarget, onCancel)}
             type="button"
           >
             <XIcon className="h-5 w-5" />
@@ -116,7 +111,7 @@ export function ConfirmModal({
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-600 transition hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-              onClick={onCancel}
+              onClick={(event) => closeModalAnimated(event.currentTarget, onCancel)}
               type="button"
             >
               {cancelLabel}
@@ -128,14 +123,14 @@ export function ConfirmModal({
                     ? "bg-rose-500 text-white hover:bg-rose-600 dark:bg-rose-500 dark:text-white dark:hover:bg-rose-400"
                     : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
                 }`}
-                onClick={onConfirm}
+                onClick={(event) => closeModalAnimated(event.currentTarget, onConfirm)}
                 type="button"
               >
                 {confirmLabel}
               </button>
             ) : null}
             {onSecondary && secondaryLabel ? (
-              <button className="h-11 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-black text-amber-800 transition hover:bg-amber-100 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-400 dark:hover:text-amber-950" onClick={onSecondary} type="button">
+              <button className="h-11 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-black text-amber-800 transition hover:bg-amber-100 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-400 dark:hover:text-amber-950" onClick={(event) => closeModalAnimated(event.currentTarget, onSecondary)} type="button">
                 {secondaryLabel}
               </button>
             ) : null}

@@ -266,6 +266,7 @@ Avoid long explanations unless the user asks.
 - Do not change unrelated styles, text, logic, or structure.
 - Do not treat corrupted Persian in PowerShell as a code issue.
 - Browser validation is more reliable than terminal output for Persian and RTL UI.
+- Avoid horizontal scrolling in all UI wherever possible; prefer responsive, wrapping, or adaptive layouts.
 
 ## Code Search Rules
 

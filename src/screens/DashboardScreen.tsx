@@ -348,7 +348,7 @@ export default function DashboardScreen({
                   sectionTitle="اطلاعات بودجه"
                   {...reportContext}
                 >
-                  <BudgetCard data={dashboard} />
+                  <BudgetCard data={dashboard} projectType={dashboardProject.projectType ?? ""} />
                 </ReportableSection>
                 <ReportableSection
                   area="dashboard"

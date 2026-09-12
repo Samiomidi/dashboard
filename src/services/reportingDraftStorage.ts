@@ -1,6 +1,6 @@
 import type { ProjectRecord } from "../types/dashboard";
 
-export type ReportingTab = "general" | "progress" | "financial" | "budgeting";
+export type ReportingTab = "general" | "progress" | "financial" | "budgeting" | "calendar";
 
 export interface StoredReportingDraft {
   activeMenu: string;
@@ -18,6 +18,7 @@ function reportingDraftKey(ownerId: string, projectId: string) {
 
 const reportingTabPaths: Record<ReportingTab, string> = {
   budgeting: "/reporting/budgeting",
+  calendar: "/reporting/calendar",
   financial: "/reporting/financial",
   general: "/reporting/general",
   progress: "/reporting/progress",
@@ -28,6 +29,7 @@ export function getReportingPathForTab(tab: ReportingTab) {
 }
 
 export function getReportingTabFromPath(pathname = window.location.pathname): ReportingTab {
+  if (pathname.includes("/reporting/calendar")) return "calendar";
   if (pathname.includes("/reporting/budgeting")) return "budgeting";
   if (pathname.includes("/reporting/financial")) return "financial";
   if (pathname.includes("/reporting/progress")) return "progress";

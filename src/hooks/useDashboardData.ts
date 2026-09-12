@@ -3,7 +3,10 @@ import { deriveProject, normalizeAdminData } from "../services/dashboardDataServ
 import {
   clearTemporaryDashboardDraft,
   DASHBOARD_DATA_API,
+  getDashboardWriteVersion,
+  loadDashboardDataFromBrowser,
   loadTemporaryDashboardDraft,
+  waitForPendingDashboardWrites,
   writeDashboardData,
   writeTemporaryDashboardDraft,
 } from "../services/dashboardStorage";
@@ -58,11 +61,21 @@ export function useDashboardData({
 
   useEffect(() => {
     let active = true;
-    fetch(`${DASHBOARD_DATA_API}?t=${Date.now()}`, { cache: "no-store" })
+    const writeVersionAtStart = getDashboardWriteVersion();
+    const browserData = loadDashboardDataFromBrowser();
+    waitForPendingDashboardWrites()
+      .then(() => fetch(`${DASHBOARD_DATA_API}?t=${Date.now()}`, { cache: "no-store" }))
       .then((response) => (response.ok ? response.json() : null))
       .then((remoteData) => {
         if (!active || !remoteData) return;
-        const normalized = normalizeAdminData(remoteData);
+        if (getDashboardWriteVersion() !== writeVersionAtStart) return;
+        const remoteTaskIds = new Set((remoteData.approvalTasks ?? []).map((task) => task.id));
+        const recoverableTasks = (browserData?.approvalTasks ?? []).filter(
+          (task) => task.status === "pending" && !remoteTaskIds.has(task.id),
+        );
+        const normalized = normalizeAdminData(recoverableTasks.length
+          ? { ...remoteData, approvalTasks: [...(remoteData.approvalTasks ?? []), ...recoverableTasks] }
+          : remoteData);
         const temporaryDraft = loadTemporaryDashboardDraft(draftOwnerId);
         const nextData = replaceProjectWithDraft(normalized, temporaryDraft);
         setFinalData(normalized);
@@ -70,6 +83,7 @@ export function useDashboardData({
         setSelectedProjectId(temporaryDraft?.id ?? normalized.projects[0]?.id);
         setPendingDraftState(temporaryDraft);
         onRemoteDataLoaded?.(normalized);
+        if (recoverableTasks.length) writeDashboardData(normalized).catch(() => {});
       })
       .catch(() => {});
     return () => { active = false; };

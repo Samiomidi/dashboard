@@ -3,6 +3,7 @@ import DateObject from "react-date-object";
 import gregorian from "react-date-object/calendars/gregorian";
 import persian from "react-date-object/calendars/persian";
 import { SelectField, TextField, ValidatedPersianDateField } from "../forms/Fields";
+import { closeModalAnimated } from "../../utils/modalAnimation";
 import { activityActionLabel, activityCategoryLabel, activityModuleLabel, activitySeverityLabel, filterChangeTrackingEvents, getAllActivityItems, getCriticalEvents, getProjectTimeline, getUserActivity, type ChangeTrackingListItem } from "../../services/changeTracking/projections";
 import type { AccessAuditItem, AccessRole, AccessUser, DashboardAccessControl, DashboardData, ProjectDataOwner, ProjectRecord } from "../../types/dashboard";
 import { toEnglishDigits } from "../../utils/persianDate";
@@ -1252,14 +1253,14 @@ export function UsersAdminSection({
           </div>
 
           {activityDetail ? (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
+            <div aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="dialog">
               <div className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-[#132136]">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3 className="text-base font-black text-slate-900 dark:text-white">جزئیات رخداد</h3>
                     <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{activityDetail.description || activityDetail.summary || activityDetail.action}</p>
                   </div>
-                  <button className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-black text-slate-600 dark:border-slate-700 dark:text-slate-200" onClick={() => setActivityDetailId("")} type="button">بستن</button>
+                  <button className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-black text-slate-600 dark:border-slate-700 dark:text-slate-200" onClick={(event) => closeModalAnimated(event.currentTarget, () => setActivityDetailId(""))} type="button">بستن</button>
                 </div>
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {[

@@ -4,6 +4,8 @@ import type { DashboardData, ProjectRecord } from "../types/dashboard";
 export const DASHBOARD_DATA_API = "/api/dashboard-data";
 const DASHBOARD_LOCAL_STORAGE_KEY = "dashboard-data-v1";
 const DASHBOARD_TEMPORARY_DRAFT_KEY = "dashboard-temporary-draft-v2";
+let dashboardWriteQueue: Promise<void> = Promise.resolve();
+let dashboardWriteVersion = 0;
 
 function temporaryDraftKey(ownerId: string, projectId: string) {
   return `${DASHBOARD_TEMPORARY_DRAFT_KEY}:${encodeURIComponent(ownerId)}:${encodeURIComponent(projectId)}`;
@@ -13,12 +15,18 @@ export function loadDashboardData(): DashboardData {
   if (typeof window === "undefined") return initialDashboardData;
   if (import.meta.env.PROD) return initialDashboardData;
 
+  return loadDashboardDataFromBrowser() ?? initialDashboardData;
+}
+
+export function loadDashboardDataFromBrowser(): DashboardData | null {
+  if (typeof window === "undefined") return null;
+
   try {
     const stored = window.localStorage.getItem(DASHBOARD_LOCAL_STORAGE_KEY);
-    if (!stored) return initialDashboardData;
+    if (!stored) return null;
     return JSON.parse(stored) as DashboardData;
   } catch {
-    return initialDashboardData;
+    return null;
   }
 }
 
@@ -73,15 +81,26 @@ export function writeDashboardDataToBrowser(data: DashboardData) {
 
 export async function writeDashboardData(data: DashboardData) {
   writeDashboardDataToBrowser(data);
+  const payload = JSON.stringify(data);
+  dashboardWriteVersion += 1;
+  const write = dashboardWriteQueue.catch(() => {}).then(async () => {
+    const response = await fetch(DASHBOARD_DATA_API, {
+      body: payload,
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    });
 
-  const response = await fetch(DASHBOARD_DATA_API, {
-    body: JSON.stringify(data),
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
+    if (!response.ok) throw new Error("Unable to write dashboard data");
   });
+  dashboardWriteQueue = write;
+  return write;
+}
 
-  if (!response.ok) {
-    throw new Error("Unable to write dashboard data");
-  }
+export function getDashboardWriteVersion() {
+  return dashboardWriteVersion;
+}
+
+export function waitForPendingDashboardWrites() {
+  return dashboardWriteQueue;
 }

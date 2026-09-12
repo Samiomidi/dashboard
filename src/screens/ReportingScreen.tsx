@@ -7,6 +7,7 @@ import {
   ProjectGeneralForm,
 } from "../features/reporting/ProjectSections";
 import type { CalculatorState } from "../features/reporting/FinancialProjectForm";
+import { ProjectCalendar } from "../features/reporting/ProjectCalendar";
 import { ReportableSection } from "../components/feedback/ReportableSection";
 import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
@@ -21,7 +22,11 @@ import {
   type ReportingTab,
 } from "../services/reportingDraftStorage";
 import type { PendingBugReportDraft } from "../services/bugReportService";
-import type { DashboardData, DelegationContext, ProjectRecord } from "../types/dashboard";
+import type {
+  DashboardData,
+  DelegationContext,
+  ProjectRecord,
+} from "../types/dashboard";
 
 interface ReportingScreenProps {
   clone: <T>(value: T) => T;
@@ -45,7 +50,11 @@ interface ReportingScreenProps {
   isSidebarCollapsed: boolean;
   onBackHome: () => void;
   onDiscardDraft: (projectId: string) => ProjectRecord | undefined;
-  onFinalSubmit: (project: ProjectRecord, comment?: string, mode?: "approval" | "direct") => void;
+  onFinalSubmit: (
+    project: ProjectRecord,
+    comment?: string,
+    mode?: "approval" | "direct",
+  ) => void;
   onOpenBugReport: (draft: PendingBugReportDraft) => void;
   onSaveProject: (project: ProjectRecord) => ProjectRecord;
   onSidebarToggle: () => void;
@@ -99,7 +108,9 @@ export default function ReportingScreen({
   const restoredDraft = useMemo(() => {
     const stored = readStoredReportingDraft(draftOwnerId);
     if (!stored) return null;
-    return data.projects.some((project) => project.id === stored.project.id) ? stored : null;
+    return data.projects.some((project) => project.id === stored.project.id)
+      ? stored
+      : null;
   }, [data.projects, draftOwnerId]);
   const initialProject =
     restoredDraft?.project ??
@@ -108,21 +119,47 @@ export default function ReportingScreen({
   const projectMenuKey =
     sidebarItems[0]?.id ?? sidebarItems[0]?.label ?? "projects";
 
-  const [activeMenu, setActiveMenu] = useState(restoredDraft?.activeMenu ?? projectMenuKey);
-  const [projectTab, setProjectTab] = useState<ReportingTab>(getReportingTabFromPath());
+  const [activeMenu, setActiveMenu] = useState(
+    restoredDraft?.activeMenu ?? projectMenuKey,
+  );
+  const [projectTab, setProjectTab] = useState<ReportingTab>(
+    getReportingTabFromPath(),
+  );
   const [draft, setDraft] = useState(() => clone(initialProject));
   const [message, setMessage] = useState(
     restoredDraft
       ? "نسخه ذخیره‌نشده قبلی بازیابی شد. پس از بررسی، تغییرات را ثبت موقت یا نهایی کنید."
       : "",
   );
-  const [isGeneralEditing, setIsGeneralEditing] = useState(restoredDraft?.isGeneralEditing ?? false);
+  const [isGeneralEditing, setIsGeneralEditing] = useState(
+    restoredDraft?.isGeneralEditing ?? false,
+  );
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [submitterComment, setSubmitterComment] = useState("");
   const submitterCommentRef = useRef("");
-  const [calculatorStates, setCalculatorStates] = useState<{ budgeting: CalculatorState | null; financial: CalculatorState | null; projectId: string }>({ budgeting: null, financial: null, projectId: initialProject.id });
-  const activeCalculatorStates = calculatorStates.projectId === draft.id ? calculatorStates : { budgeting: null, financial: null, projectId: draft.id };
-  const updateCalculatorState = (tab: "budgeting" | "financial", state: CalculatorState) => setCalculatorStates((current) => current.projectId === draft.id ? { ...current, [tab]: state } : { budgeting: null, financial: null, projectId: draft.id, [tab]: state });
+  const [calculatorStates, setCalculatorStates] = useState<{
+    budgeting: CalculatorState | null;
+    financial: CalculatorState | null;
+    projectId: string;
+  }>({ budgeting: null, financial: null, projectId: initialProject.id });
+  const activeCalculatorStates =
+    calculatorStates.projectId === draft.id
+      ? calculatorStates
+      : { budgeting: null, financial: null, projectId: draft.id };
+  const updateCalculatorState = (
+    tab: "budgeting" | "financial",
+    state: CalculatorState,
+  ) =>
+    setCalculatorStates((current) =>
+      current.projectId === draft.id
+        ? { ...current, [tab]: state }
+        : {
+            budgeting: null,
+            financial: null,
+            projectId: draft.id,
+            [tab]: state,
+          },
+    );
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastAppliedSelectedProjectIdRef = useRef(selectedProjectId);
@@ -145,14 +182,28 @@ export default function ReportingScreen({
     { id: "progress" as const, title: tabNames.progress },
     { id: "financial" as const, title: tabNames.financial },
     { id: "budgeting" as const, title: tabNames.budgeting },
+    { id: "calendar" as const, title: tabNames.calendar },
   ];
 
   useEffect(() => {
     if (!restoredDraft) return;
     lastAppliedSelectedProjectIdRef.current = restoredDraft.project.id;
-    if (window.location.pathname.includes("/reporting/financial") || window.location.pathname.includes("/reporting/progress") || window.location.pathname.includes("/reporting/budgeting")) return;
-    if (window.location.pathname !== getReportingPathForTab(restoredDraft.projectTab)) {
-      window.history.replaceState({}, "", getReportingPathForTab(restoredDraft.projectTab));
+    if (
+      window.location.pathname.includes("/reporting/financial") ||
+      window.location.pathname.includes("/reporting/progress") ||
+      window.location.pathname.includes("/reporting/budgeting") ||
+      window.location.pathname.includes("/reporting/calendar")
+    )
+      return;
+    if (
+      window.location.pathname !==
+      getReportingPathForTab(restoredDraft.projectTab)
+    ) {
+      window.history.replaceState(
+        {},
+        "",
+        getReportingPathForTab(restoredDraft.projectTab),
+      );
     }
   }, [restoredDraft]);
 
@@ -171,8 +222,13 @@ export default function ReportingScreen({
     if (!window.location.pathname.startsWith("/reporting")) return;
     if (restoredDraft) return;
     const targetProjectId = sessionStorage.getItem("bugReportTargetProjectId");
-    const targetProjectName = sessionStorage.getItem("bugReportTargetProjectName");
-    const targetProject = data.projects.find((project) => project.id === targetProjectId || project.name === targetProjectName);
+    const targetProjectName = sessionStorage.getItem(
+      "bugReportTargetProjectName",
+    );
+    const targetProject = data.projects.find(
+      (project) =>
+        project.id === targetProjectId || project.name === targetProjectName,
+    );
     if (!targetProject || targetProject.id === draft.id) return;
     setDraft(clone(targetProject));
     setMessage("");
@@ -180,10 +236,16 @@ export default function ReportingScreen({
   }, []);
 
   useEffect(() => {
-    if (!selectedProjectId || selectedProjectId === lastAppliedSelectedProjectIdRef.current) return;
+    if (
+      !selectedProjectId ||
+      selectedProjectId === lastAppliedSelectedProjectIdRef.current
+    )
+      return;
     lastAppliedSelectedProjectIdRef.current = selectedProjectId;
     if (selectedProjectId === draft.id) return;
-    const selectedProject = data.projects.find((project) => project.id === selectedProjectId);
+    const selectedProject = data.projects.find(
+      (project) => project.id === selectedProjectId,
+    );
     if (!selectedProject) return;
     setDraft(clone(selectedProject));
     setMessage("");
@@ -203,14 +265,25 @@ export default function ReportingScreen({
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {
       if (!hasUnsavedChanges) return;
-      writeStoredReportingDraft(draftOwnerId, { activeMenu, isGeneralEditing, project: calculatedDraft, projectTab });
+      writeStoredReportingDraft(draftOwnerId, {
+        activeMenu,
+        isGeneralEditing,
+        project: calculatedDraft,
+        projectTab,
+      });
       event.preventDefault();
       event.returnValue = "";
     }
 
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [activeMenu, calculatedDraft, hasUnsavedChanges, isGeneralEditing, projectTab]);
+  }, [
+    activeMenu,
+    calculatedDraft,
+    hasUnsavedChanges,
+    isGeneralEditing,
+    projectTab,
+  ]);
 
   useEffect(() => {
     if (!hasUnsavedChanges) {
@@ -218,8 +291,19 @@ export default function ReportingScreen({
       return;
     }
 
-    writeStoredReportingDraft(draftOwnerId, { activeMenu, isGeneralEditing, project: calculatedDraft, projectTab });
-  }, [activeMenu, calculatedDraft, hasUnsavedChanges, isGeneralEditing, projectTab]);
+    writeStoredReportingDraft(draftOwnerId, {
+      activeMenu,
+      isGeneralEditing,
+      project: calculatedDraft,
+      projectTab,
+    });
+  }, [
+    activeMenu,
+    calculatedDraft,
+    hasUnsavedChanges,
+    isGeneralEditing,
+    projectTab,
+  ]);
 
   function updateProjectTab(nextTab: ReportingTab) {
     setProjectTab(nextTab);
@@ -238,9 +322,11 @@ export default function ReportingScreen({
   }
 
   function resetDraftToSavedProject(discardTemporary = false) {
-    const savedProject = discardTemporary && pendingDraft?.id === draft.id
-      ? onDiscardDraft(draft.id)
-      : data.projects.find((project) => project.id === draft.id) ?? data.projects[0];
+    const savedProject =
+      discardTemporary && pendingDraft?.id === draft.id
+        ? onDiscardDraft(draft.id)
+        : (data.projects.find((project) => project.id === draft.id) ??
+          data.projects[0]);
     if (!savedProject) return;
     clearStoredReportingDraft(draftOwnerId, draft.id);
     setDraft(clone(savedProject));
@@ -252,7 +338,9 @@ export default function ReportingScreen({
     setConfirmState(config);
   }
 
-  function openAccessDeniedModal(message = "شما مجاز به انجام این تغییر نیستید.") {
+  function openAccessDeniedModal(
+    message = "شما مجاز به انجام این تغییر نیستید.",
+  ) {
     setConfirmState({
       cancelLabel: "متوجه شدم",
       confirmLabel: "",
@@ -293,6 +381,11 @@ export default function ReportingScreen({
 
   function handleProjectTabChange(nextTab: ReportingTab) {
     if (nextTab === projectTab) return;
+
+    if (projectTab === "calendar") {
+      updateProjectTab(nextTab);
+      return;
+    }
 
     if (!hasUnsavedChanges) {
       updateProjectTab(nextTab);
@@ -354,7 +447,11 @@ export default function ReportingScreen({
       setIsGeneralEditing(false);
       setMessage("اطلاعات کلی پروژه ذخیره شد.");
     } catch (error) {
-      openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
+      openAccessDeniedModal(
+        error instanceof Error
+          ? error.message
+          : "شما مجاز به انجام این تغییر نیستید.",
+      );
     }
   }
   async function handleImport(event: ChangeEvent<HTMLInputElement>) {
@@ -362,7 +459,7 @@ export default function ReportingScreen({
     if (!file) return;
 
     try {
-      const excelTab = projectTab === "budgeting" ? "financial" : projectTab;
+    const excelTab = projectTab === "budgeting" ? "financial" : projectTab === "calendar" ? "financial" : projectTab;
       const imported = await importTabExcel(file, excelTab, draft);
       setDraft(imported);
       setMessage(`اطلاعات تب ${tabNames[projectTab]} از اکسل وارد شد.`);
@@ -378,7 +475,11 @@ export default function ReportingScreen({
       clearStoredReportingDraft(draftOwnerId, draft.id);
       onTemporaryPreview(calculatedDraft);
     } catch (error) {
-      openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
+      openAccessDeniedModal(
+        error instanceof Error
+          ? error.message
+          : "شما مجاز به انجام این تغییر نیستید.",
+      );
     }
   }
 
@@ -388,10 +489,16 @@ export default function ReportingScreen({
       const savedDraft = onTemporarySave(calculatedDraft);
       clearStoredReportingDraft(draftOwnerId, draft.id);
       setDraft(clone(savedDraft));
-      setMessage("نسخه موقت ذخیره شد. می‌توانید ویرایش را در تب‌های دیگر ادامه دهید.");
+      setMessage(
+        "نسخه موقت ذخیره شد. می‌توانید ویرایش را در تب‌های دیگر ادامه دهید.",
+      );
       if (nextTab) updateProjectTab(nextTab);
     } catch (error) {
-      openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
+      openAccessDeniedModal(
+        error instanceof Error
+          ? error.message
+          : "شما مجاز به انجام این تغییر نیستید.",
+      );
     }
   }
 
@@ -399,16 +506,25 @@ export default function ReportingScreen({
     try {
       onFinalSubmit(calculatedDraft, submitterCommentRef.current, mode);
       clearStoredReportingDraft(draftOwnerId, draft.id);
-      const finalizedProject = mode === "direct"
-        ? calculatedDraft
-        : finalizedData.projects.find((project) => project.id === draft.id);
+      const finalizedProject =
+        mode === "direct"
+          ? calculatedDraft
+          : finalizedData.projects.find((project) => project.id === draft.id);
       if (finalizedProject) setDraft(clone(finalizedProject));
       if (mode === "direct") setIsGeneralEditing(false);
       setSubmitterComment("");
       submitterCommentRef.current = "";
-      setMessage(mode === "direct" ? "تغییرات مستقیماً توسط ادمین منتشر شد." : "درخواست تایید با موفقیت ارسال شد.");
+      setMessage(
+        mode === "direct"
+          ? "تغییرات مستقیماً توسط ادمین منتشر شد."
+          : "درخواست تایید با موفقیت ارسال شد.",
+      );
     } catch (error) {
-      openAccessDeniedModal(error instanceof Error ? error.message : "شما مجاز به انجام این تغییر نیستید.");
+      openAccessDeniedModal(
+        error instanceof Error
+          ? error.message
+          : "شما مجاز به انجام این تغییر نیستید.",
+      );
     }
   }
 
@@ -423,10 +539,12 @@ export default function ReportingScreen({
         showBrandIcon={false}
         showBrandTitle={false}
       />
-      <main
-        className="min-h-screen pb-28 transition-[margin] duration-300 md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0"
-      >
-        <Header delegationContext={delegationContext} isDark={isDark} onToggleTheme={onToggleTheme} />
+      <main className="min-h-screen pb-28 transition-[margin] duration-300 md:mr-[var(--dashboard-sidebar-width,4rem)] md:pb-0">
+        <Header
+          delegationContext={delegationContext}
+          isDark={isDark}
+          onToggleTheme={onToggleTheme}
+        />
         <section className="grid w-full gap-4 p-3 sm:p-4 lg:p-6">
           <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 shadow-lg shadow-slate-200/50 sm:p-4 dark:border-slate-800 dark:bg-[#0b1626] dark:shadow-black/25">
             {activeMenu !== projectMenuKey ? (
@@ -459,7 +577,19 @@ export default function ReportingScreen({
                     </ReportableSection>
                     <button
                       className="h-10 shrink-0 rounded-lg border border-slate-200 bg-white px-4 text-xs font-black text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800"
-                      onClick={pendingDraft?.id === draft.id ? () => openConfirm({ confirmLabel: "لغو", description: "با لغو، نسخه موقت حذف می‌شود و آخرین اطلاعات نهایی پروژه بازگردانده خواهد شد.", isDanger: true, onConfirm: () => resetDraftToSavedProject(true), title: "نسخه موقت لغو شود؟" }) : handleBackHome}
+                      onClick={
+                        pendingDraft?.id === draft.id
+                          ? () =>
+                              openConfirm({
+                                confirmLabel: "لغو",
+                                description:
+                                  "با لغو، نسخه موقت حذف می‌شود و آخرین اطلاعات نهایی پروژه بازگردانده خواهد شد.",
+                                isDanger: true,
+                                onConfirm: () => resetDraftToSavedProject(true),
+                                title: "نسخه موقت لغو شود؟",
+                              })
+                          : handleBackHome
+                      }
                       type="button"
                     >
                       {pendingDraft?.id === draft.id ? "لغو" : "بازگشت به خانه"}
@@ -469,7 +599,8 @@ export default function ReportingScreen({
 
                 {pendingDraft?.id === draft.id && (
                   <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
-                    این داشبورد با ثبت موقت نمایش داده شده است. اگر نتیجه درست است تایید نهایی کن.
+                    این داشبورد با ثبت موقت نمایش داده شده است. اگر نتیجه درست
+                    است تایید نهایی کن.
                   </div>
                 )}
 
@@ -490,12 +621,17 @@ export default function ReportingScreen({
                       </button>
                     ))}
                   </div>
-                  {projectTab !== "general" && (
+                  {projectTab !== "general" && projectTab !== "calendar" && (
                     <div className="flex flex-wrap gap-2">
                       <button
                         className="h-10 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-black text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-300"
                         onClick={() =>
-                          downloadTabExcel(calculatedDraft, projectTab === "budgeting" ? "financial" : projectTab)
+                          downloadTabExcel(
+                            calculatedDraft,
+                            projectTab === "budgeting"
+                              ? "financial"
+                              : projectTab,
+                          )
                         }
                         type="button"
                       >
@@ -549,7 +685,13 @@ export default function ReportingScreen({
                       }
                       currencyType={draft.currencyType ?? ""}
                       draft={draft}
-                      finalizedProject={pendingDraft?.id === draft.id ? finalizedData.projects.find((project) => project.id === draft.id) ?? draft : draft}
+                      finalizedProject={
+                        pendingDraft?.id === draft.id
+                          ? (finalizedData.projects.find(
+                              (project) => project.id === draft.id,
+                            ) ?? draft)
+                          : draft
+                      }
                       errors={reportingValidation.general}
                       isEditing={isGeneralEditing}
                       onCancel={() =>
@@ -592,7 +734,13 @@ export default function ReportingScreen({
                     <ProgressProjectForm
                       calculatedDraft={calculatedDraft}
                       draft={draft}
-                      finalizedProject={pendingDraft?.id === draft.id ? finalizedData.projects.find((project) => project.id === draft.id) ?? draft : draft}
+                      finalizedProject={
+                        pendingDraft?.id === draft.id
+                          ? (finalizedData.projects.find(
+                              (project) => project.id === draft.id,
+                            ) ?? draft)
+                          : draft
+                      }
                       patchDraft={patchDraft}
                       validation={reportingValidation.progress}
                     />
@@ -612,8 +760,16 @@ export default function ReportingScreen({
                     <FinancialProjectForm
                       calculatorState={activeCalculatorStates.financial}
                       draft={draft}
-                      finalizedProject={pendingDraft?.id === draft.id ? finalizedData.projects.find((project) => project.id === draft.id) ?? draft : draft}
-                      onCalculatorStateChange={(state) => updateCalculatorState("financial", state)}
+                      finalizedProject={
+                        pendingDraft?.id === draft.id
+                          ? (finalizedData.projects.find(
+                              (project) => project.id === draft.id,
+                            ) ?? draft)
+                          : draft
+                      }
+                      onCalculatorStateChange={(state) =>
+                        updateCalculatorState("financial", state)
+                      }
                       patchDraft={patchDraft}
                       validation={reportingValidation.financial}
                     />
@@ -633,15 +789,38 @@ export default function ReportingScreen({
                     <BudgetingProjectForm
                       calculatorState={activeCalculatorStates.budgeting}
                       draft={draft}
-                      finalizedProject={pendingDraft?.id === draft.id ? finalizedData.projects.find((project) => project.id === draft.id) ?? draft : draft}
-                      onCalculatorStateChange={(state) => updateCalculatorState("budgeting", state)}
+                      engineeringHourlyRates={data.engineeringHourlyRates ?? {}}
+                      finalizedProject={
+                        pendingDraft?.id === draft.id
+                          ? (finalizedData.projects.find(
+                              (project) => project.id === draft.id,
+                            ) ?? draft)
+                          : draft
+                      }
+                      onCalculatorStateChange={(state) =>
+                        updateCalculatorState("budgeting", state)
+                      }
                       patchDraft={patchDraft}
                       validation={reportingValidation.financial}
                     />
                   </ReportableSection>
                 )}
 
-                {projectTab !== "general" && (
+                {projectTab === "calendar" && (
+                  <ReportableSection
+                    area="reporting"
+                    hideReportButton
+                    onOpenBugReport={onOpenBugReport}
+                    projectId={draft.id}
+                    projectName={draft.name}
+                    sectionId="reporting-calendar"
+                    sectionTitle="تقویم پروژه"
+                  >
+                    <ProjectCalendar ownerId={draftOwnerId} projectId={draft.id} projectName={draft.name} recipientUserIds={draft.managerUserId ? Array.from(new Set([draft.managerUserId, ...(data.accessControl?.users ?? []).filter((user) => user.delegateForUserIds?.includes(draft.managerUserId!)).map((user) => user.id)])) : [draftOwnerId]} />
+                  </ReportableSection>
+                )}
+
+                {projectTab !== "general" && projectTab !== "calendar" && (
                   <div className="mt-5 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end dark:border-slate-800">
                     <button
                       className="h-10 rounded-lg border border-rose-200 bg-rose-50 px-4 text-sm font-black text-rose-700 transition hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
@@ -682,11 +861,19 @@ export default function ReportingScreen({
                         setSubmitterComment("");
                         submitterCommentRef.current = "";
                         openConfirm({
-                          confirmLabel: isAdmin ? "ارسال جهت تایید" : "ارسال برای تایید",
-                          description: isAdmin ? "تغییرات را مستقیماً منتشر کنید یا برای تایید به تاییدکننده پروژه بفرستید." : "اطلاعات پیشنهادی برای بررسی به تاییدکننده بعدی ارسال می‌شود.",
+                          confirmLabel: isAdmin
+                            ? "ارسال جهت تایید"
+                            : "ارسال برای تایید",
+                          description: isAdmin
+                            ? "تغییرات را مستقیماً منتشر کنید یا برای تایید به تاییدکننده پروژه بفرستید."
+                            : "اطلاعات پیشنهادی برای بررسی به تاییدکننده بعدی ارسال می‌شود.",
                           onConfirm: () => submitFinalProject("approval"),
-                          onSecondary: isAdmin ? () => submitFinalProject("direct") : undefined,
-                          secondaryLabel: isAdmin ? "بدون طی روال تایید منتشر کن" : undefined,
+                          onSecondary: isAdmin
+                            ? () => submitFinalProject("direct")
+                            : undefined,
+                          secondaryLabel: isAdmin
+                            ? "بدون طی روال تایید منتشر کن"
+                            : undefined,
                           showSubmitComment: true,
                           title: "ارسال برای تایید",
                         });
@@ -713,8 +900,8 @@ export default function ReportingScreen({
         onConfirm={
           confirmState?.onConfirm
             ? () => {
-              const action = confirmState.onConfirm;
-              setConfirmState(null);
+                const action = confirmState.onConfirm;
+                setConfirmState(null);
                 action?.();
               }
             : undefined
@@ -729,13 +916,25 @@ export default function ReportingScreen({
             : undefined
         }
         secondaryLabel={confirmState?.secondaryLabel}
-        onTextareaChange={confirmState?.showSubmitComment ? (value) => {
-          submitterCommentRef.current = value;
-          setSubmitterComment(value);
-        } : undefined}
-        textareaLabel={confirmState?.showSubmitComment ? "توضیحات تغییرات" : undefined}
-        textareaPlaceholder={confirmState?.showSubmitComment ? "در صورت نیاز توضیحی درباره تغییرات وارد کنید..." : undefined}
-        textareaValue={confirmState?.showSubmitComment ? submitterComment : undefined}
+        onTextareaChange={
+          confirmState?.showSubmitComment
+            ? (value) => {
+                submitterCommentRef.current = value;
+                setSubmitterComment(value);
+              }
+            : undefined
+        }
+        textareaLabel={
+          confirmState?.showSubmitComment ? "توضیحات تغییرات" : undefined
+        }
+        textareaPlaceholder={
+          confirmState?.showSubmitComment
+            ? "در صورت نیاز توضیحی درباره تغییرات وارد کنید..."
+            : undefined
+        }
+        textareaValue={
+          confirmState?.showSubmitComment ? submitterComment : undefined
+        }
         title={confirmState?.title ?? ""}
       />
     </>
@@ -757,7 +956,8 @@ function ProjectSelect({
   const [isOpen, setIsOpen] = useState(false);
   const visibleProjects = projects;
   const selectedProject =
-    visibleProjects.find((project) => project.id === value) ?? visibleProjects[0];
+    visibleProjects.find((project) => project.id === value) ??
+    visibleProjects[0];
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
@@ -824,7 +1024,12 @@ function ProjectSelect({
                 >
                   <span className="min-w-0 whitespace-normal break-words leading-6">
                     {project.name} - {project.id}
-                    {sources.length ? <span className="mt-1 block text-[11px] font-bold text-cyan-600 dark:text-cyan-300">از طرف: {sources.map((source) => source.name).join("، ")}</span> : null}
+                    {sources.length ? (
+                      <span className="mt-1 block text-[11px] font-bold text-cyan-600 dark:text-cyan-300">
+                        از طرف:{" "}
+                        {sources.map((source) => source.name).join("، ")}
+                      </span>
+                    ) : null}
                   </span>
                   {isSelected && (
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-emerald-500 bg-emerald-50 text-xs font-black text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">

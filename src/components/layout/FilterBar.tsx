@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDownIcon, FilterIcon, XIcon } from "../icons";
+import { closeModalAnimated } from "../../utils/modalAnimation";
 import type {
   DateRangeState,
   FilterOptionGroup,
@@ -260,19 +261,13 @@ function FilterModal({
   useMobileSafeModal(onClose);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center overflow-y-auto bg-slate-950/40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-4">
-      <button
-        aria-label="بستن فیلترها"
-        className="fixed inset-0 cursor-default"
-        onClick={onClose}
-        type="button"
-      />
+    <div aria-modal="true" className="fixed inset-0 z-[100] flex items-end justify-center overflow-y-auto bg-slate-950/40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-4" role="dialog">
 
       <section className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
         <button
           aria-label="بستن"
           className="absolute left-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
-          onClick={onClose}
+          onClick={(event) => closeModalAnimated(event.currentTarget, onClose)}
           type="button"
         >
           <XIcon className="h-4 w-4" />
@@ -313,7 +308,7 @@ function FilterModal({
         <div className="shrink-0 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:px-5 dark:border-slate-800 dark:bg-[#101c2d]/95">
           <button
             className="h-11 w-full rounded-xl bg-emerald-600 px-5 text-sm font-black text-white transition hover:bg-emerald-700 sm:w-auto dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
-            onClick={onClose}
+            onClick={(event) => closeModalAnimated(event.currentTarget, onClose)}
             type="button"
           >
             اعمال فیلترها
@@ -352,19 +347,13 @@ function AppliedFiltersModal({
   useMobileSafeModal(onClose);
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center overflow-y-auto bg-slate-950/40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-4">
-      <button
-        aria-label="بستن خلاصه فیلترها"
-        className="fixed inset-0 cursor-default"
-        onClick={onClose}
-        type="button"
-      />
+    <div aria-modal="true" className="fixed inset-0 z-[110] flex items-end justify-center overflow-y-auto bg-slate-950/40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-4" role="dialog">
 
       <section className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20 dark:border-slate-700 dark:bg-[#101c2d] dark:shadow-black/40">
         <button
           aria-label="بستن"
           className="absolute left-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-[#132136] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
-          onClick={onClose}
+          onClick={(event) => closeModalAnimated(event.currentTarget, onClose)}
           type="button"
         >
           <XIcon className="h-4 w-4" />
